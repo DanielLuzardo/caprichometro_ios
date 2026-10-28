@@ -9,7 +9,7 @@
 - Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
 - Pantalla de amigos organizada en este orden: buscador, solicitudes pendientes y lista completa de amistades aceptadas.
 - Las solicitudes se pueden aceptar o rechazar. Al aceptar una solicitud, la amistad aparece en la lista de amigos.
-- Creación de caprichos con nombre y precio, asociados al usuario autenticado y guardados en Firestore.
+- Creación de caprichos con tipo, pregunta y dos opciones, asociados al usuario autenticado y guardados en Firestore.
 
 ## 📱 Estado actual de iOS
 
@@ -26,7 +26,7 @@ La aplicación separa las reglas de negocio de SwiftUI y Firebase mediante tres 
 - **Infraestructura (`Infrastructure`):** vistas SwiftUI, ViewModels, adaptadores de Firebase, composición de dependencias e inicio de la aplicación.
 
 ```text
-iOS/Caprichometro/Caprichometro/
+Caprichometro/
 ├── Domain/
 │   ├── Authentication/
 │   ├── Caprice/
@@ -91,8 +91,8 @@ iOS/Caprichometro/Caprichometro/
 
 ### Creación de caprichos
 
-1. `CreateCapriceView` recoge el nombre y el precio.
-2. `CreateCapriceViewModel` valida los datos y obtiene el UID de la sesión activa.
+1. `CreateCapriceView` recoge el tipo, la pregunta y las dos opciones.
+2. `CapriceViewModel` valida los datos y obtiene el UID de la sesión activa.
 3. `SaveCapriceUseCase` construye el modelo de dominio.
 4. `FirestoreCapriceRepository` guarda el documento en Firestore.
 
@@ -101,13 +101,13 @@ iOS/Caprichometro/Caprichometro/
 - `users/{uid}`: nombre de usuario y fecha de creación del perfil.
 - `usernames/{username}`: UID asociado al nombre de usuario, para comprobar su disponibilidad y buscar perfiles.
 - `friendships/{uid1_uid2}`: dos UID ordenados, `requestedBy`, estado y marcas de tiempo.
-- `caprices/{documentId}`: nombre, precio, tipo, fecha y UID del propietario.
+- `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos y UID del propietario.
 
 Los estados de una relación son `pending`, `accepted` y `declined`.
 
 ## 🧰 Requisitos para abrir el proyecto
 
-- Xcode y el proyecto `iOS/Caprichometro/Caprichometro.xcodeproj`.
+- Xcode y el proyecto `Caprichometro.xcodeproj`.
 - Un proyecto Firebase configurado para la aplicación iOS.
 - `GoogleService-Info.plist` añadido al target de la aplicación.
 - Firebase Authentication con correo y contraseña activado. Para Google Sign-In, también se necesita habilitar Google y configurar su esquema URL.
@@ -122,3 +122,20 @@ Los estados de una relación son `pending`, `accepted` y `declined`.
 5. **Usar nombres de código en inglés.** Clases, propiedades, métodos y archivos siguen nomenclatura en inglés; los textos de la interfaz se muestran en español.
 6. **Validar datos externos.** Comprobar campos y tipos al leer documentos de Firestore y traducir errores del SDK a errores entendibles por la aplicación.
 7. **Componer dependencias en `Infrastructure/App/Composition`.** Evitar crear repositorios Firebase directamente desde una vista.
+
+## Documentación compartida
+
+Las guías y el contrato de datos están en el submódulo `shared-docs/`:
+
+- [Guía común](shared-docs/agent-guides/common.md)
+- [Guía iOS](shared-docs/agent-guides/ios.md)
+- [Contrato de Firebase](shared-docs/architecture/firebase-data-contract.md)
+- [Flujo de Git](shared-docs/development/git-workflow.md)
+
+Al clonar este repositorio, incluye `--recurse-submodules`. Si ya lo has clonado, ejecuta:
+
+```bash
+git submodule update --init --recursive
+```
+
+El historial iOS se ha extraído de la rama `develop-ios` del repositorio original. El nuevo repositorio conserva sus commits de iOS con los autores, fechas y mensajes originales.
