@@ -18,6 +18,7 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
     private static let friendshipNotFoundCode = 2
     private static let cannotRespondCode = 3
     private static let invalidFriendshipDataCode = 4
+    private static let cannotRemoveCode = 5
     func sendRequest(
         from requesterID: String,
         to recipientID: String
@@ -52,7 +53,12 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
                     return nil
                 }
 
-                guard !snapshot.exists else {
+                if snapshot.exists,
+                   !Self.canResendFriendRequest(
+                       data: snapshot.data() ?? [:],
+                       between: requesterID,
+                       and: recipientID
+                   ) {
                     errorPointer?.pointee = NSError(
                         domain: Self.transactionErrorDomain,
                         code: Self.relationshipAlreadyExistsCode,
@@ -152,6 +158,88 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             createdAt: createdAt.dateValue(),
             updatedAt: updatedAt.dateValue()
         )
+    }
+
+    nonisolated static func canRemoveFriendship(
+        data: [String: Any],
+        between userID: String,
+        and friendID: String
+    ) -> Bool {
+        guard
+            !userID.isEmpty,
+            !friendID.isEmpty,
+            userID != friendID,
+            let memberIDs = data["memberIDs"] as? [String],
+            memberIDs.count == 2,
+            Set(memberIDs) == Set([userID, friendID]),
+            data["status"] as? String == "accepted"
+        else {
+            return false
+        }
+
+        return true
+    }
+
+    nonisolated static func canResendFriendRequest(
+        data: [String: Any],
+        between userID: String,
+        and friendID: String
+    ) -> Bool {
+        guard
+            !userID.isEmpty,
+            !friendID.isEmpty,
+            userID != friendID,
+            let memberIDs = data["memberIDs"] as? [String],
+            memberIDs.count == 2,
+            Set(memberIDs) == Set([userID, friendID]),
+            let status = data["status"] as? String,
+            status == "declined" || status == "rejected"
+        else {
+            return false
+        }
+
+        return true
+    }
+
+    func removeFriendship(between userID: String, and friendID: String) async throws {
+        let friendshipID = [userID, friendID].sorted().joined(separator: "_")
+        let reference = database.collection("friendships").document(friendshipID)
+
+        do {
+            _ = try await database.runTransaction { transaction, errorPointer -> Any? in
+                let snapshot: DocumentSnapshot
+                do {
+                    snapshot = try transaction.getDocument(reference)
+                } catch let readError as NSError {
+                    errorPointer?.pointee = readError
+                    return nil
+                }
+
+                // Another participant may already have removed the friendship.
+                guard snapshot.exists else { return nil }
+
+                guard let data = snapshot.data(),
+                      Self.canRemoveFriendship(data: data, between: userID, and: friendID)
+                else {
+                    errorPointer?.pointee = NSError(
+                        domain: Self.transactionErrorDomain,
+                        code: Self.cannotRemoveCode,
+                        userInfo: nil
+                    )
+                    return nil
+                }
+
+                transaction.deleteDocument(reference)
+                return nil
+            }
+        } catch {
+            let transactionError = error as NSError
+            if transactionError.domain == Self.transactionErrorDomain,
+               transactionError.code == Self.cannotRemoveCode {
+                throw FriendshipRepositoryError.cannotRemoveFriendship
+            }
+            throw error
+        }
     }
 
     func respond(

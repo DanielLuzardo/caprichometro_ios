@@ -43,11 +43,16 @@ enum UserProfileComposition {
             friendshipRepository: friendshipRepository
         )
 
+        let removeFriendUseCase = RemoveFriendUseCase(
+            friendshipRepository: friendshipRepository
+        )
+
         let auth = Auth.auth()
 
         return FriendRequestsViewModel(
             loadUseCase: loadUseCase,
             respondUseCase: respondUseCase,
+            removeFriendUseCase: removeFriendUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }

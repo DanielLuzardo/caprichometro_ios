@@ -16,24 +16,32 @@ final class FriendRequestsViewModel {
     private(set) var friends: [UserProfile] = []
     private(set) var isLoading = false
     private(set) var processingRequestID: String?
+    private(set) var removingFriendID: String?
     private(set) var errorMessage: String?
 
     private let loadUseCase: LoadIncomingFriendRequestsUseCase
     private let respondUseCase: RespondToFriendRequestUseCase
+    private let removeFriendUseCase: RemoveFriendUseCase
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         loadUseCase: LoadIncomingFriendRequestsUseCase,
         respondUseCase: RespondToFriendRequestUseCase,
+        removeFriendUseCase: RemoveFriendUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.loadUseCase = loadUseCase
         self.respondUseCase = respondUseCase
+        self.removeFriendUseCase = removeFriendUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
 
+    var isProcessingFriendship: Bool {
+        isLoading || processingRequestID != nil || removingFriendID != nil
+    }
+
     func load() async {
-        guard !isLoading else { return }
+        guard !isProcessingFriendship else { return }
 
         guard let userID = currentUserIDProvider() else {
             errorMessage = "Inicia sesión para ver tus solicitudes."
@@ -61,15 +69,16 @@ final class FriendRequestsViewModel {
         }
     }
 
+    @discardableResult
     func respond(
         to request: IncomingFriendRequest,
         with decision: FriendRequestDecision
-    ) async {
-        guard processingRequestID == nil else { return }
+    ) async -> Bool {
+        guard !isProcessingFriendship else { return false }
 
         guard let userID = currentUserIDProvider() else {
             errorMessage = "Inicia sesión para responder."
-            return
+            return false
         }
 
         errorMessage = nil
@@ -93,6 +102,7 @@ final class FriendRequestsViewModel {
                         == .orderedAscending
                 }
             }
+            return true
         } catch FriendshipRepositoryError.friendshipNotFound {
             errorMessage = "La solicitud ya no existe. Actualiza la bandeja."
         } catch FriendshipRepositoryError.cannotRespondToFriendRequest {
@@ -100,5 +110,31 @@ final class FriendRequestsViewModel {
         } catch {
             errorMessage = "No se pudo responder a la solicitud."
         }
+        return false
+    }
+
+    @discardableResult
+    func removeFriend(_ friend: UserProfile) async -> Bool {
+        guard !isProcessingFriendship else { return false }
+        guard let userID = currentUserIDProvider() else {
+            errorMessage = "Inicia sesión para eliminar amigos."
+            return false
+        }
+
+        errorMessage = nil
+        removingFriendID = friend.id
+        defer { removingFriendID = nil }
+
+        do {
+            try await removeFriendUseCase.execute(userID: userID, friendID: friend.id)
+            friends.removeAll { $0.id == friend.id }
+            return true
+        } catch FriendshipRepositoryError.cannotRemoveFriendship {
+            errorMessage = "La relación ha cambiado. Actualiza la lista de amigos."
+        } catch {
+            errorMessage = "No se pudo eliminar la amistad. Inténtalo de nuevo."
+        }
+
+        return false
     }
 }

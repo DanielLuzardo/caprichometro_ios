@@ -89,6 +89,14 @@ final class SearchUserViewModel {
             && !requestAlreadyExists
     }
 
+    func resetFriendRequestState(for userID: String) {
+        guard result?.id == userID else { return }
+        hasSentFriendRequest = false
+        requestAlreadyExists = false
+        friendRequestMessage = nil
+        friendRequestMessageIsError = false
+    }
+
     func sendFriendRequest() async {
         guard canSendFriendRequest,
               let recipient = result,

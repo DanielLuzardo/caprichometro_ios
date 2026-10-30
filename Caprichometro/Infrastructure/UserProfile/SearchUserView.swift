@@ -81,6 +81,25 @@ struct SearchUserView: View {
 
                             Text("@\(friend.username)")
                                 .font(.headline)
+
+                            Spacer()
+
+                            Button(role: .destructive) {
+                                Task {
+                                    if await friendRequestsViewModel.removeFriend(friend) {
+                                        viewModel.resetFriendRequestState(for: friend.id)
+                                    }
+                                }
+                            } label: {
+                                if friendRequestsViewModel.removingFriendID == friend.id {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "person.badge.minus")
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(friendRequestsViewModel.isProcessingFriendship)
+                            .accessibilityLabel("Eliminar a @\(friend.username) de amigos")
                         }
                         .padding(.vertical, 4)
                     }
@@ -225,15 +244,17 @@ struct SearchUserView: View {
 
                 Button("Rechazar", role: .destructive) {
                     Task {
-                        await friendRequestsViewModel.respond(
+                        if await friendRequestsViewModel.respond(
                             to: request,
                             with: .decline
-                        )
+                        ) {
+                            viewModel.resetFriendRequestState(for: request.sender.id)
+                        }
                     }
                 }
                 .buttonStyle(.bordered)
             }
-            .disabled(friendRequestsViewModel.processingRequestID != nil)
+            .disabled(friendRequestsViewModel.isProcessingFriendship)
         }
         .padding(.vertical, 6)
     }

@@ -8,7 +8,8 @@
 - Registro con nombre de usuario único (`@usuario`). La disponibilidad se comprueba y se guarda junto al perfil en Firestore.
 - Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
 - Pantalla de amigos organizada en este orden: buscador, solicitudes pendientes y lista completa de amistades aceptadas.
-- Las solicitudes se pueden aceptar o rechazar. Al aceptar una solicitud, la amistad aparece en la lista de amigos.
+- Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite enviar una nueva solicitud después.
+- Eliminar un amigo borra el documento de la amistad; ambos usuarios pueden volver a solicitar amistad.
 - Creación de caprichos con tipo, pregunta y dos opciones, asociados al usuario autenticado y guardados en Firestore.
 
 ## 📱 Estado actual de iOS
@@ -59,7 +60,7 @@ Caprichometro/
 - `AuthUseCases` coordina las operaciones de autenticación.
 - `RegisterUserUseCase` valida el nombre de usuario, registra la cuenta y guarda su perfil.
 - `SaveCapriceUseCase` prepara y persiste un capricho.
-- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase` y `RespondToFriendRequestUseCase` implementan los flujos de perfiles y amistades.
+- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase` y `RemoveFriendUseCase` implementan los flujos de perfiles y amistades.
 - `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
 
 ### Infraestructura (`Infrastructure`)
@@ -88,6 +89,7 @@ Caprichometro/
 2. `FirestoreFriendshipRepository` guarda la relación en `friendships` con estado `pending`.
 3. Las solicitudes entrantes aparecen debajo del buscador y se pueden aceptar o rechazar.
 4. Las relaciones con estado `accepted` aparecen en la lista de amigos.
+5. El botón para eliminar un amigo borra el documento de la relación tras comprobar que sigue aceptada. La interfaz se actualiza cuando termina la operación.
 
 ### Creación de caprichos
 
@@ -103,7 +105,7 @@ Caprichometro/
 - `friendships/{uid1_uid2}`: dos UID ordenados, `requestedBy`, estado y marcas de tiempo.
 - `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos y UID del propietario.
 
-Los estados de una relación son `pending`, `accepted` y `declined`.
+Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
 ## 🧰 Requisitos para abrir el proyecto
 

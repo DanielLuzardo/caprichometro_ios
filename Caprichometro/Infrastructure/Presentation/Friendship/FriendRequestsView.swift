@@ -53,7 +53,7 @@ struct FriendRequestsView: View {
                                 }
                             }
                         }
-                        .disabled(viewModel.processingRequestID != nil)
+                        .disabled(viewModel.isProcessingFriendship)
                     }
                     .padding(.vertical, 8)
                 }
