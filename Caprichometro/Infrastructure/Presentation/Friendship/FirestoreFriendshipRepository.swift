@@ -89,34 +89,17 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             .whereField("status", isEqualTo: FriendshipStatus.pending.rawValue)
             .getDocuments()
 
-        return try snapshot.documents.compactMap { document in
-            let data = document.data()
-
-            guard
-                let memberIDs = data["memberIDs"] as? [String],
-                let requesterID = data["requestedBy"] as? String,
-                let statusRawValue = data["status"] as? String,
-                let status = FriendshipStatus(rawValue: statusRawValue),
-                let createdAt = data["createdAt"] as? Timestamp,
-                let updatedAt = data["updatedAt"] as? Timestamp,
-                memberIDs.contains(userID),
-                memberIDs.contains(requesterID)
-            else {
-                throw FriendshipRepositoryError.invalidFriendshipData
-            }
-
-            guard requesterID != userID else {
+        return snapshot.documents.compactMap { document -> Friendship? in
+            guard let friendship = Self.decodeFriendship(
+                id: document.documentID,
+                data: document.data(),
+                for: userID,
+                expectedStatus: .pending
+            ), friendship.requestedBy != userID else {
                 return nil
             }
 
-            return Friendship(
-                id: document.documentID,
-                memberIDs: memberIDs,
-                requestedBy: requesterID,
-                status: status,
-                createdAt: createdAt.dateValue(),
-                updatedAt: updatedAt.dateValue()
-            )
+            return friendship
         }
     }
 
@@ -127,33 +110,48 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             .whereField("status", isEqualTo: FriendshipStatus.accepted.rawValue)
             .getDocuments()
 
-        return try snapshot.documents.map { document in
-            let data = document.data()
-
-            guard
-                let memberIDs = data["memberIDs"] as? [String],
-                let requesterID = data["requestedBy"] as? String,
-                let statusRawValue = data["status"] as? String,
-                let status = FriendshipStatus(rawValue: statusRawValue),
-                let createdAt = data["createdAt"] as? Timestamp,
-                let updatedAt = data["updatedAt"] as? Timestamp,
-                memberIDs.count == 2,
-                memberIDs.contains(userID),
-                memberIDs.contains(requesterID),
-                status == .accepted
-            else {
-                throw FriendshipRepositoryError.invalidFriendshipData
-            }
-
-            return Friendship(
+        return snapshot.documents.compactMap { document in
+            Self.decodeFriendship(
                 id: document.documentID,
-                memberIDs: memberIDs,
-                requestedBy: requesterID,
-                status: status,
-                createdAt: createdAt.dateValue(),
-                updatedAt: updatedAt.dateValue()
+                data: document.data(),
+                for: userID,
+                expectedStatus: .accepted
             )
         }
+    }
+
+    static func decodeFriendship(
+        id: String,
+        data: [String: Any],
+        for userID: String,
+        expectedStatus: FriendshipStatus
+    ) -> Friendship? {
+        guard
+            let memberIDs = data["memberIDs"] as? [String],
+            let requesterID = data["requestedBy"] as? String,
+            let statusRawValue = data["status"] as? String,
+            let status = FriendshipStatus(rawValue: statusRawValue),
+            let createdAt = data["createdAt"] as? Timestamp,
+            let updatedAt = data["updatedAt"] as? Timestamp,
+            memberIDs.count == 2,
+            Set(memberIDs).count == 2,
+            memberIDs.allSatisfy({ !$0.isEmpty }),
+            memberIDs.contains(userID),
+            memberIDs.contains(requesterID),
+            status == expectedStatus
+        else {
+            print("[FriendRequests] Se omitió una relación con datos inválidos.")
+            return nil
+        }
+
+        return Friendship(
+            id: id,
+            memberIDs: memberIDs,
+            requestedBy: requesterID,
+            status: status,
+            createdAt: createdAt.dateValue(),
+            updatedAt: updatedAt.dateValue()
+        )
     }
 
     func respond(

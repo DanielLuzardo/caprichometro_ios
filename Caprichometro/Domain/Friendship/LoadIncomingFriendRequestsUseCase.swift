@@ -45,9 +45,8 @@ struct LoadIncomingFriendRequestsUseCase {
         var incomingRequests: [IncomingFriendRequest] = []
 
         for friendship in friendships {
-            guard let sender = try await userProfileRepository
-                .findByID(friendship.requestedBy) else {
-                throw LoadIncomingFriendRequestsError.senderProfileNotFound
+            guard let sender = try await loadProfile(for: friendship.requestedBy) else {
+                continue
             }
 
             incomingRequests.append(
@@ -78,10 +77,14 @@ struct LoadIncomingFriendRequestsUseCase {
             guard
                 let friendID = friendship.memberIDs.first(where: {
                     $0 != userID
-                }),
-                let friend = try await userProfileRepository.findByID(friendID)
+                })
             else {
-                throw LoadIncomingFriendRequestsError.friendProfileNotFound
+                print("[FriendRequests] Se omitió una amistad sin otro participante.")
+                continue
+            }
+
+            guard let friend = try await loadProfile(for: friendID) else {
+                continue
             }
 
             friends.append(friend)
@@ -90,6 +93,20 @@ struct LoadIncomingFriendRequestsUseCase {
         return friends.sorted {
             $0.username.localizedCaseInsensitiveCompare($1.username)
                 == .orderedAscending
+        }
+    }
+
+    private func loadProfile(for userID: String) async throws -> UserProfile? {
+        do {
+            guard let profile = try await userProfileRepository.findByID(userID) else {
+                print("[FriendRequests] Se omitió una relación sin perfil.")
+                return nil
+            }
+
+            return profile
+        } catch UserProfileRepositoryError.invalidUserProfileData {
+            print("[FriendRequests] Se omitió una relación con un perfil mal formado.")
+            return nil
         }
     }
 }
