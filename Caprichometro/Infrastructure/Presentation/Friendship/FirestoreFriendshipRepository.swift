@@ -19,6 +19,7 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
     private static let cannotRespondCode = 3
     private static let invalidFriendshipDataCode = 4
     private static let cannotRemoveCode = 5
+    private static let userBlockedCode = 6
     func sendRequest(
         from requesterID: String,
         to recipientID: String
@@ -38,6 +39,8 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             "updatedAt": FieldValue.serverTimestamp()
         ]
 
+        let firestore = self.database
+
         do {
             _ = try await database.runTransaction {
                 transaction, errorPointer -> Any? in
@@ -48,6 +51,17 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
                     snapshot = try transaction.getDocument(
                         friendshipReference
                     )
+                    if try Self.relationshipIsBlocked(
+                        between: requesterID, and: recipientID,
+                        in: firestore, transaction: transaction
+                    ) {
+                        errorPointer?.pointee = NSError(
+                            domain: Self.transactionErrorDomain,
+                            code: Self.userBlockedCode,
+                            userInfo: nil
+                        )
+                        return nil
+                    }
                 } catch let readError as NSError {
                     errorPointer?.pointee = readError
                     return nil
@@ -83,6 +97,11 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             if transactionError.domain == Self.transactionErrorDomain,
                transactionError.code == Self.relationshipAlreadyExistsCode {
                 throw FriendshipRepositoryError.relationshipAlreadyExists
+            }
+
+            if transactionError.domain == Self.transactionErrorDomain,
+               transactionError.code == Self.userBlockedCode {
+                throw FriendshipRepositoryError.userBlocked
             }
 
             throw error
@@ -242,6 +261,92 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
         }
     }
 
+    private nonisolated static func blockReference(
+        from blockerID: String,
+        to blockedUserID: String,
+        in database: Firestore
+    ) -> DocumentReference {
+        database.collection("userBlocks").document(blockerID)
+            .collection("blockedUsers").document(blockedUserID)
+    }
+
+    private nonisolated static func relationshipIsBlocked(
+        between userID: String,
+        and otherUserID: String,
+        in database: Firestore,
+        transaction: Transaction
+    ) throws -> Bool {
+        let outgoing = try transaction.getDocument(
+            blockReference(from: userID, to: otherUserID, in: database)
+        )
+        let incoming = try transaction.getDocument(
+            blockReference(from: otherUserID, to: userID, in: database)
+        )
+        return outgoing.exists || incoming.exists
+    }
+
+    func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool {
+        let outgoing = try await Self.blockReference(
+            from: userID, to: otherUserID, in: database
+        ).getDocument()
+        let incoming = try await Self.blockReference(
+            from: otherUserID, to: userID, in: database
+        ).getDocument()
+        return outgoing.exists || incoming.exists
+    }
+
+    func blockUser(_ blockedUserID: String, by blockerID: String) async throws {
+        let database = self.database
+        let blockReference = Self.blockReference(from: blockerID, to: blockedUserID, in: database)
+        let friendshipID = [blockerID, blockedUserID].sorted().joined(separator: "_")
+        let friendshipReference = database.collection("friendships").document(friendshipID)
+
+        do {
+            _ = try await database.runTransaction { transaction, errorPointer -> Any? in
+                let friendship: DocumentSnapshot
+                let existingBlock: DocumentSnapshot
+                do {
+                    friendship = try transaction.getDocument(friendshipReference)
+                    existingBlock = try transaction.getDocument(blockReference)
+                } catch let readError as NSError {
+                    errorPointer?.pointee = readError
+                    return nil
+                }
+
+                if friendship.exists {
+                    guard let members = friendship.data()?["memberIDs"] as? [String],
+                          members.count == 2,
+                          Set(members) == Set([blockerID, blockedUserID]) else {
+                        errorPointer?.pointee = NSError(
+                            domain: Self.transactionErrorDomain,
+                            code: Self.invalidFriendshipDataCode,
+                            userInfo: nil
+                        )
+                        return nil
+                    }
+                }
+
+                if !existingBlock.exists {
+                    transaction.setData(
+                        ["createdAt": FieldValue.serverTimestamp()],
+                        forDocument: blockReference
+                    )
+                }
+                if friendship.exists {
+                    transaction.deleteDocument(friendshipReference)
+                }
+                return nil
+            }
+        } catch {
+            let transactionError = error as NSError
+            if transactionError.domain == Self.transactionErrorDomain,
+               transactionError.code == Self.invalidFriendshipDataCode {
+                throw FriendshipRepositoryError.invalidFriendshipData
+            }
+            throw error
+        }
+    }
+
     func respond(
         to friendshipID: String,
         by userID: String,
@@ -250,6 +355,8 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
         let friendshipReference = database
             .collection("friendships")
             .document(friendshipID)
+
+        let firestore = self.database
 
         do {
             _ = try await database.runTransaction {
@@ -301,6 +408,31 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
                     return nil
                 }
 
+                guard let otherUserID = memberIDs.first(where: { $0 != userID }) else {
+                    errorPointer?.pointee = NSError(
+                        domain: Self.transactionErrorDomain,
+                        code: Self.invalidFriendshipDataCode,
+                        userInfo: nil
+                    )
+                    return nil
+                }
+                do {
+                    if try Self.relationshipIsBlocked(
+                        between: userID, and: otherUserID,
+                        in: firestore, transaction: transaction
+                    ) {
+                        errorPointer?.pointee = NSError(
+                            domain: Self.transactionErrorDomain,
+                            code: Self.userBlockedCode,
+                            userInfo: nil
+                        )
+                        return nil
+                    }
+                } catch let readError as NSError {
+                    errorPointer?.pointee = readError
+                    return nil
+                }
+
                 transaction.updateData(
                     [
                         "status": decision.status.rawValue,
@@ -325,6 +457,8 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
                 throw FriendshipRepositoryError.invalidFriendshipData
             case Self.cannotRespondCode:
                 throw FriendshipRepositoryError.cannotRespondToFriendRequest
+            case Self.userBlockedCode:
+                throw FriendshipRepositoryError.userBlocked
             default:
                 throw error
             }

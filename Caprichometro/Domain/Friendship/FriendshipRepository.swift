@@ -10,6 +10,7 @@ enum FriendshipRepositoryError: Error {
     case friendshipNotFound
     case cannotRespondToFriendRequest
     case cannotRemoveFriendship
+    case userBlocked
 }
 
 @MainActor
@@ -22,6 +23,8 @@ protocol FriendshipRepository: AnyObject {
     func incomingRequests(for userID: String) async throws -> [Friendship]
     func acceptedFriendships(for userID: String) async throws -> [Friendship]
     func removeFriendship(between userID: String, and friendID: String) async throws
+    func blockUser(_ blockedUserID: String, by blockerID: String) async throws
+    func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool
     func respond(
         to friendshipID: String,
         by userID: String,

@@ -45,6 +45,9 @@ struct LoadIncomingFriendRequestsUseCase {
         var incomingRequests: [IncomingFriendRequest] = []
 
         for friendship in friendships {
+            if try await friendshipRepository.isBlocked(between: userID, and: friendship.requestedBy) {
+                continue
+            }
             guard let sender = try await loadProfile(for: friendship.requestedBy) else {
                 continue
             }
@@ -83,6 +86,9 @@ struct LoadIncomingFriendRequestsUseCase {
                 continue
             }
 
+            if try await friendshipRepository.isBlocked(between: userID, and: friendID) {
+                continue
+            }
             guard let friend = try await loadProfile(for: friendID) else {
                 continue
             }

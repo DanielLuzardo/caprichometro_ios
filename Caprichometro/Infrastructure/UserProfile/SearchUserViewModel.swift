@@ -20,6 +20,7 @@ final class SearchUserViewModel {
     private(set) var isSendingFriendRequest = false
     private(set) var hasSentFriendRequest = false
     private(set) var requestAlreadyExists = false
+    private(set) var isFriendRequestBlocked = false
     private(set) var friendRequestMessage: String?
     private(set) var friendRequestMessageIsError = false
 
@@ -47,6 +48,7 @@ final class SearchUserViewModel {
         guard canSearch else { return }
         hasSentFriendRequest = false
         requestAlreadyExists = false
+        isFriendRequestBlocked = false
         friendRequestMessage = nil
         friendRequestMessageIsError = false
         result = nil
@@ -87,13 +89,24 @@ final class SearchUserViewModel {
             && !isSendingFriendRequest
             && !hasSentFriendRequest
             && !requestAlreadyExists
+            && !isFriendRequestBlocked
     }
 
     func resetFriendRequestState(for userID: String) {
         guard result?.id == userID else { return }
         hasSentFriendRequest = false
         requestAlreadyExists = false
+        isFriendRequestBlocked = false
         friendRequestMessage = nil
+        friendRequestMessageIsError = false
+    }
+
+    func markUserBlocked(_ userID: String) {
+        guard let result, result.id == userID else { return }
+        hasSentFriendRequest = false
+        requestAlreadyExists = false
+        isFriendRequestBlocked = true
+        friendRequestMessage = "Has bloqueado a @\(result.username)."
         friendRequestMessageIsError = false
     }
 
@@ -117,6 +130,10 @@ final class SearchUserViewModel {
 
             hasSentFriendRequest = true
             friendRequestMessage = "Solicitud enviada a @\(recipient.username)."
+        } catch FriendshipRepositoryError.userBlocked {
+            isFriendRequestBlocked = true
+            friendRequestMessage = "No se pueden enviar solicitudes entre estos usuarios."
+            friendRequestMessageIsError = true
         } catch FriendshipRepositoryError.relationshipAlreadyExists {
             requestAlreadyExists = true
             friendRequestMessage = "Ya existe una solicitud o ya sois amigos."

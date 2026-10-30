@@ -53,6 +53,7 @@ enum UserProfileComposition {
             loadUseCase: loadUseCase,
             respondUseCase: respondUseCase,
             removeFriendUseCase: removeFriendUseCase,
+            blockUserUseCase: BlockUserUseCase(friendshipRepository: friendshipRepository),
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }

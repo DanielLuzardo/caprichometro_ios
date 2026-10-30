@@ -17,27 +17,31 @@ final class FriendRequestsViewModel {
     private(set) var isLoading = false
     private(set) var processingRequestID: String?
     private(set) var removingFriendID: String?
+    private(set) var blockingUserID: String?
     private(set) var errorMessage: String?
 
     private let loadUseCase: LoadIncomingFriendRequestsUseCase
     private let respondUseCase: RespondToFriendRequestUseCase
     private let removeFriendUseCase: RemoveFriendUseCase
+    private let blockUserUseCase: BlockUserUseCase
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         loadUseCase: LoadIncomingFriendRequestsUseCase,
         respondUseCase: RespondToFriendRequestUseCase,
         removeFriendUseCase: RemoveFriendUseCase,
+        blockUserUseCase: BlockUserUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.loadUseCase = loadUseCase
         self.respondUseCase = respondUseCase
         self.removeFriendUseCase = removeFriendUseCase
+        self.blockUserUseCase = blockUserUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
 
     var isProcessingFriendship: Bool {
-        isLoading || processingRequestID != nil || removingFriendID != nil
+        isLoading || processingRequestID != nil || removingFriendID != nil || blockingUserID != nil
     }
 
     func load() async {
@@ -107,6 +111,8 @@ final class FriendRequestsViewModel {
             errorMessage = "La solicitud ya no existe. Actualiza la bandeja."
         } catch FriendshipRepositoryError.cannotRespondToFriendRequest {
             errorMessage = "La solicitud ya no está pendiente. Actualiza la bandeja."
+        } catch FriendshipRepositoryError.userBlocked {
+            errorMessage = "No se puede responder a una solicitud entre usuarios bloqueados."
         } catch {
             errorMessage = "No se pudo responder a la solicitud."
         }
@@ -136,5 +142,28 @@ final class FriendRequestsViewModel {
         }
 
         return false
+    }
+
+    @discardableResult
+    func blockUser(_ user: UserProfile) async -> Bool {
+        guard !isProcessingFriendship else { return false }
+        guard let blockerID = currentUserIDProvider() else {
+            errorMessage = "Inicia sesión para bloquear usuarios."
+            return false
+        }
+
+        errorMessage = nil
+        blockingUserID = user.id
+        defer { blockingUserID = nil }
+
+        do {
+            try await blockUserUseCase.execute(blockerID: blockerID, blockedUserID: user.id)
+            friends.removeAll { $0.id == user.id }
+            requests.removeAll { $0.sender.id == user.id }
+            return true
+        } catch {
+            errorMessage = "No se pudo bloquear al usuario. Inténtalo de nuevo."
+            return false
+        }
     }
 }

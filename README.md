@@ -10,6 +10,7 @@
 - Pantalla de amigos organizada en este orden: buscador, solicitudes pendientes y lista completa de amistades aceptadas.
 - Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite enviar una nueva solicitud después.
 - Eliminar un amigo borra el documento de la amistad; ambos usuarios pueden volver a solicitar amistad.
+- Bloquear desde el menú de un amigo registra el bloqueo y elimina la amistad. iOS comprueba ambos sentidos para ocultar relaciones bloqueadas e impedir enviar o responder solicitudes. El desbloqueo se incorporará con los perfiles.
 - Creación de caprichos con tipo, pregunta y dos opciones, asociados al usuario autenticado y guardados en Firestore.
 
 ## 📱 Estado actual de iOS
@@ -60,7 +61,7 @@ Caprichometro/
 - `AuthUseCases` coordina las operaciones de autenticación.
 - `RegisterUserUseCase` valida el nombre de usuario, registra la cuenta y guarda su perfil.
 - `SaveCapriceUseCase` prepara y persiste un capricho.
-- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase` y `RemoveFriendUseCase` implementan los flujos de perfiles y amistades.
+- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase`, `RemoveFriendUseCase` y `BlockUserUseCase` implementan los flujos de perfiles y amistades.
 - `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
 
 ### Infraestructura (`Infrastructure`)
@@ -103,9 +104,12 @@ Caprichometro/
 - `users/{uid}`: nombre de usuario y fecha de creación del perfil.
 - `usernames/{username}`: UID asociado al nombre de usuario, para comprobar su disponibilidad y buscar perfiles.
 - `friendships/{uid1_uid2}`: dos UID ordenados, `requestedBy`, estado y marcas de tiempo.
+- `userBlocks/{blockerID}/blockedUsers/{blockedUserID}`: bloqueo direccional con `createdAt`. Se guarda separado de la amistad.
 - `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos y UID del propietario.
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
+
+El bloqueo se comprueba en el cliente iOS. La adaptación Android y las reglas específicas de protección de bloqueos quedan pendientes; esta implementación no publica reglas ni añade una pantalla de desbloqueo.
 
 ## 🧰 Requisitos para abrir el proyecto
 

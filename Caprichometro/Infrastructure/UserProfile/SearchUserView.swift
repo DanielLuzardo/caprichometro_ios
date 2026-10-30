@@ -84,22 +84,31 @@ struct SearchUserView: View {
 
                             Spacer()
 
-                            Button(role: .destructive) {
-                                Task {
-                                    if await friendRequestsViewModel.removeFriend(friend) {
-                                        viewModel.resetFriendRequestState(for: friend.id)
+                            Menu {
+                                Button("Eliminar amigo", systemImage: "person.badge.minus", role: .destructive) {
+                                    Task {
+                                        if await friendRequestsViewModel.removeFriend(friend) {
+                                            viewModel.resetFriendRequestState(for: friend.id)
+                                        }
+                                    }
+                                }
+                                Button("Bloquear", systemImage: "hand.raised", role: .destructive) {
+                                    Task {
+                                        if await friendRequestsViewModel.blockUser(friend) {
+                                            viewModel.markUserBlocked(friend.id)
+                                        }
                                     }
                                 }
                             } label: {
-                                if friendRequestsViewModel.removingFriendID == friend.id {
+                                if friendRequestsViewModel.removingFriendID == friend.id
+                                    || friendRequestsViewModel.blockingUserID == friend.id {
                                     ProgressView()
                                 } else {
-                                    Image(systemName: "person.badge.minus")
+                                    Image(systemName: "ellipsis.circle")
                                 }
                             }
-                            .buttonStyle(.borderless)
                             .disabled(friendRequestsViewModel.isProcessingFriendship)
-                            .accessibilityLabel("Eliminar a @\(friend.username) de amigos")
+                            .accessibilityLabel("Opciones de @\(friend.username)")
                         }
                         .padding(.vertical, 4)
                     }
@@ -197,6 +206,8 @@ struct SearchUserView: View {
                 } label: {
                     if viewModel.isSendingFriendRequest {
                         ProgressView()
+                    } else if viewModel.isFriendRequestBlocked {
+                        Label("No disponible", systemImage: "hand.raised")
                     } else if viewModel.hasSentFriendRequest {
                         Label("Enviada", systemImage: "checkmark")
                     } else if viewModel.requestAlreadyExists {
