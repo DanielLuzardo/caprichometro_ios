@@ -144,6 +144,60 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
             )
         }
     }
+    
+    func observeFriendships(
+        for userID: String
+    ) -> AsyncThrowingStream<[Friendship], Error> {
+        let query = database
+            .collection("friendships")
+            .whereField("memberIDs", arrayContains: userID)
+
+        return AsyncThrowingStream(
+            bufferingPolicy: .bufferingNewest(1)
+        ) { continuation in
+            let observationTask = Task { @MainActor in
+                do {
+                    for try await snapshot in query.snapshots {
+                        try Task.checkCancellation()
+
+                        let friendships = snapshot.documents.compactMap {
+                            document -> Friendship? in
+
+                            let data = document.data()
+
+                            guard
+                                let rawStatus = data["status"] as? String,
+                                let status = FriendshipStatus(
+                                    rawValue: rawStatus
+                                )
+                            else {
+                                return nil
+                            }
+
+                            return Self.decodeFriendship(
+                                id: document.documentID,
+                                data: data,
+                                for: userID,
+                                expectedStatus: status
+                            )
+                        }
+
+                        continuation.yield(friendships)
+                    }
+
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+
+            continuation.onTermination = { _ in
+                observationTask.cancel()
+            }
+        }
+    }
 
     static func decodeFriendship(
         id: String,

@@ -3,6 +3,8 @@ import SwiftUI
 struct ContentView: View {
     let viewModel: AuthViewModel
 
+    @State private var friendRequestsViewModel: FriendRequestsViewModel?
+
     var body: some View {
         @Bindable var viewModel = viewModel
 
@@ -10,11 +12,23 @@ struct ContentView: View {
             if viewModel.isCheckingSession {
                 ProgressView("Comprobando sesión…")
             } else if viewModel.isLoggedIn {
-                VStack {
-                    LoggedInView()
+                if let friendRequestsViewModel {
+                    VStack {
+                        LoggedInView()
+                            .environment(friendRequestsViewModel)
 
-                    Button("Cerrar sesión", action: viewModel.signOut)
+                        Button("Cerrar sesión") {
+                            friendRequestsViewModel.stopObserving()
+                            viewModel.signOut()
+
+                            if viewModel.showsSignOutError {
+                                friendRequestsViewModel.startObserving()
+                            }
+                        }
                         .padding()
+                    }
+                } else {
+                    ProgressView("Preparando sesión…")
                 }
             } else {
                 AuthView(viewModel: viewModel)
@@ -22,7 +36,23 @@ struct ContentView: View {
         }
         .onAppear(perform: viewModel.startObservingSession)
         .onDisappear(perform: viewModel.stopObservingSession)
-        .alert("Error al cerrar sesión", isPresented: $viewModel.showsSignOutError) {
+        .task(id: viewModel.isLoggedIn) {
+            if viewModel.isLoggedIn {
+                if friendRequestsViewModel == nil {
+                    friendRequestsViewModel =
+                        UserProfileComposition.makeFriendRequestsViewModel()
+                }
+
+                friendRequestsViewModel?.startObserving()
+            } else {
+                friendRequestsViewModel?.stopObserving()
+                friendRequestsViewModel = nil
+            }
+        }
+        .alert(
+            "Error al cerrar sesión",
+            isPresented: $viewModel.showsSignOutError
+        ) {
             Button("Entendido", role: .cancel) {
                 viewModel.showsSignOutError = false
             }

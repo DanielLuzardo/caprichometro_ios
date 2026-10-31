@@ -39,6 +39,10 @@ enum UserProfileComposition {
             userProfileRepository: profileRepository
         )
 
+        let observeUseCase = ObserveFriendshipsUseCase(
+            friendshipRepository: friendshipRepository
+        )
+        
         let respondUseCase = RespondToFriendRequestUseCase(
             friendshipRepository: friendshipRepository
         )
@@ -51,12 +55,16 @@ enum UserProfileComposition {
 
         return FriendRequestsViewModel(
             loadUseCase: loadUseCase,
+            observeUseCase: observeUseCase,
             respondUseCase: respondUseCase,
             removeFriendUseCase: removeFriendUseCase,
-            blockUserUseCase: BlockUserUseCase(friendshipRepository: friendshipRepository),
+            blockUserUseCase: BlockUserUseCase(
+                friendshipRepository: friendshipRepository
+            ),
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }
         )
+        
     }
 }

@@ -63,20 +63,16 @@ struct FriendRequestsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task {
-                        await viewModel.load()
-                    }
+                    viewModel.restartObserving()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .disabled(viewModel.isProcessingFriendship)
                 .accessibilityLabel("Actualizar solicitudes")
             }
         }
-        .task {
-            await viewModel.load()
-        }
         .refreshable {
-            await viewModel.load()
+            viewModel.restartObserving()
         }
     }
 }

@@ -25,15 +25,25 @@ final class FriendRequestsViewModel {
     private let removeFriendUseCase: RemoveFriendUseCase
     private let blockUserUseCase: BlockUserUseCase
     private let currentUserIDProvider: @MainActor () -> String?
+    
+    private let observeUseCase: ObserveFriendshipsUseCase
+
+    @ObservationIgnored
+    private var observationTask: Task<Void, Never>?
+
+    @ObservationIgnored
+    private var observedUserID: String?
 
     init(
         loadUseCase: LoadIncomingFriendRequestsUseCase,
+        observeUseCase: ObserveFriendshipsUseCase,
         respondUseCase: RespondToFriendRequestUseCase,
         removeFriendUseCase: RemoveFriendUseCase,
         blockUserUseCase: BlockUserUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.loadUseCase = loadUseCase
+        self.observeUseCase = observeUseCase
         self.respondUseCase = respondUseCase
         self.removeFriendUseCase = removeFriendUseCase
         self.blockUserUseCase = blockUserUseCase
@@ -73,6 +83,119 @@ final class FriendRequestsViewModel {
         }
     }
 
+    
+    func startObserving() {
+        guard let userID = currentUserIDProvider() else {
+            stopObserving()
+            errorMessage = "Inicia sesión para ver tus amistades."
+            return
+        }
+
+        guard
+            observationTask == nil || observedUserID != userID
+        else {
+            return
+        }
+
+        stopObserving()
+
+        observedUserID = userID
+        isLoading = true
+        errorMessage = nil
+
+        let observeUseCase = self.observeUseCase
+        let loadUseCase = self.loadUseCase
+
+        observationTask = Task { @MainActor [weak self] in
+            defer {
+                if !Task.isCancelled,
+                   self?.observedUserID == userID {
+                    self?.observationTask = nil
+                    self?.observedUserID = nil
+                    self?.isLoading = false
+                }
+            }
+
+            do {
+                let updates = try observeUseCase.execute(
+                    for: userID
+                )
+
+                for try await friendships in updates {
+                    try Task.checkCancellation()
+
+                    let updatedRequests = try await loadUseCase
+                        .incomingRequests(
+                            from: friendships,
+                            for: userID
+                        )
+
+                    let updatedFriends = try await loadUseCase
+                        .friends(
+                            from: friendships,
+                            for: userID
+                        )
+
+                    try Task.checkCancellation()
+
+                    guard
+                        let self,
+                        self.observedUserID == userID,
+                        self.currentUserIDProvider() == userID
+                    else {
+                        return
+                    }
+
+                    self.requests = updatedRequests
+                    self.friends = updatedFriends
+                    self.isLoading = false
+                    self.errorMessage = nil
+                }
+            } catch is CancellationError {
+                // Cancellation is part of stopping the observation.
+            } catch {
+                guard
+                    !Task.isCancelled,
+                    let self,
+                    self.observedUserID == userID,
+                    self.currentUserIDProvider() == userID
+                else {
+                    return
+                }
+
+                let nsError = error as NSError
+
+                print(
+                    "[FriendRequests] \(nsError.domain) "
+                    + "(\(nsError.code)): \(nsError.localizedDescription)"
+                )
+
+                self.errorMessage =
+                    "No se pudieron actualizar las amistades. Inténtalo de nuevo."
+            }
+        }
+    }
+
+    func stopObserving() {
+        observationTask?.cancel()
+        observationTask = nil
+        observedUserID = nil
+
+        requests = []
+        friends = []
+        isLoading = false
+        errorMessage = nil
+    }
+    func restartObserving() {
+        guard !isProcessingFriendship else { return }
+
+        stopObserving()
+        startObserving()
+    }
+    deinit {
+        observationTask?.cancel()
+    }
+    
     @discardableResult
     func respond(
         to request: IncomingFriendRequest,

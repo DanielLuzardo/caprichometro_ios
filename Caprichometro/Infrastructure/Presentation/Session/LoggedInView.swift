@@ -10,14 +10,48 @@ struct LoggedInView: View {
             CreateCapriceView(viewModel: viewModel)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink {
-                            SearchUserView(viewModel: searchViewModel)
-                        } label: {
-                            Label("Buscar amigos", systemImage: "person.2")
-                        }
+                        FriendsToolbarButton(searchViewModel: searchViewModel)
                     }
                 }
         }
+    }
+}
+
+private struct FriendsToolbarButton: View {
+    let searchViewModel: SearchUserViewModel
+
+    @Environment(FriendRequestsViewModel.self)
+    private var friendRequestsViewModel: FriendRequestsViewModel?
+
+    var body: some View {
+        let pendingCount = friendRequestsViewModel?.requests.count ?? 0
+
+        NavigationLink {
+            SearchUserView(viewModel: searchViewModel)
+        } label: {
+            Image(systemName: "person.2")
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .topTrailing) {
+                    if pendingCount > 0 {
+                        Text("\(pendingCount)")
+                            .font(.caption2.weight(.bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(.red, in: Capsule())
+                            .fixedSize()
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Buscar amigos")
+        .accessibilityValue(
+            pendingCount == 1
+                ? "1 solicitud pendiente"
+                : "\(pendingCount) solicitudes pendientes"
+        )
     }
 }
 

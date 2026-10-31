@@ -34,7 +34,9 @@ struct LoadIncomingFriendRequestsUseCase {
         self.userProfileRepository = userProfileRepository
     }
 
-    func execute(for userID: String) async throws -> [IncomingFriendRequest] {
+    func execute(
+        for userID: String
+    ) async throws -> [IncomingFriendRequest] {
         guard !userID.isEmpty else {
             throw LoadIncomingFriendRequestsError.missingUserID
         }
@@ -42,13 +44,43 @@ struct LoadIncomingFriendRequestsUseCase {
         let friendships = try await friendshipRepository
             .incomingRequests(for: userID)
 
+        return try await incomingRequests(
+            from: friendships,
+            for: userID
+        )
+    }
+
+    func incomingRequests(
+        from friendships: [Friendship],
+        for userID: String
+    ) async throws -> [IncomingFriendRequest] {
+        guard !userID.isEmpty else {
+            throw LoadIncomingFriendRequestsError.missingUserID
+        }
+
         var incomingRequests: [IncomingFriendRequest] = []
 
         for friendship in friendships {
-            if try await friendshipRepository.isBlocked(between: userID, and: friendship.requestedBy) {
+            try Task.checkCancellation()
+
+            guard
+                friendship.status == .pending,
+                friendship.requestedBy != userID,
+                friendship.memberIDs.contains(userID)
+            else {
                 continue
             }
-            guard let sender = try await loadProfile(for: friendship.requestedBy) else {
+
+            if try await friendshipRepository.isBlocked(
+                between: userID,
+                and: friendship.requestedBy
+            ) {
+                continue
+            }
+
+            guard let sender = try await loadProfile(
+                for: friendship.requestedBy
+            ) else {
                 continue
             }
 
@@ -66,7 +98,9 @@ struct LoadIncomingFriendRequestsUseCase {
         }
     }
 
-    func friends(for userID: String) async throws -> [UserProfile] {
+    func friends(
+        for userID: String
+    ) async throws -> [UserProfile] {
         guard !userID.isEmpty else {
             throw LoadIncomingFriendRequestsError.missingUserID
         }
@@ -74,22 +108,45 @@ struct LoadIncomingFriendRequestsUseCase {
         let friendships = try await friendshipRepository
             .acceptedFriendships(for: userID)
 
+        return try await friends(
+            from: friendships,
+            for: userID
+        )
+    }
+
+    func friends(
+        from friendships: [Friendship],
+        for userID: String
+    ) async throws -> [UserProfile] {
+        guard !userID.isEmpty else {
+            throw LoadIncomingFriendRequestsError.missingUserID
+        }
+
         var friends: [UserProfile] = []
 
         for friendship in friendships {
+            try Task.checkCancellation()
+
             guard
-                let friendID = friendship.memberIDs.first(where: {
-                    $0 != userID
-                })
+                friendship.status == .accepted,
+                friendship.memberIDs.contains(userID),
+                let friendID = friendship.memberIDs.first(
+                    where: { $0 != userID }
+                )
             else {
-                print("[FriendRequests] Se omitió una amistad sin otro participante.")
                 continue
             }
 
-            if try await friendshipRepository.isBlocked(between: userID, and: friendID) {
+            if try await friendshipRepository.isBlocked(
+                between: userID,
+                and: friendID
+            ) {
                 continue
             }
-            guard let friend = try await loadProfile(for: friendID) else {
+
+            guard let friend = try await loadProfile(
+                for: friendID
+            ) else {
                 continue
             }
 
@@ -101,7 +158,6 @@ struct LoadIncomingFriendRequestsUseCase {
                 == .orderedAscending
         }
     }
-
     private func loadProfile(for userID: String) async throws -> UserProfile? {
         do {
             guard let profile = try await userProfileRepository.findByID(userID) else {

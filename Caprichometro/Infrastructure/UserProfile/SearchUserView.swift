@@ -9,8 +9,9 @@ import SwiftUI
 
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
-    @State private var friendRequestsViewModel =
-        UserProfileComposition.makeFriendRequestsViewModel()
+
+    @Environment(FriendRequestsViewModel.self)
+    private var friendRequestsViewModel
 
     var body: some View {
         List {
@@ -121,11 +122,8 @@ struct SearchUserView: View {
         .navigationTitle("Amigos")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
-        .task {
-            await friendRequestsViewModel.load()
-        }
         .refreshable {
-            await friendRequestsViewModel.load()
+            friendRequestsViewModel.restartObserving()
         }
     }
 
