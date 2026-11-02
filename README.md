@@ -8,6 +8,8 @@
 - Registro con nombre de usuario único (`@usuario`). La disponibilidad se comprueba y se guarda junto al perfil en Firestore.
 - Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
 - Pantalla de amigos organizada en este orden: buscador, solicitudes pendientes y lista completa de amistades aceptadas.
+- Solicitudes y amigos actualizados en tiempo real durante la sesión, con una instancia compartida del ViewModel y cancelación de la escucha al cerrar sesión.
+- Contador rojo de solicitudes pendientes en el icono de amigos. Se actualiza con la misma lista y se oculta cuando no hay solicitudes.
 - Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite enviar una nueva solicitud después.
 - Eliminar un amigo borra el documento de la amistad; ambos usuarios pueden volver a solicitar amistad.
 - Bloquear desde el menú de un amigo registra el bloqueo y elimina la amistad. iOS comprueba ambos sentidos para ocultar relaciones bloqueadas e impedir enviar o responder solicitudes. El desbloqueo se incorporará con los perfiles.
@@ -62,13 +64,14 @@ Caprichometro/
 - `RegisterUserUseCase` valida el nombre de usuario, registra la cuenta y guarda su perfil.
 - `SaveCapriceUseCase` prepara y persiste un capricho.
 - `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase`, `RemoveFriendUseCase` y `BlockUserUseCase` implementan los flujos de perfiles y amistades.
-- `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
+- `ObserveFriendshipsUseCase` expone las actualizaciones de relaciones mediante el protocolo de repositorio.
+- `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas, y también prepara esas listas con las relaciones recibidas de la escucha. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
 
 ### Infraestructura (`Infrastructure`)
 
 - **Autenticación:** `FirebaseAuthRepository` adapta Firebase Authentication; `SocialSignIn` integra el acceso con Google.
 - **Perfiles:** `FirestoreUserProfileRepository` guarda y busca perfiles e índices de nombres de usuario.
-- **Amistades:** `FirestoreFriendshipRepository` guarda solicitudes y consulta relaciones pendientes y aceptadas.
+- **Amistades:** `FirestoreFriendshipRepository` guarda solicitudes, consulta relaciones y expone su observación con `AsyncThrowingStream` y `query.snapshots`.
 - **Caprichos:** `FirestoreCapriceRepository` guarda los caprichos en Cloud Firestore.
 - **Presentación:** las vistas SwiftUI muestran la interfaz y los ViewModels coordinan la interacción con los casos de uso.
 - **Composición:** las clases de `Infrastructure/App/Composition` construyen las dependencias de cada flujo.
@@ -86,16 +89,17 @@ Caprichometro/
 
 ### Solicitudes y amigos
 
-1. `SearchUserView` busca un nombre de usuario y permite enviar una solicitud.
-2. `FirestoreFriendshipRepository` guarda la relación en `friendships` con estado `pending`.
-3. Las solicitudes entrantes aparecen debajo del buscador y se pueden aceptar o rechazar.
-4. Las relaciones con estado `accepted` aparecen en la lista de amigos.
-5. El botón para eliminar un amigo borra el documento de la relación tras comprobar que sigue aceptada. La interfaz se actualiza cuando termina la operación.
+1. Al iniciar sesión, `ContentView` crea el ViewModel compartido e inicia una escucha de las relaciones del usuario.
+2. Cada actualización prepara las solicitudes entrantes y los amigos aceptados, comprobando perfiles y bloqueos. El contador del icono refleja las solicitudes visibles.
+3. `SearchUserView` busca un nombre de usuario y permite enviar una solicitud; el repositorio la guarda con estado `pending`.
+4. Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite reenviar después.
+5. Eliminar un amigo borra la relación aceptada. Bloquear crea el bloqueo y elimina la relación en una misma transacción.
+6. Las pantallas comparten la misma instancia del ViewModel. La actualización manual reinicia la escucha, y cerrar sesión la cancela y limpia las listas.
 
 ### Creación de caprichos
 
 1. `CreateCapriceView` recoge el tipo, la pregunta y las dos opciones.
-2. `CapriceViewModel` valida los datos y obtiene el UID de la sesión activa.
+2. `CreateCapriceViewModel` valida los datos y obtiene el UID de la sesión activa.
 3. `SaveCapriceUseCase` construye el modelo de dominio.
 4. `FirestoreCapriceRepository` guarda el documento en Firestore.
 
@@ -109,7 +113,7 @@ Caprichometro/
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
-El bloqueo se comprueba en el cliente iOS. La adaptación Android y las reglas específicas de protección de bloqueos quedan pendientes; esta implementación no publica reglas ni añade una pantalla de desbloqueo.
+Android e iOS ya comprueban los bloqueos en sus clientes. Android también permite desbloquear desde sus perfiles; en iOS esa opción sigue pendiente junto con la pantalla de perfil. Las reglas específicas de protección de bloqueos siguen pendientes. El formato y las diferencias de lectura están en el [contrato compartido de Firebase](shared-docs/architecture/firebase-data-contract.md).
 
 ## 🧰 Requisitos para abrir el proyecto
 
