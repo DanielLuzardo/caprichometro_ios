@@ -34,6 +34,12 @@ struct CreateCapriceView: View {
             Section("Opciones") {
                 TextField("Primera opción", text: $viewModel.answer1)
                 TextField("Segunda opción", text: $viewModel.answer2)
+
+                if viewModel.hasDuplicateAnswers {
+                    Text("Las dos opciones de respuesta deben ser diferentes.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
             Button {
                 Task {

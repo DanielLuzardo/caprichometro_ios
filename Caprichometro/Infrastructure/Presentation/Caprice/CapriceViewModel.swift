@@ -34,11 +34,19 @@ final class CreateCapriceViewModel {
     private func trimmed(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    var hasDuplicateAnswers: Bool {
+        let firstAnswer = trimmed(answer1)
+        let secondAnswer = trimmed(answer2)
 
+        return !firstAnswer.isEmpty
+            && !secondAnswer.isEmpty
+            && firstAnswer.caseInsensitiveCompare(secondAnswer) == .orderedSame
+    }
     var canSave: Bool {
         trimmed(question).count >= 6
             && !trimmed(answer1).isEmpty
             && !trimmed(answer2).isEmpty
+            && !hasDuplicateAnswers
             && !isSaving
     }
 
