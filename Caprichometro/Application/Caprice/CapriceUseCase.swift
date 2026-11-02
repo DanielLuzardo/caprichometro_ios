@@ -23,6 +23,7 @@ struct SaveCapriceUseCase {
         userID: String
     ) async throws -> String {
         let caprice = Caprice(
+            id: "",
             userID: userID,
             type: type,
             question: question,
@@ -30,7 +31,6 @@ struct SaveCapriceUseCase {
             answer2: answer2,
             timestamp: Int64(Date().timeIntervalSince1970 * 1_000)
         )
-
         return try await repository.save(caprice)
     }
 }

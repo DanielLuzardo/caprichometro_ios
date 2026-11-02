@@ -145,4 +145,10 @@ final class TestCapriceRepository: CapriceRepository {
         savedCaprices.append(caprice)
         return documentID
     }
+    func getCaprices(
+        userID: String,
+        limit: Int
+    ) async throws -> [Caprice] {
+        return []
+    }
 }

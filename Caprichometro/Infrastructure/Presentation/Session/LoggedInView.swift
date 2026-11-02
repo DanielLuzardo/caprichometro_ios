@@ -2,18 +2,44 @@ import SwiftUI
 
 struct LoggedInView: View {
     @State private var viewModel = CapriceComposition.makeViewModel()
+
+    @State private var feedViewModel =
+        CapriceComposition.makeFeedViewModel()
+
     @State private var searchViewModel =
         UserProfileComposition.makeSearchUserViewModel()
 
     var body: some View {
-        NavigationStack {
-            CreateCapriceView(viewModel: viewModel)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        FriendsToolbarButton(searchViewModel: searchViewModel)
+        TabView {
+            NavigationStack {
+                CapriceFeedView(viewModel: feedViewModel)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            FriendsToolbarButton(
+                                searchViewModel: searchViewModel
+                            )
+                        }
                     }
-                }
+            }
+            .tabItem {
+                Label("Inicio", systemImage: "house")
+            }
+
+            NavigationStack {
+                CreateCapriceView(viewModel: viewModel)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            FriendsToolbarButton(
+                                searchViewModel: searchViewModel
+                            )
+                        }
+                    }
+            }
+            .tabItem {
+                Label("Crear", systemImage: "camera")
+            }
         }
+        .preferredColorScheme(.dark)
     }
 }
 

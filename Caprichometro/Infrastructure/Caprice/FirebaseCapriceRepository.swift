@@ -29,4 +29,29 @@ final class FirestoreCapriceRepository: CapriceRepository {
 
         return document.documentID
     }
+    func getCaprices(
+        userID: String,
+        limit: Int
+    ) async throws -> [Caprice] {
+        let snapshot = try await database
+            .collection("caprices")
+            .whereField("userId", isEqualTo: userID)
+            .order(by: "timestamp", descending: true)
+            .limit(to: limit)
+            .getDocuments()
+
+        return snapshot.documents.map { document in
+            let data = document.data()
+
+            return Caprice(
+                id: document.documentID,
+                userID: data["userId"] as? String ?? "",
+                type: data["type"] as? String ?? "",
+                question: data["question"] as? String ?? "",
+                answer1: data["answer1"] as? String ?? "",
+                answer2: data["answer2"] as? String ?? "",
+                timestamp: data["timestamp"] as? Int64 ?? 0
+            )
+        }
+    }
 }

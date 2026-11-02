@@ -8,4 +8,9 @@
 @MainActor
 protocol CapriceRepository: AnyObject {
     func save(_ caprice: Caprice) async throws -> String
+
+    func getCaprices(
+        userID: String,
+        limit: Int
+    ) async throws -> [Caprice]
 }

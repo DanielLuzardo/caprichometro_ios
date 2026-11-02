@@ -5,7 +5,8 @@
 //  Created by Danii on 24/10/2026.
 //
 
-struct Caprice {
+struct Caprice: Identifiable {
+    let id: String
     let userID: String
     let type: String
     let question: String

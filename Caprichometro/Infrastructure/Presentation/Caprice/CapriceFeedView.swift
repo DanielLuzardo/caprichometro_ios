@@ -1,0 +1,105 @@
+//
+//  CapriceFeedView.swift
+//  Caprichometro
+//
+//  Created by Danii on 02/11/2026.
+//
+
+
+import Foundation
+import SwiftUI
+
+struct CapriceFeedView: View {
+    let viewModel: CapriceFeedViewModel
+
+    var body: some View {
+        List {
+            if let errorMessage = viewModel.errorMessage {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+
+                    Button("Reintentar") {
+                        Task {
+                            await viewModel.load()
+                        }
+                    }
+                    .disabled(viewModel.isLoading)
+                }
+            }
+
+            if viewModel.isLoading && viewModel.items.isEmpty {
+                ProgressView("Cargando caprichos…")
+            } else if viewModel.items.isEmpty
+                        && viewModel.errorMessage == nil {
+                ContentUnavailableView(
+                    "Todavía no hay caprichos",
+                    systemImage: "bubble.left.and.bubble.right",
+                    description: Text(
+                        "Aquí aparecerán los caprichos de tus amigos."
+                    )
+                )
+            }
+
+            ForEach(viewModel.items) { item in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("@\(item.author.username)")
+                            .font(.headline)
+
+                        Spacer()
+
+                        Text(item.caprice.type)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text(item.caprice.question)
+                        .font(.title3)
+                        .fontWeight(.semibold)
+
+                    Text("A · \(item.caprice.answer1)")
+                    Text("B · \(item.caprice.answer2)")
+
+                    let publicationDate = Date(
+                        timeIntervalSince1970: Double(item.caprice.timestamp) / 1_000
+                    )
+
+                    TimelineView(.periodic(from: publicationDate, by: 60)) { context in
+                        Text(timeAgo(from: publicationDate, to: context.date))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Inicio")
+        .task {
+            await viewModel.load()
+        }
+        .refreshable {
+            await viewModel.load()
+        }
+    }
+    private func timeAgo(from date: Date, to now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+
+        if seconds < 60 {
+            return "Ahora"
+        }
+
+        if seconds < 3_600 {
+            return "\(seconds / 60) min"
+        }
+
+        if seconds < 86_400 {
+            let hours = seconds / 3_600
+            return hours == 1 ? "1 hora" : "\(hours) horas"
+        }
+
+        let days = seconds / 86_400
+        return days == 1 ? "1 día" : "\(days) días"
+    }
+}

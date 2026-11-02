@@ -25,6 +25,10 @@ struct CreateCapriceView: View {
                     "¿Me compro estos zapatos?",
                     text: $viewModel.question
                 )
+
+                Text("La pregunta debe tener al menos 6 caracteres.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Opciones") {
@@ -63,6 +67,12 @@ struct CreateCapriceView: View {
 private final class PreviewCapriceRepository: CapriceRepository {
     func save(_ caprice: Caprice) async throws -> String {
         "preview-caprice-id"
+    }
+    func getCaprices(
+        userID: String,
+        limit: Int
+    ) async throws -> [Caprice] {
+        return []
     }
 }
 

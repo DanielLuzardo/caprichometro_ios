@@ -14,11 +14,45 @@ enum CapriceComposition {
         let auth = Auth.auth()
         let database = Firestore.firestore()
 
-        let repository = FirestoreCapriceRepository(database: database)
-        let useCase = SaveCapriceUseCase(repository: repository)
+        let repository = FirestoreCapriceRepository(
+            database: database
+        )
+
+        let useCase = SaveCapriceUseCase(
+            repository: repository
+        )
 
         return CreateCapriceViewModel(
             saveCapriceUseCase: useCase,
+            currentUserIDProvider: {
+                auth.currentUser?.uid
+            }
+        )
+    }
+    static func makeFeedViewModel() -> CapriceFeedViewModel {
+        let auth = Auth.auth()
+        let database = Firestore.firestore()
+
+        let capriceRepository = FirestoreCapriceRepository(
+            database: database
+        )
+
+        let getCapricesUseCase = GetCapricesUseCase(
+            repository: capriceRepository
+        )
+
+        let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
+            friendshipRepository: FirestoreFriendshipRepository(),
+            userProfileRepository: FirestoreUserProfileRepository()
+        )
+
+        let getFriendsCapricesUseCase = GetFriendsCapricesUseCase(
+            loadFriendsUseCase: loadFriendsUseCase,
+            getCapricesUseCase: getCapricesUseCase
+        )
+
+        return CapriceFeedViewModel(
+            getFriendsCapricesUseCase: getFriendsCapricesUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }

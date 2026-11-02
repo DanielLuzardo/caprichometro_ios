@@ -36,7 +36,7 @@ final class CreateCapriceViewModel {
     }
 
     var canSave: Bool {
-        !trimmed(question).isEmpty
+        trimmed(question).count >= 6
             && !trimmed(answer1).isEmpty
             && !trimmed(answer2).isEmpty
             && !isSaving
