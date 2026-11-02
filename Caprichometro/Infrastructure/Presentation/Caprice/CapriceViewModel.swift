@@ -16,18 +16,23 @@ final class CreateCapriceViewModel {
     var answer1 = "Sí, me lo compro"
     var answer2 = "No, mejor ahorro"
 
+    var createdCaprice: Caprice?
+    
     private(set) var isSaving = false
     private(set) var successMessage: String?
     private(set) var errorMessage: String?
 
     private let saveCapriceUseCase: SaveCapriceUseCase
+    private let scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         saveCapriceUseCase: SaveCapriceUseCase,
+        scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.saveCapriceUseCase = saveCapriceUseCase
+        self.scheduleNotificationsUseCase = scheduleNotificationsUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
 
@@ -65,7 +70,7 @@ final class CreateCapriceViewModel {
         defer { isSaving = false }
 
         do {
-            _ = try await saveCapriceUseCase.execute(
+            let caprice = try await saveCapriceUseCase.execute(
                 type: type,
                 question: trimmed(question),
                 answer1: trimmed(answer1),
@@ -73,11 +78,19 @@ final class CreateCapriceViewModel {
                 userID: userID
             )
 
+            createdCaprice = caprice
             successMessage = "Capricho guardado en la nube."
             question = ""
             answer1 = "Sí, me lo compro"
             answer2 = "No, mejor ahorro"
             type = "Compra"
+
+            do {
+                try await scheduleNotificationsUseCase.execute(for: caprice)
+            } catch {
+                let nsError = error as NSError
+                print("[CapriceNotifications] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            }
         } catch {
             errorMessage = "No se pudo guardar el capricho: \(error.localizedDescription)"
         }

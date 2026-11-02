@@ -65,6 +65,11 @@ struct CreateCapriceView: View {
             }
         }
         .navigationTitle("Nuevo capricho")
+        .navigationDestination(
+            item: $viewModel.createdCaprice
+        ) { caprice in
+            ActivePollView(caprice: caprice)
+        }
     }
 }
 
@@ -82,11 +87,28 @@ private final class PreviewCapriceRepository: CapriceRepository {
     }
 }
 
+@MainActor
+private final class PreviewCapriceNotificationRepository: CapriceNotificationRepository {
+    func requestAuthorization() async throws -> Bool {
+        false
+    }
+
+    func showCapriceCreated(for caprice: Caprice) async throws {}
+
+    func schedulePollExpiration(for caprice: Caprice) async throws {}
+}
+
 #Preview("Crear capricho") {
     let repository = PreviewCapriceRepository()
     let useCase = SaveCapriceUseCase(repository: repository)
+    let notificationRepository = PreviewCapriceNotificationRepository()
+    let scheduleNotificationsUseCase = ScheduleCapriceNotificationsUseCase(
+        repository: notificationRepository
+    )
+
     let viewModel = CreateCapriceViewModel(
         saveCapriceUseCase: useCase,
+        scheduleNotificationsUseCase: scheduleNotificationsUseCase,
         currentUserIDProvider: { "preview-user-id" }
     )
 

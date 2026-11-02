@@ -22,8 +22,14 @@ enum CapriceComposition {
             repository: repository
         )
 
+        let notificationRepository = UserNotificationsCapriceRepository()
+        let scheduleNotificationsUseCase = ScheduleCapriceNotificationsUseCase(
+            repository: notificationRepository
+        )
+
         return CreateCapriceViewModel(
             saveCapriceUseCase: useCase,
+            scheduleNotificationsUseCase: scheduleNotificationsUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }

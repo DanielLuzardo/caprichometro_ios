@@ -5,7 +5,7 @@
 //  Created by Danii on 24/10/2026.
 //
 
-struct Caprice: Identifiable {
+struct Caprice: Identifiable, Hashable {
     let id: String
     let userID: String
     let type: String
@@ -13,4 +13,7 @@ struct Caprice: Identifiable {
     let answer1: String
     let answer2: String
     let timestamp: Int64
+    var expirationTimestamp: Int64 {
+        timestamp + 5 * 60 * 1_000
+    }
 }

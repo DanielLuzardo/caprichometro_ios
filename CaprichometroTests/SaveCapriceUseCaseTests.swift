@@ -10,7 +10,7 @@ final class SaveCapriceUseCaseTests: XCTestCase {
         let useCase = SaveCapriceUseCase(repository: repository)
         let startedAt = Int64(Date().timeIntervalSince1970 * 1_000)
 
-        let returnedID = try await useCase.execute(
+        let returnedCaprice = try await useCase.execute(
             type: "Compra",
             question: "¿Me compro estos zapatos?",
             answer1: "Sí, me los compro",
@@ -20,7 +20,7 @@ final class SaveCapriceUseCaseTests: XCTestCase {
 
         let finishedAt = Int64(Date().timeIntervalSince1970 * 1_000)
 
-        XCTAssertEqual(returnedID, "firebase-doc-id-123")
+        XCTAssertEqual(returnedCaprice.id, "firebase-doc-id-123")
         XCTAssertEqual(repository.savedCaprices.count, 1)
 
         let savedCaprice = try XCTUnwrap(repository.savedCaprices.first)

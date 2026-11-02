@@ -10,7 +10,8 @@ import UIKit
 import Firebase
 import FirebaseAuth
 import FirebaseCore
-class AppDelegate: UIResponder, UIApplicationDelegate {
+import UserNotifications
+class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
   var window: UIWindow?
 
@@ -18,6 +19,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     didFinishLaunchingWithOptions launchOptions:
     [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
     FirebaseApp.configure()
+    UNUserNotificationCenter.current().delegate = self
     return true
+  }
+
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    [.banner, .list, .sound]
   }
 }
