@@ -18,6 +18,20 @@ enum CapriceImageError: LocalizedError {
 }
 
 enum CapriceImageProcessor {
+    nonisolated static func cameraImageData(from image: UIImage) async throws -> Data {
+        let imageData = try await Task.detached(priority: .userInitiated) {
+            try autoreleasepool {
+                guard let data = image.jpegData(compressionQuality: 1) else {
+                    throw CapriceImageError.invalidImage
+                }
+                return data
+            }
+        }.value
+
+        try Task.checkCancellation()
+        return imageData
+    }
+
     nonisolated static func compressToWebP(_ imageData: Data) async throws -> Data {
         let compressedData = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {

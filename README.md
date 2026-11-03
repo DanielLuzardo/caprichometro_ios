@@ -9,7 +9,7 @@
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación en minutos, horas o días, actualizada cada minuto sin recargar Firestore.
 - Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
-- Foto opcional desde la fototeca, miniatura con opción de quitarla y visualización en el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
+- Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
 - Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
 - Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
@@ -123,12 +123,14 @@ Caprichometro/
 
 ### Foto opcional
 
-1. `PhotosPicker` permite elegir una sola imagen. No se pide acceso completo a la fototeca.
-2. El ViewModel carga los datos, prepara una imagen de hasta 800 píxeles y la comprime a WebP al 75 % mediante `SDWebImageWebPCoder`. Mientras se prepara, el guardado está desactivado.
-3. `UploadCapriceImageUseCase` llama a `ImageStorageRepository`; el adaptador Base64 devuelve `data:image/webp;base64,...`.
-4. El guardado añade ese valor al campo opcional `imageUrl`. Sin foto se conservan los seis campos anteriores.
-5. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
-6. Las tarjetas del feed siguen sin mostrar imágenes; esa ampliación está pendiente.
+1. El botón «Elegir foto» o «Cambiar foto» ofrece «Hacer foto» y «Elegir de la galería». `PhotosPicker` mantiene la selección desde la fototeca.
+2. `CapriceCameraPicker` presenta la cámara nativa a pantalla completa, comprueba disponibilidad y solicita permiso con `AVCaptureDevice`. `NSCameraUsageDescription` explica el uso en el diálogo de iOS. Si el permiso está denegado ofrece abrir Ajustes; si se cancela la captura conserva la foto anterior.
+3. La foto capturada se convierte a datos en segundo plano con `cameraImageData(from:)` y entra en el mismo `prepareImage` de la galería.
+4. El ViewModel carga los datos, prepara una imagen de hasta 800 píxeles y la comprime a WebP al 75 % mediante `SDWebImageWebPCoder`. Mientras se prepara, el guardado está desactivado.
+5. `UploadCapriceImageUseCase` llama a `ImageStorageRepository`; el adaptador Base64 devuelve `data:image/webp;base64,...`.
+6. El guardado añade ese valor al campo opcional `imageUrl`. Sin foto se conservan los seis campos anteriores.
+7. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
+8. Las tarjetas del feed siguen sin mostrar imágenes; esa ampliación está pendiente.
 
 ### Feed de amigos
 
@@ -170,6 +172,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 3 de noviembre de 2026 compiló la incorporación de cámara y se comprobó la descripción de permiso en el bundle generado. Una prueba temporal verificó la conversión de una imagen vertical a WebP de 533 × 800 píxeles y los callbacks de captura/cancelación con una imagen ficticia, sin iniciar una captura real ni acceder a Firebase. El permiso real y la fotografía con hardware siguen pendientes de prueba en iPhone.
 - Corregido el bucle de carga de fotos: la tarea de `CapriceImageView` queda unida a un `ZStack` estable y reutiliza la imagen ya cargada. Una reproducción temporal en iOS Simulator 27.2 pasó de cientos de reinicios a dos cargas y dos imágenes mostradas (bytes WebP y Base64); la app real también compiló. La prueba no inicializó Firebase ni modificó sus datos.
 - El 3 de noviembre de 2026 compiló la incorporación de fotos para iOS Simulator arm64 con SDK 27.2. Una comprobación temporal fuera del repo verificó Base64 con un WebP Android, el guardado y retorno de la imagen, el plazo de cinco minutos y el guardado sin foto, sin acceder a Firestore. La selección y publicación de una foto real siguen pendientes de comprobación manual en la app.
 - El usuario confirmó la navegación tras publicar a la pantalla con cuenta atrás.
