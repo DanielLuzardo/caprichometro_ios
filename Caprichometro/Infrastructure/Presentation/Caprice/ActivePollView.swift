@@ -3,6 +3,21 @@ import SwiftUI
 
 struct ActivePollView: View {
     let caprice: Caprice
+    let authorUsername: String?
+
+    init(
+        caprice: Caprice,
+        authorUsername: String? = nil
+    ) {
+        self.caprice = caprice
+        self.authorUsername = authorUsername
+    }
+
+    private var activeMessage: String {
+        authorUsername == nil
+            ? "Esperando la decisión de tus amigos."
+            : "La votación sigue abierta."
+    }
 
     private var publicationDate: Date {
         Date(
@@ -20,6 +35,11 @@ struct ActivePollView: View {
     var body: some View {
         Form {
             Section("Pregunta") {
+                if let authorUsername {
+                    Text("@\(authorUsername)")
+                        .font(.headline)
+                }
+
                 Text(caprice.type)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -59,7 +79,7 @@ struct ActivePollView: View {
 
                         Text(
                             seconds > 0
-                                ? "Esperando la decisión de tus amigos."
+                                ? activeMessage
                                 : "El tiempo para votar ha terminado."
                         )
                         .font(.subheadline)
@@ -71,7 +91,7 @@ struct ActivePollView: View {
                 }
             }
         }
-        .navigationTitle("Tu capricho")
+        .navigationTitle(authorUsername == nil ? "Tu capricho" : "Capricho")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -107,6 +127,28 @@ struct ActivePollView: View {
                     Date().timeIntervalSince1970 * 1_000
                 )
             )
+        )
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Capricho cerrado de un amigo") {
+    NavigationStack {
+        ActivePollView(
+            caprice: Caprice(
+                id: "preview-friend-caprice",
+                userID: "preview-friend",
+                type: "Compra",
+                question: "¿Me compro esta chaqueta?",
+                answer1: "Sí, me la compro",
+                answer2: "No, mejor ahorro",
+                timestamp: Int64(
+                    Date()
+                        .addingTimeInterval(-6 * 60)
+                        .timeIntervalSince1970 * 1_000
+                )
+            ),
+            authorUsername: "amigo"
         )
     }
     .preferredColorScheme(.dark)

@@ -42,36 +42,66 @@ struct CapriceFeedView: View {
             }
 
             ForEach(viewModel.items) { item in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("@\(item.author.username)")
-                            .font(.headline)
-
-                        Spacer()
-
-                        Text(item.caprice.type)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Text(item.caprice.question)
-                        .font(.title3)
-                        .fontWeight(.semibold)
-
-                    Text("A · \(item.caprice.answer1)")
-                    Text("B · \(item.caprice.answer2)")
-
-                    let publicationDate = Date(
-                        timeIntervalSince1970: Double(item.caprice.timestamp) / 1_000
+                NavigationLink {
+                    ActivePollView(
+                        caprice: item.caprice,
+                        authorUsername: item.author.username
                     )
+                } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("@\(item.author.username)")
+                                .font(.headline)
 
-                    TimelineView(.periodic(from: publicationDate, by: 60)) { context in
-                        Text(timeAgo(from: publicationDate, to: context.date))
+                            Spacer()
+
+                            Text(item.caprice.type)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Text(item.caprice.question)
+                            .font(.title3)
+                            .fontWeight(.semibold)
+
+                        Text("A · \(item.caprice.answer1)")
+                        Text("B · \(item.caprice.answer2)")
+
+                        let publicationDate = Date(
+                            timeIntervalSince1970:
+                                Double(item.caprice.timestamp) / 1_000
+                        )
+                        let expirationDate = Date(
+                            timeIntervalSince1970:
+                                Double(item.caprice.expirationTimestamp) / 1_000
+                        )
+
+                        TimelineView(
+                            .periodic(from: publicationDate, by: 60)
+                        ) { context in
+                            HStack {
+                                Text(
+                                    timeAgo(
+                                        from: publicationDate,
+                                        to: context.date
+                                    )
+                                )
+
+                                Spacer()
+
+                                Text(
+                                    context.date < expirationDate
+                                        ? "Activa"
+                                        : "Cerrada"
+                                )
+                            }
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        }
                     }
+                    .foregroundStyle(.primary)
+                    .padding(.vertical, 8)
                 }
-                .padding(.vertical, 8)
             }
         }
         .listStyle(.insetGrouped)
