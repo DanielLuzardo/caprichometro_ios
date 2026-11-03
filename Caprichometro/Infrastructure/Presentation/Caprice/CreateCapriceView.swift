@@ -5,12 +5,16 @@
 //  Created by Danii on 24/10/2026.
 //
 
+import PhotosUI
 import SwiftUI
 
 struct CreateCapriceView: View {
     @Bindable var viewModel: CreateCapriceViewModel
+    @State private var selectedPhoto: PhotosPickerItem?
 
     var body: some View {
+        let photoButtonTitle = viewModel.selectedImageData == nil ? "Elegir foto" : "Cambiar foto"
+
         Form {
             Section("Tipo") {
                 Picker("Tipo de capricho", selection: $viewModel.type) {
@@ -41,6 +45,42 @@ struct CreateCapriceView: View {
                         .foregroundStyle(.red)
                 }
             }
+            Section("Foto opcional") {
+                PhotosPicker(
+                    selection: $selectedPhoto,
+                    matching: .images,
+                    preferredItemEncoding: .current
+                ) {
+                    Label(
+                        photoButtonTitle,
+                        systemImage: "photo.on.rectangle"
+                    )
+                }
+
+                if viewModel.isPreparingImage {
+                    ProgressView("Preparando foto…")
+                }
+
+                if let imageData = viewModel.selectedImageData {
+                    CapriceImageView(data: imageData)
+                }
+
+                if viewModel.selectedImageData != nil || viewModel.isPreparingImage {
+                    Button(role: .destructive) {
+                        selectedPhoto = nil
+                        viewModel.removeImage()
+                    } label: {
+                        Label("Quitar foto", systemImage: "xmark.circle")
+                    }
+                }
+
+                if let message = viewModel.imageErrorMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+
             Button {
                 Task {
                     await viewModel.save()
@@ -62,6 +102,23 @@ struct CreateCapriceView: View {
             if let errorMessage = viewModel.errorMessage {
                 Text(errorMessage)
                     .foregroundStyle(.red)
+            }
+        }
+        .disabled(viewModel.isSaving)
+        .task(id: selectedPhoto) {
+            guard let selectedPhoto else { return }
+            await viewModel.prepareImage {
+                try await selectedPhoto.loadTransferable(type: Data.self)
+            }
+        }
+        .onChange(of: viewModel.createdCaprice?.id) { _, id in
+            if id != nil {
+                selectedPhoto = nil
+            }
+        }
+        .onChange(of: viewModel.imageErrorMessage) { _, message in
+            if message != nil {
+                selectedPhoto = nil
             }
         }
         .navigationTitle("Nuevo capricho")
@@ -101,6 +158,8 @@ private final class PreviewCapriceNotificationRepository: CapriceNotificationRep
 #Preview("Crear capricho") {
     let repository = PreviewCapriceRepository()
     let useCase = SaveCapriceUseCase(repository: repository)
+    let imageStorageRepository = Base64ImageStorageRepository()
+    let uploadImageUseCase = UploadCapriceImageUseCase(repository: imageStorageRepository)
     let notificationRepository = PreviewCapriceNotificationRepository()
     let scheduleNotificationsUseCase = ScheduleCapriceNotificationsUseCase(
         repository: notificationRepository
@@ -108,6 +167,7 @@ private final class PreviewCapriceNotificationRepository: CapriceNotificationRep
 
     let viewModel = CreateCapriceViewModel(
         saveCapriceUseCase: useCase,
+        uploadCapriceImageUseCase: uploadImageUseCase,
         scheduleNotificationsUseCase: scheduleNotificationsUseCase,
         currentUserIDProvider: { "preview-user-id" }
     )

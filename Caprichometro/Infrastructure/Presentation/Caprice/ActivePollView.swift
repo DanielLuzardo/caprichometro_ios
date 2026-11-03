@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 struct ActivePollView: View {
     let caprice: Caprice
@@ -46,6 +47,12 @@ struct ActivePollView: View {
 
                 Text(caprice.question)
                     .font(.title2.bold())
+            }
+
+            if !caprice.imageURL.isEmpty {
+                Section("Foto") {
+                    CapriceImageView(imageURL: caprice.imageURL)
+                }
             }
 
             Section("Opciones") {
@@ -149,6 +156,37 @@ struct ActivePollView: View {
                 )
             ),
             authorUsername: "amigo"
+        )
+    }
+    .preferredColorScheme(.dark)
+}
+
+
+#Preview("Votación con foto") {
+    let sampleImage = UIGraphicsImageRenderer(
+        size: CGSize(width: 400, height: 240)
+    ).image { context in
+        UIColor.systemTeal.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 240))
+        UIImage(systemName: "bag.fill")?
+            .withTintColor(.white, renderingMode: .alwaysOriginal)
+            .draw(in: CGRect(x: 140, y: 60, width: 120, height: 120))
+    }
+    let imageURL = "data:image/png;base64,"
+        + (sampleImage.pngData()?.base64EncodedString() ?? "")
+
+    NavigationStack {
+        ActivePollView(
+            caprice: Caprice(
+                id: "preview-photo-caprice",
+                userID: "preview-user",
+                type: "Compra",
+                question: "¿Me compro esta mochila?",
+                answer1: "Sí, me la compro",
+                answer2: "No, mejor ahorro",
+                timestamp: Int64(Date().timeIntervalSince1970 * 1_000),
+                imageURL: imageURL
+            )
         )
     }
     .preferredColorScheme(.dark)

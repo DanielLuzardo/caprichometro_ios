@@ -9,6 +9,7 @@
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación en minutos, horas o días, actualizada cada minuto sin recargar Firestore.
 - Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
+- Foto opcional desde la fototeca, miniatura con opción de quitarla y visualización en el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
 - Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
 - Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
@@ -26,7 +27,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con fotos, perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
+El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con imágenes en las tarjetas del feed, perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -65,7 +66,7 @@ Caprichometro/
 ### Dominio (`Domain`)
 
 - `Caprice`, `UserProfile` y `Friendship` representan los datos del negocio.
-- `AuthRepository`, `CapriceRepository`, `UserProfileRepository`, `FriendshipRepository` y `CapriceNotificationRepository` definen los puertos que necesita la aplicación.
+- `AuthRepository`, `CapriceRepository`, `UserProfileRepository`, `FriendshipRepository`, `ImageStorageRepository` y `CapriceNotificationRepository` definen los puertos que necesita la aplicación.
 - `CapriceFeedItem` une un capricho con el perfil de su autor. `Caprice` calcula `expirationTimestamp` a partir de su fecha de publicación.
 - `UsernameRules` normaliza y valida los nombres de usuario.
 
@@ -86,6 +87,7 @@ Caprichometro/
 - **Perfiles:** `FirestoreUserProfileRepository` guarda y busca perfiles e índices de nombres de usuario.
 - **Amistades:** `FirestoreFriendshipRepository` guarda solicitudes, consulta relaciones y expone su observación con `AsyncThrowingStream` y `query.snapshots`.
 - **Caprichos:** `FirestoreCapriceRepository` guarda caprichos y los consulta por propietario, ordenados por fecha y con un límite.
+- **Imágenes:** `CapriceImageProcessor` reduce y comprime fuera del hilo principal. `Base64ImageStorageRepository` adapta el puerto de imágenes; `CapriceImageView` muestra datos Base64 o imágenes HTTPS y conserva la imagen cargada durante la cuenta atrás.
 - **Notificaciones:** `UserNotificationsCapriceRepository` adapta el framework nativo `UserNotifications`.
 - **Presentación:** las vistas SwiftUI muestran la interfaz y los ViewModels coordinan la interacción con los casos de uso.
 - **Composición:** las clases de `Infrastructure/App/Composition` construyen las dependencias de cada flujo.
@@ -119,6 +121,15 @@ Caprichometro/
 5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
 6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; en cero muestra «Votación cerrada» sin generar resultados.
 
+### Foto opcional
+
+1. `PhotosPicker` permite elegir una sola imagen. No se pide acceso completo a la fototeca.
+2. El ViewModel carga los datos, prepara una imagen de hasta 800 píxeles y la comprime a WebP al 75 % mediante `SDWebImageWebPCoder`. Mientras se prepara, el guardado está desactivado.
+3. `UploadCapriceImageUseCase` llama a `ImageStorageRepository`; el adaptador Base64 devuelve `data:image/webp;base64,...`.
+4. El guardado añade ese valor al campo opcional `imageUrl`. Sin foto se conservan los seis campos anteriores.
+5. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
+6. Las tarjetas del feed siguen sin mostrar imágenes; esa ampliación está pendiente.
+
 ### Feed de amigos
 
 1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
@@ -141,9 +152,9 @@ Caprichometro/
 - `usernames/{username}`: UID asociado al nombre de usuario, para comprobar su disponibilidad y buscar perfiles.
 - `friendships/{uid1_uid2}`: dos UID ordenados, `requestedBy`, estado y marcas de tiempo.
 - `userBlocks/{blockerID}/blockedUsers/{blockedUserID}`: bloqueo direccional con `createdAt`. Se guarda separado de la amistad.
-- `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos y UID del propietario.
+- `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos, UID del propietario y `imageUrl` opcional.
 
-El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a partir de `timestamp`; no se añaden campos de ID, cierre, votos o fotos a la escritura actual de iOS. Android ha documentado el campo opcional `imageUrl` para fotos mediante URL HTTPS o WebP en Base64; esta versión iOS omite ese campo al leer y todavía no muestra las imágenes.
+El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a partir de `timestamp`; no se añaden campos de ID, cierre o votos. El campo opcional `imageUrl` comparte el formato Android: URL HTTPS o WebP en Base64. iOS publica Base64, lee el campo si existe y muestra la foto en el poll; los documentos antiguos sin foto siguen siendo válidos.
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
@@ -159,6 +170,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- Corregido el bucle de carga de fotos: la tarea de `CapriceImageView` queda unida a un `ZStack` estable y reutiliza la imagen ya cargada. Una reproducción temporal en iOS Simulator 27.2 pasó de cientos de reinicios a dos cargas y dos imágenes mostradas (bytes WebP y Base64); la app real también compiló. La prueba no inicializó Firebase ni modificó sus datos.
+- El 3 de noviembre de 2026 compiló la incorporación de fotos para iOS Simulator arm64 con SDK 27.2. Una comprobación temporal fuera del repo verificó Base64 con un WebP Android, el guardado y retorno de la imagen, el plazo de cinco minutos y el guardado sin foto, sin acceder a Firestore. La selección y publicación de una foto real siguen pendientes de comprobación manual en la app.
 - El usuario confirmó la navegación tras publicar a la pantalla con cuenta atrás.
 - El 2 de noviembre de 2026 la app compiló para iOS Simulator arm64 con el SDK 27.2, sin firma ni arranque del simulador.
 - El 3 de noviembre de 2026 compiló la navegación desde el feed con el mismo SDK y arquitectura. La apertura de tarjetas activas y cerradas y el regreso al feed quedan pendientes de comprobación manual.

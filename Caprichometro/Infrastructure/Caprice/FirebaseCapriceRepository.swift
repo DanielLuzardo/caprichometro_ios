@@ -16,16 +16,22 @@ final class FirestoreCapriceRepository: CapriceRepository {
     }
 
     func save(_ caprice: Caprice) async throws -> String {
+        var data: [String: Any] = [
+            "userId": caprice.userID,
+            "type": caprice.type,
+            "question": caprice.question,
+            "answer1": caprice.answer1,
+            "answer2": caprice.answer2,
+            "timestamp": caprice.timestamp
+        ]
+
+        if !caprice.imageURL.isEmpty {
+            data["imageUrl"] = caprice.imageURL
+        }
+
         let document = try await database
             .collection("caprices")
-            .addDocument(data: [
-                "userId": caprice.userID,
-                "type": caprice.type,
-                "question": caprice.question,
-                "answer1": caprice.answer1,
-                "answer2": caprice.answer2,
-                "timestamp": caprice.timestamp
-            ])
+            .addDocument(data: data)
 
         return document.documentID
     }
@@ -50,7 +56,8 @@ final class FirestoreCapriceRepository: CapriceRepository {
                 question: data["question"] as? String ?? "",
                 answer1: data["answer1"] as? String ?? "",
                 answer2: data["answer2"] as? String ?? "",
-                timestamp: data["timestamp"] as? Int64 ?? 0
+                timestamp: data["timestamp"] as? Int64 ?? 0,
+                imageURL: data["imageUrl"] as? String ?? ""
             )
         }
     }

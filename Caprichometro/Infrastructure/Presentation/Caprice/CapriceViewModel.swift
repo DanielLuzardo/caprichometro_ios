@@ -18,20 +18,28 @@ final class CreateCapriceViewModel {
 
     var createdCaprice: Caprice?
     
+    private(set) var selectedImageData: Data?
+    private(set) var isPreparingImage = false
+    private(set) var imageErrorMessage: String?
     private(set) var isSaving = false
+
+    @ObservationIgnored private var imageSelectionVersion = 0
     private(set) var successMessage: String?
     private(set) var errorMessage: String?
 
     private let saveCapriceUseCase: SaveCapriceUseCase
+    private let uploadCapriceImageUseCase: UploadCapriceImageUseCase
     private let scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         saveCapriceUseCase: SaveCapriceUseCase,
+        uploadCapriceImageUseCase: UploadCapriceImageUseCase,
         scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.saveCapriceUseCase = saveCapriceUseCase
+        self.uploadCapriceImageUseCase = uploadCapriceImageUseCase
         self.scheduleNotificationsUseCase = scheduleNotificationsUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
@@ -53,6 +61,48 @@ final class CreateCapriceViewModel {
             && !trimmed(answer2).isEmpty
             && !hasDuplicateAnswers
             && !isSaving
+            && !isPreparingImage
+    }
+
+    func prepareImage(
+        using loadData: @MainActor () async throws -> Data?
+    ) async {
+        guard !isSaving else { return }
+
+        imageSelectionVersion += 1
+        let version = imageSelectionVersion
+        isPreparingImage = true
+        imageErrorMessage = nil
+        selectedImageData = nil
+
+        defer {
+            if version == imageSelectionVersion {
+                isPreparingImage = false
+            }
+        }
+
+        do {
+            guard let data = try await loadData() else {
+                throw CapriceImageError.invalidImage
+            }
+
+            try Task.checkCancellation()
+            let compressedData = try await CapriceImageProcessor.compressToWebP(data)
+            try Task.checkCancellation()
+            guard version == imageSelectionVersion else { return }
+            selectedImageData = compressedData
+        } catch {
+            guard version == imageSelectionVersion, !Task.isCancelled else { return }
+            imageErrorMessage = error.localizedDescription
+        }
+    }
+
+    func removeImage() {
+        guard !isSaving else { return }
+        imageSelectionVersion += 1
+        selectedImageData = nil
+        imageErrorMessage = nil
+        isPreparingImage = false
     }
 
     func save() async {
@@ -70,12 +120,20 @@ final class CreateCapriceViewModel {
         defer { isSaving = false }
 
         do {
+            let imageURL: String
+            if let selectedImageData {
+                imageURL = try await uploadCapriceImageUseCase.execute(selectedImageData)
+            } else {
+                imageURL = ""
+            }
+
             let caprice = try await saveCapriceUseCase.execute(
                 type: type,
                 question: trimmed(question),
                 answer1: trimmed(answer1),
                 answer2: trimmed(answer2),
-                userID: userID
+                userID: userID,
+                imageURL: imageURL
             )
 
             createdCaprice = caprice
@@ -84,6 +142,9 @@ final class CreateCapriceViewModel {
             answer1 = "Sí, me lo compro"
             answer2 = "No, mejor ahorro"
             type = "Compra"
+            imageSelectionVersion += 1
+            selectedImageData = nil
+            imageErrorMessage = nil
 
             do {
                 try await scheduleNotificationsUseCase.execute(for: caprice)

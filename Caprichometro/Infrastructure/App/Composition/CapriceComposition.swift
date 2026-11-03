@@ -22,6 +22,11 @@ enum CapriceComposition {
             repository: repository
         )
 
+        let imageStorageRepository = Base64ImageStorageRepository()
+        let uploadImageUseCase = UploadCapriceImageUseCase(
+            repository: imageStorageRepository
+        )
+
         let notificationRepository = UserNotificationsCapriceRepository()
         let scheduleNotificationsUseCase = ScheduleCapriceNotificationsUseCase(
             repository: notificationRepository
@@ -29,6 +34,7 @@ enum CapriceComposition {
 
         return CreateCapriceViewModel(
             saveCapriceUseCase: useCase,
+            uploadCapriceImageUseCase: uploadImageUseCase,
             scheduleNotificationsUseCase: scheduleNotificationsUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid
