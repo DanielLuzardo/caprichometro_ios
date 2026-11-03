@@ -4,6 +4,13 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Pestañas Inicio y Crear, conservando el acceso a amigos y su contador de solicitudes.
+- Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con reintento y actualización manual.
+- Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
+- Antigüedad de publicación en minutos, horas o días, actualizada cada minuto sin recargar Firestore.
+- Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
+- Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
+- Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
 - Registro con nombre de usuario único (`@usuario`). La disponibilidad se comprueba y se guarda junto al perfil en Firestore.
 - Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
@@ -17,9 +24,9 @@
 
 ## 📱 Estado actual de iOS
 
-La aplicación iOS ya permite autenticarse, crear perfiles con nombres de usuario, buscar otros perfiles, gestionar solicitudes de amistad y guardar caprichos en la nube.
+La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-La cuenta atrás de cinco minutos, las votaciones de los amigos y la pantalla de resultados todavía no están implementadas en esta versión iOS.
+El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con fotos, perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -36,11 +43,13 @@ Caprichometro/
 │   ├── Caprice/
 │   ├── Friendship/
 │   │   └── LoadIncomingFriendRequestsUseCase.swift
+│   ├── Notification/
 │   └── UserProfile/
 ├── Application/
 │   ├── Authentication/
 │   ├── Caprice/
 │   ├── Friendship/
+│   ├── Notification/
 │   └── UserProfile/
 └── Infrastructure/
     ├── App/
@@ -48,6 +57,7 @@ Caprichometro/
     │   └── Composition/
     ├── Authentication/
     ├── Caprice/
+    ├── Notification/
     ├── Presentation/
     └── UserProfile/
 ```
@@ -55,14 +65,17 @@ Caprichometro/
 ### Dominio (`Domain`)
 
 - `Caprice`, `UserProfile` y `Friendship` representan los datos del negocio.
-- `AuthRepository`, `CapriceRepository`, `UserProfileRepository` y `FriendshipRepository` definen los puertos que necesita la aplicación.
+- `AuthRepository`, `CapriceRepository`, `UserProfileRepository`, `FriendshipRepository` y `CapriceNotificationRepository` definen los puertos que necesita la aplicación.
+- `CapriceFeedItem` une un capricho con el perfil de su autor. `Caprice` calcula `expirationTimestamp` a partir de su fecha de publicación.
 - `UsernameRules` normaliza y valida los nombres de usuario.
 
 ### Aplicación (`Application`)
 
 - `AuthUseCases` coordina las operaciones de autenticación.
 - `RegisterUserUseCase` valida el nombre de usuario, registra la cuenta y guarda su perfil.
-- `SaveCapriceUseCase` prepara y persiste un capricho.
+- `SaveCapriceUseCase` prepara y persiste un capricho y devuelve el modelo completo con el ID de Firestore y su fecha original.
+- `GetCapricesUseCase` consulta por propietario y `GetFriendsCapricesUseCase` reúne los caprichos recientes de amigos.
+- `ScheduleCapriceNotificationsUseCase` pide autorización y coordina los avisos de publicación y cierre.
 - `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase`, `RemoveFriendUseCase` y `BlockUserUseCase` implementan los flujos de perfiles y amistades.
 - `ObserveFriendshipsUseCase` expone las actualizaciones de relaciones mediante el protocolo de repositorio.
 - `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas, y también prepara esas listas con las relaciones recibidas de la escucha. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
@@ -72,10 +85,11 @@ Caprichometro/
 - **Autenticación:** `FirebaseAuthRepository` adapta Firebase Authentication; `SocialSignIn` integra el acceso con Google.
 - **Perfiles:** `FirestoreUserProfileRepository` guarda y busca perfiles e índices de nombres de usuario.
 - **Amistades:** `FirestoreFriendshipRepository` guarda solicitudes, consulta relaciones y expone su observación con `AsyncThrowingStream` y `query.snapshots`.
-- **Caprichos:** `FirestoreCapriceRepository` guarda los caprichos en Cloud Firestore.
+- **Caprichos:** `FirestoreCapriceRepository` guarda caprichos y los consulta por propietario, ordenados por fecha y con un límite.
+- **Notificaciones:** `UserNotificationsCapriceRepository` adapta el framework nativo `UserNotifications`.
 - **Presentación:** las vistas SwiftUI muestran la interfaz y los ViewModels coordinan la interacción con los casos de uso.
 - **Composición:** las clases de `Infrastructure/App/Composition` construyen las dependencias de cada flujo.
-- **Inicio:** `AppDelegate` inicializa Firebase al arrancar la aplicación.
+- **Inicio:** `AppDelegate` inicializa Firebase y registra el delegado que presenta las notificaciones con la app abierta.
 
 ## 🔄 Flujos implementados
 
@@ -99,9 +113,27 @@ Caprichometro/
 ### Creación de caprichos
 
 1. `CreateCapriceView` recoge el tipo, la pregunta y las dos opciones.
-2. `CreateCapriceViewModel` valida los datos y obtiene el UID de la sesión activa.
-3. `SaveCapriceUseCase` construye el modelo de dominio.
-4. `FirestoreCapriceRepository` guarda el documento en Firestore.
+2. `CreateCapriceViewModel` exige una pregunta de al menos seis caracteres tras recortar espacios, dos opciones no vacías y diferentes y una sesión activa.
+3. `SaveCapriceUseCase` construye el modelo con la fecha de publicación en milisegundos.
+4. `FirestoreCapriceRepository` guarda el documento y devuelve su ID automático.
+5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
+6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; en cero muestra «Votación cerrada» sin generar resultados.
+
+### Feed de amigos
+
+1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
+2. Consulta hasta 20 caprichos por amigo, ordenados por `timestamp` descendente, combina las listas y conserva los 20 más recientes en total.
+3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta indica si la votación está activa o cerrada.
+4. Pulsar una tarjeta abre el detalle con el autor, la pregunta, las opciones y el tiempo restante calculado desde la fecha original.
+5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
+
+### Notificaciones locales
+
+1. Tras guardar, el ViewModel llama a `ScheduleCapriceNotificationsUseCase` con el capricho completo.
+2. Se solicita permiso para avisos y sonido. Si se deniega, el capricho sigue guardado correctamente.
+3. Se registra primero el aviso para la fecha de cierre y después el de publicación, si todavía queda tiempo. Registrar el aviso de cierre no espera cinco minutos.
+4. `AppDelegate` permite banner, centro de notificaciones y sonido con la app abierta. Una solicitud ya programada queda a cargo de iOS en segundo plano o con la app cerrada.
+5. Los fallos de avisos se registran con `[CapriceNotifications]` y no convierten la publicación en un error. La preview de creación utiliza repositorios ficticios de caprichos y notificaciones.
 
 ## ☁️ Datos guardados en Firestore
 
@@ -110,6 +142,8 @@ Caprichometro/
 - `friendships/{uid1_uid2}`: dos UID ordenados, `requestedBy`, estado y marcas de tiempo.
 - `userBlocks/{blockerID}/blockedUsers/{blockedUserID}`: bloqueo direccional con `createdAt`. Se guarda separado de la amistad.
 - `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos y UID del propietario.
+
+El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a partir de `timestamp`; no se añaden campos de ID, cierre, votos o fotos a la escritura actual de iOS. Android ha documentado el campo opcional `imageUrl` para fotos mediante URL HTTPS o WebP en Base64; esta versión iOS omite ese campo al leer y todavía no muestra las imágenes.
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
@@ -122,6 +156,14 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 - `GoogleService-Info.plist` añadido al target de la aplicación.
 - Firebase Authentication con correo y contraseña activado. Para Google Sign-In, también se necesita habilitar Google y configurar su esquema URL.
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
+
+## Verificación de los últimos cambios
+
+- El usuario confirmó la navegación tras publicar a la pantalla con cuenta atrás.
+- El 2 de noviembre de 2026 la app compiló para iOS Simulator arm64 con el SDK 27.2, sin firma ni arranque del simulador.
+- El 3 de noviembre de 2026 compiló la navegación desde el feed con el mismo SDK y arquitectura. La apertura de tarjetas activas y cerradas y el regreso al feed quedan pendientes de comprobación manual.
+- La recepción de avisos en primer plano, segundo plano y con la app cerrada sigue pendiente de comprobación en dispositivo.
+- Se adaptó la prueba existente de guardado para comprobar el `.id` del `Caprice` devuelto. No se han ejecutado las suites de nuevo ni añadido pruebas de estos avances.
 
 ## 🤖 Reglas de desarrollo
 
