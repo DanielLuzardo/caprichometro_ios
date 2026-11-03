@@ -64,6 +64,10 @@ struct CapriceFeedView: View {
                             .font(.title3)
                             .fontWeight(.semibold)
 
+                        if !item.caprice.imageURL.isEmpty {
+                            CapriceImageView(imageURL: item.caprice.imageURL)
+                        }
+
                         Text("A · \(item.caprice.answer1)")
                         Text("B · \(item.caprice.answer2)")
 

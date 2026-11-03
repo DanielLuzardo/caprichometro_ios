@@ -5,11 +5,11 @@
 ## ✨ Últimas funciones implementadas
 
 - Pestañas Inicio y Crear, conservando el acceso a amigos y su contador de solicitudes.
-- Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con reintento y actualización manual.
+- Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación en minutos, horas o días, actualizada cada minuto sin recargar Firestore.
 - Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
-- Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
+- Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el feed y el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
 - Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
 - Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
@@ -27,7 +27,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con imágenes en las tarjetas del feed, perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
+El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -130,7 +130,7 @@ Caprichometro/
 5. `UploadCapriceImageUseCase` llama a `ImageStorageRepository`; el adaptador Base64 devuelve `data:image/webp;base64,...`.
 6. El guardado añade ese valor al campo opcional `imageUrl`. Sin foto se conservan los seis campos anteriores.
 7. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
-8. Las tarjetas del feed siguen sin mostrar imágenes; esa ampliación está pendiente.
+8. Las tarjetas del feed muestran la foto opcional bajo la pregunta mediante `CapriceImageView`. Los caprichos sin foto mantienen su tarjeta de texto.
 
 ### Feed de amigos
 
@@ -139,6 +139,8 @@ Caprichometro/
 3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta indica si la votación está activa o cerrada.
 4. Pulsar una tarjeta abre el detalle con el autor, la pregunta, las opciones y el tiempo restante calculado desde la fecha original.
 5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
+
+Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen forma parte del enlace al poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
 
 ### Notificaciones locales
 
@@ -156,7 +158,7 @@ Caprichometro/
 - `userBlocks/{blockerID}/blockedUsers/{blockedUserID}`: bloqueo direccional con `createdAt`. Se guarda separado de la amistad.
 - `caprices/{documentId}`: tipo, pregunta, dos opciones, fecha en milisegundos, UID del propietario y `imageUrl` opcional.
 
-El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a partir de `timestamp`; no se añaden campos de ID, cierre o votos. El campo opcional `imageUrl` comparte el formato Android: URL HTTPS o WebP en Base64. iOS publica Base64, lee el campo si existe y muestra la foto en el poll; los documentos antiguos sin foto siguen siendo válidos.
+El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a partir de `timestamp`; no se añaden campos de ID, cierre o votos. El campo opcional `imageUrl` comparte el formato Android: URL HTTPS o WebP en Base64. iOS publica Base64, lee el campo si existe y muestra la foto en el feed y el poll; los documentos antiguos sin foto siguen siendo válidos.
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
@@ -172,6 +174,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 3 de noviembre de 2026 compiló la visualización de fotos opcionales en las tarjetas del feed para iOS Simulator arm64 con SDK 27.2. Se reutiliza el componente de imagen existente. La comprobación manual del feed con fotos, tarjetas sin foto y navegación al poll queda pendiente en la app.
 - El 3 de noviembre de 2026 compiló la incorporación de cámara y se comprobó la descripción de permiso en el bundle generado. Una prueba temporal verificó la conversión de una imagen vertical a WebP de 533 × 800 píxeles y los callbacks de captura/cancelación con una imagen ficticia, sin iniciar una captura real ni acceder a Firebase. El permiso real y la fotografía con hardware siguen pendientes de prueba en iPhone.
 - Corregido el bucle de carga de fotos: la tarea de `CapriceImageView` queda unida a un `ZStack` estable y reutiliza la imagen ya cargada. Una reproducción temporal en iOS Simulator 27.2 pasó de cientos de reinicios a dos cargas y dos imágenes mostradas (bytes WebP y Base64); la app real también compiló. La prueba no inicializó Firebase ni modificó sus datos.
 - El 3 de noviembre de 2026 compiló la incorporación de fotos para iOS Simulator arm64 con SDK 27.2. Una comprobación temporal fuera del repo verificó Base64 con un WebP Android, el guardado y retorno de la imagen, el plazo de cinco minutos y el guardado sin foto, sin acceder a Firestore. La selección y publicación de una foto real siguen pendientes de comprobación manual en la app.
