@@ -41,6 +41,42 @@ enum CapriceComposition {
             }
         )
     }
+    static func makeNotificationDetailViewModel() -> NotificationCapriceViewModel {
+        let auth = Auth.auth()
+        let useCase = GetNotificationCapriceUseCase(
+            repository: FirestoreCapriceDetailsRepository(database: Firestore.firestore()),
+            loadFriendsUseCase: LoadIncomingFriendRequestsUseCase(
+                friendshipRepository: FirestoreFriendshipRepository(),
+                userProfileRepository: FirestoreUserProfileRepository()
+            )
+        )
+        return NotificationCapriceViewModel(
+            useCase: useCase,
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }
+
+    static func makeFriendNotificationsViewModel() -> FriendCapriceNotificationsViewModel {
+        let auth = Auth.auth()
+        let repository = FirestoreCapriceObservationRepository(
+            database: Firestore.firestore()
+        )
+        return FriendCapriceNotificationsViewModel(
+            observeUseCase: ObserveFriendCapricesUseCase(repository: repository),
+            getCapricesUseCase: GetCapricesUseCase(
+                repository: FirestoreCapriceRepository(
+                    database: Firestore.firestore(),
+                    readSource: .server
+                )
+            ),
+            notifyUseCase: NotifyFriendCapriceUseCase(
+                repository: UserNotificationsCapriceRepository(),
+                historyRepository: UserDefaultsCapriceNotificationHistoryRepository()
+            ),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }
+
     static func makeFeedViewModel() -> CapriceFeedViewModel {
         let auth = Auth.auth()
         let database = Firestore.firestore()

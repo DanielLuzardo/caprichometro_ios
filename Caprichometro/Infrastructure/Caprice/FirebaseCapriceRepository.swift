@@ -10,9 +10,11 @@ import FirebaseFirestore
 @MainActor
 final class FirestoreCapriceRepository: CapriceRepository {
     private let database: Firestore
+    private let readSource: FirestoreSource
 
-    init(database: Firestore) {
+    init(database: Firestore, readSource: FirestoreSource = .default) {
         self.database = database
+        self.readSource = readSource
     }
 
     func save(_ caprice: Caprice) async throws -> String {
@@ -44,7 +46,7 @@ final class FirestoreCapriceRepository: CapriceRepository {
             .whereField("userId", isEqualTo: userID)
             .order(by: "timestamp", descending: true)
             .limit(to: limit)
-            .getDocuments()
+            .getDocuments(source: readSource)
 
         return snapshot.documents.map { document in
             let data = document.data()

@@ -4,6 +4,19 @@ struct ContentView: View {
     let viewModel: AuthViewModel
 
     @State private var friendRequestsViewModel: FriendRequestsViewModel?
+    @Environment(CapriceNotificationRouter.self)
+    private var notificationRouter: CapriceNotificationRouter?
+
+    private var notificationRoute: Binding<CapriceNotificationRoute?> {
+        Binding(
+            get: {
+                guard viewModel.isLoggedIn, !viewModel.isCheckingSession,
+                      friendRequestsViewModel != nil else { return nil }
+                return notificationRouter?.pendingRoute
+            },
+            set: { notificationRouter?.pendingRoute = $0 }
+        )
+    }
 
     var body: some View {
         @Bindable var viewModel = viewModel
@@ -33,6 +46,12 @@ struct ContentView: View {
             } else {
                 AuthView(viewModel: viewModel)
             }
+        }
+        .sheet(item: notificationRoute) { route in
+            NotificationCapriceView(
+                route: route,
+                viewModel: CapriceComposition.makeNotificationDetailViewModel()
+            )
         }
         .onAppear(perform: viewModel.startObservingSession)
         .onDisappear(perform: viewModel.stopObservingSession)

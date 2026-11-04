@@ -87,7 +87,7 @@ struct ActivePollView: View {
                         Text(
                             seconds > 0
                                 ? activeMessage
-                                : "El tiempo para votar ha terminado."
+                                : "Cerró el \(expirationDate.formatted(date: .abbreviated, time: .shortened))."
                         )
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

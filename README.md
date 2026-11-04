@@ -7,11 +7,13 @@
 - Pestañas Inicio y Crear, conservando el acceso a amigos y su contador de solicitudes.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
-- Antigüedad de publicación en minutos, horas o días, actualizada cada minuto sin recargar Firestore.
+- Antigüedad de publicación y tiempo restante («Quedan 3 min») o tiempo desde el cierre («Cerró hace 2 min»), actualizados cada minuto sin recargar Firestore. El detalle muestra la fecha y hora de cierre.
+- Avisos locales al detectar caprichos nuevos de amigos mientras la app está abierta. Al volver, recupera solo el último capricho no notificado de cada amigo, aunque ya haya cerrado. Recuerda los avisos por cuenta en el teléfono para no repetirlos; no son notificaciones push.
 - Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
 - Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el feed y el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
 - Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
 - Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
+- Pulsar un aviso propio o de un amigo abre ese capricho por su ID, incluso si ya cerró o la app estaba cerrada. La apertura espera a que la sesión esté preparada.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
 - Registro con nombre de usuario único (`@usuario`). La disponibilidad se comprueba y se guarda junto al perfil en Firestore.
 - Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
@@ -27,7 +29,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar; todavía no tiene escucha en tiempo real. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Pulsar el aviso de cierre tampoco abre todavía un capricho o resultado concreto.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -136,8 +138,8 @@ Caprichometro/
 
 1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
 2. Consulta hasta 20 caprichos por amigo, ordenados por `timestamp` descendente, combina las listas y conserva los 20 más recientes en total.
-3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta indica si la votación está activa o cerrada.
-4. Pulsar una tarjeta abre el detalle con el autor, la pregunta, las opciones y el tiempo restante calculado desde la fecha original.
+3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta muestra los minutos restantes o cuánto hace que cerró la votación.
+4. Pulsar una tarjeta abre el detalle con el autor, la pregunta, las opciones y el tiempo restante calculado desde la fecha original. Cuando termina, muestra la fecha y hora de cierre.
 5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
 
 Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen forma parte del enlace al poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
@@ -149,6 +151,28 @@ Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS deb
 3. Se registra primero el aviso para la fecha de cierre y después el de publicación, si todavía queda tiempo. Registrar el aviso de cierre no espera cinco minutos.
 4. `AppDelegate` permite banner, centro de notificaciones y sonido con la app abierta. Una solicitud ya programada queda a cargo de iOS en segundo plano o con la app cerrada.
 5. Los fallos de avisos se registran con `[CapriceNotifications]` y no convierten la publicación en un error. La preview de creación utiliza repositorios ficticios de caprichos y notificaciones.
+
+### Avisos de caprichos de amigos con la app abierta
+
+1. `LoggedInView` reutiliza los amigos aceptados y no bloqueados de la instancia compartida de `FriendRequestsViewModel`; no abre otra escucha de amistades.
+2. Al entrar, `FriendCapriceNotificationsViewModel` consulta en el servidor el capricho más reciente de cada amigo mediante `GetCapricesUseCase` con `limit: 1`. Si no se había notificado, muestra solo ese; no descarga ni notifica todas las publicaciones pendientes. Sin historial previo, avisa una vez por el último de cada amigo.
+3. `UserDefaultsCapriceNotificationHistoryRepository` conserva en el teléfono el ID y la fecha del último aviso aceptado por iOS para cada pareja cuenta/amigo. Sobrevive al cierre de la app, separa las cuentas y evita repetir ese capricho o avisar por otros anteriores. No significa que el usuario haya leído el aviso. Un permiso denegado o un fallo de entrega no se marca como notificado.
+4. La recuperación permite avisar del último capricho aunque ya haya cerrado. El banner muestra el `@username`, la pregunta y la hora límite o la fecha/hora de cierre, sin un contador que se actualice dentro del aviso.
+5. Mientras la app está abierta, `ObserveFriendCapricesUseCase` escucha nuevas publicaciones posteriores al inicio de cada escucha. El adaptador usa `userId` y `timestamp` descendente. Se prepara antes de consultar el último para cubrir publicaciones que lleguen durante esa consulta; el historial evita duplicarlas. Los avisos en directo siguen comprobando el plazo antes y después del permiso.
+6. Las tareas están ligadas a `.task(id:)` y se cancelan en segundo plano o al salir de la sesión. Un error al recuperar el último capricho o en la escucha de un amigo no detiene las demás escuchas; aparece un mensaje con reintento.
+7. No hay Cloud Messaging, tokens de dispositivo, colección nueva ni envío desde un servidor. Cada iPhone consulta los documentos compartidos y genera sus avisos locales al estar abierto o volver a entrar. Android puede publicar con el formato actual; su recepción de avisos necesita su propia implementación.
+
+Con el permiso denegado no aparecen banners. El feed sigue teniendo actualización manual. Los avisos del autor ya programados conservan su funcionamiento.
+
+### Abrir un capricho desde una notificación
+
+1. `AppDelegate` recoge la pulsación normal del aviso, obtiene `capriceID` y lo guarda en `CapriceNotificationRouter`. Descartar un aviso no abre nada. El router se comparte con SwiftUI desde el arranque, de modo que conserva la petición hasta que la sesión y su interfaz estén preparadas.
+2. `ContentView` presenta `NotificationCapriceView`, con carga, error, reintento y botón para cerrar y volver a la pantalla anterior. La carga se cancela al cerrar o cambiar de aviso.
+3. `GetNotificationCapriceUseCase` solicita el documento exacto mediante `CapriceDetailsRepository`; el adaptador Firestore lo lee del servidor por su ID. No depende de que esté entre los 20 caprichos del feed ni de que siga abierto.
+4. Si es propio, abre `ActivePollView` como «Tu capricho». Si es de otra persona, resuelve al autor entre los amigos aceptados y no bloqueados y muestra su `@username`. Mantiene la foto, las opciones y la fecha original de cierre.
+5. Los avisos nuevos incluyen también `recipientUserID` para detectar una pulsación desde otra cuenta. Los avisos antiguos que solo contienen `capriceID` siguen pasando la comprobación de acceso propia/de amigos. Los documentos borrados, mal formados, sin acceso o con errores reales de consulta tienen un mensaje de error; no se inventa un capricho de reemplazo.
+
+Este flujo no cambia las reglas de Firestore ni sustituye su protección: la comprobación de amistad y bloqueo sigue siendo una comprobación del cliente.
 
 ## ☁️ Datos guardados en Firestore
 
@@ -174,6 +198,9 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 4 de noviembre de 2026 compiló la apertura de caprichos desde notificaciones propias y de amigos para iOS Simulator arm64 con SDK 27.2. Catorce comprobaciones temporales verificaron la petición conservada antes de preparar la sesión, carga por ID, autor, foto, caprichos cerrados, avisos antiguos, cuentas distintas, borrados, bloqueos, red, reintento y cancelación de cargas. Usaron repositorios ficticios, sin Firebase real, y no sustituyen la comprobación de una pulsación nativa ni del arranque desde cerrado en dispositivo. No se añadieron ni ejecutaron suites XCTest.
+- El 4 de noviembre de 2026 compiló la recuperación del último aviso pendiente por amigo y el historial por cuenta para iOS Simulator arm64 con SDK 27.2. Trece comprobaciones temporales verificaron 400 publicaciones pendientes reducidas a una por amigo, publicaciones cerradas, duplicados, cambios de cuenta, permisos, errores y cancelación. La persistencia de `UserDefaults` se comprobó leyendo las preferencias de prueba desde otro proceso; las preferencias se eliminaron al terminar. No se accedió a Firebase real ni se probaron banners nativos. Sigue pendiente comprobar el recorrido entre dos cuentas reales; no se añadieron ni ejecutaron suites XCTest.
+- El 4 de noviembre de 2026 compiló la escucha de caprichos de amigos y la visualización del tiempo restante/cierre para iOS Simulator arm64 con SDK 27.2. Diez comprobaciones temporales fuera del repositorio verificaron publicaciones antiguas, duplicados, vencimiento, permisos, errores aislados, cambios de amigos y cancelación al salir; terminaron sin escuchas activas. Usaron repositorios ficticios, sin escrituras en la nube. La consulta real y el banner entre dos cuentas siguen pendientes de comprobación manual; no se han añadido ni ejecutado suites XCTest.
 - El 3 de noviembre de 2026 compiló la visualización de fotos opcionales en las tarjetas del feed para iOS Simulator arm64 con SDK 27.2. Se reutiliza el componente de imagen existente. La comprobación manual del feed con fotos, tarjetas sin foto y navegación al poll queda pendiente en la app.
 - El 3 de noviembre de 2026 compiló la incorporación de cámara y se comprobó la descripción de permiso en el bundle generado. Una prueba temporal verificó la conversión de una imagen vertical a WebP de 533 × 800 píxeles y los callbacks de captura/cancelación con una imagen ficticia, sin iniciar una captura real ni acceder a Firebase. El permiso real y la fotografía con hardware siguen pendientes de prueba en iPhone.
 - Corregido el bucle de carga de fotos: la tarea de `CapriceImageView` queda unida a un `ZStack` estable y reutiliza la imagen ya cargada. Una reproducción temporal en iOS Simulator 27.2 pasó de cientos de reinicios a dos cargas y dos imágenes mostradas (bytes WebP y Base64); la app real también compiló. La prueba no inicializó Firebase ni modificó sus datos.

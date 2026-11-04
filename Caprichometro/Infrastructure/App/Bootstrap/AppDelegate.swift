@@ -13,6 +13,8 @@ import FirebaseCore
 import UserNotifications
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
+  let notificationRouter = CapriceNotificationRouter()
+
   var window: UIWindow?
 
   func application(_ application: UIApplication,
@@ -21,6 +23,22 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     FirebaseApp.configure()
     UNUserNotificationCenter.current().delegate = self
     return true
+  }
+
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse
+  ) async {
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
+      return
+    }
+    let userInfo = response.notification.request.content.userInfo
+    guard let capriceID = userInfo["capriceID"] as? String else { return }
+    let recipientUserID = userInfo["recipientUserID"] as? String
+    await notificationRouter.open(
+      capriceID: capriceID,
+      recipientUserID: recipientUserID
+    )
   }
 
   nonisolated func userNotificationCenter(

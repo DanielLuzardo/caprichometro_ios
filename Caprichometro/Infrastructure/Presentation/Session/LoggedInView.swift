@@ -1,6 +1,28 @@
 import SwiftUI
 
 struct LoggedInView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(FriendRequestsViewModel.self)
+    private var friendRequestsViewModel: FriendRequestsViewModel?
+
+    @State private var notificationsViewModel =
+        CapriceComposition.makeFriendNotificationsViewModel()
+    @State private var notificationRetryVersion = 0
+
+    private struct ObservationID: Equatable {
+        let isInBackground: Bool
+        let friends: [UserProfile]
+        let retryVersion: Int
+    }
+
+    private var observationID: ObservationID {
+        ObservationID(
+            isInBackground: scenePhase == .background,
+            friends: friendRequestsViewModel?.friends ?? [],
+            retryVersion: notificationRetryVersion
+        )
+    }
+
     @State private var viewModel = CapriceComposition.makeViewModel()
 
     @State private var feedViewModel =
@@ -40,6 +62,29 @@ struct LoggedInView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .safeAreaInset(edge: .top) {
+            if let message = notificationsViewModel.errorMessage {
+                HStack {
+                    Text(message)
+                        .font(.caption)
+                    Button("Reintentar") {
+                        notificationRetryVersion += 1
+                    }
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+            }
+        }
+        .task(id: observationID) {
+            if scenePhase == .background {
+                notificationsViewModel.reset()
+            } else {
+                await notificationsViewModel.observe(
+                    friends: friendRequestsViewModel?.friends ?? []
+                )
+            }
+        }
     }
 }
 

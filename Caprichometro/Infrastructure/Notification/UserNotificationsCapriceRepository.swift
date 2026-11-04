@@ -2,7 +2,8 @@ import Foundation
 import UserNotifications
 
 @MainActor
-final class UserNotificationsCapriceRepository: CapriceNotificationRepository {
+final class UserNotificationsCapriceRepository:
+    CapriceNotificationRepository, FriendCapriceNotificationRepository {
     private let notificationCenter: UNUserNotificationCenter
 
     init(
@@ -24,7 +25,7 @@ final class UserNotificationsCapriceRepository: CapriceNotificationRepository {
         content.title = "¡Duda en marcha! ⏳"
         content.body = "Ya queda menos para saber si es un capricho o no. ¡Tus amigos tienen 5 min!"
         content.sound = .default
-        content.userInfo = ["capriceID": caprice.id]
+        content.userInfo = ["capriceID": caprice.id, "recipientUserID": caprice.userID]
 
         let request = UNNotificationRequest(
             identifier: "caprice-created-\(caprice.id)",
@@ -35,6 +36,37 @@ final class UserNotificationsCapriceRepository: CapriceNotificationRepository {
         try await notificationCenter.add(request)
     }
 
+    func showFriendCaprice(
+        for caprice: Caprice,
+        authorUsername: String,
+        recipientUserID: String
+    ) async throws {
+        try Task.checkCancellation()
+        let expirationDate = Date(
+            timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000
+        )
+        let closingTime = expirationDate.formatted(date: .omitted, time: .shortened)
+
+        let content = UNMutableNotificationContent()
+        content.title = "@\(authorUsername) ha subido un capricho"
+        if Date() < expirationDate {
+            content.body = "\(caprice.question)\nPuedes votar hasta las \(closingTime)."
+        } else {
+            let closedAt = expirationDate.formatted(date: .abbreviated, time: .shortened)
+            content.body = "\(caprice.question)\nLa votación cerró el \(closedAt)."
+        }
+        content.sound = .default
+        content.threadIdentifier = "friend-caprices"
+        content.userInfo = ["capriceID": caprice.id, "recipientUserID": recipientUserID]
+
+        let request = UNNotificationRequest(
+            identifier: "friend-caprice-\(caprice.id)",
+            content: content,
+            trigger: nil
+        )
+        try await notificationCenter.add(request)
+    }
+
     func schedulePollExpiration(
         for caprice: Caprice
     ) async throws {
@@ -42,7 +74,7 @@ final class UserNotificationsCapriceRepository: CapriceNotificationRepository {
         content.title = "¡Votación cerrada!"
         content.body = "Ha terminado el plazo de 5 minutos para: \"\(caprice.question)\"."
         content.sound = .default
-        content.userInfo = ["capriceID": caprice.id]
+        content.userInfo = ["capriceID": caprice.id, "recipientUserID": caprice.userID]
 
         let expirationDate = Date(
             timeIntervalSince1970:

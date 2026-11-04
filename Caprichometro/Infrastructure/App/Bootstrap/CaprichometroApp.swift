@@ -18,6 +18,7 @@ struct CaprichometroApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: authViewModel)
+                .environment(appDelegate.notificationRouter)
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)
                 }

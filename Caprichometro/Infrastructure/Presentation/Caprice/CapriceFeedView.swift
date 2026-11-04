@@ -94,9 +94,10 @@ struct CapriceFeedView: View {
                                 Spacer()
 
                                 Text(
-                                    context.date < expirationDate
-                                        ? "Activa"
-                                        : "Cerrada"
+                                    pollStatus(
+                                        closingAt: expirationDate,
+                                        now: context.date
+                                    )
                                 )
                             }
                             .font(.caption)
@@ -117,6 +118,17 @@ struct CapriceFeedView: View {
             await viewModel.load()
         }
     }
+    private func pollStatus(closingAt date: Date, now: Date) -> String {
+        let seconds = date.timeIntervalSince(now)
+        if seconds > 0 {
+            let minutes = Int((seconds / 60).rounded(.up))
+            return minutes == 1 ? "Queda 1 min" : "Quedan \(minutes) min"
+        }
+
+        let age = timeAgo(from: date, to: now)
+        return age == "Ahora" ? "Cerró ahora" : "Cerró hace \(age)"
+    }
+
     private func timeAgo(from date: Date, to now: Date) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(date)))
 
