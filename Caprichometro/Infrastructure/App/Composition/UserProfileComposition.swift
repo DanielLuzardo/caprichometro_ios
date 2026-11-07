@@ -26,13 +26,22 @@ enum UserProfileComposition {
 
     static func makeProfileSettingsViewModel() -> ProfileSettingsViewModel {
         let friendships = FirestoreFriendshipRepository()
+        let profiles = FirestoreUserProfileRepository()
         let auth = Auth.auth()
         return ProfileSettingsViewModel(
             getBlockedUsersUseCase: GetBlockedUsersUseCase(
                 friendshipRepository: friendships,
-                userProfileRepository: FirestoreUserProfileRepository()
+                userProfileRepository: profiles
             ),
             unblockUserUseCase: UnblockUserUseCase(friendshipRepository: friendships),
+            deleteAccountUseCase: DeleteAccountUseCase(
+                authRepository: FirebaseAuthRepository(),
+                userProfileRepository: profiles,
+                friendshipRepository: friendships
+            ),
+            requiresPasswordForDeletion: auth.currentUser?.providerData.contains {
+                $0.providerID == "password"
+            } ?? false,
             currentUserIDProvider: { auth.currentUser?.uid }
         )
     }

@@ -28,6 +28,7 @@ protocol FriendshipRepository: AnyObject {
     ) -> AsyncThrowingStream<[Friendship], Error>
     
     func removeFriendship(between userID: String, and friendID: String) async throws
+    func deleteFriendships(for userID: String) async throws
     func blockUser(_ blockedUserID: String, by blockerID: String) async throws
     func blockedUserIDs(for userID: String) async throws -> [String]
     func unblockUser(_ blockedUserID: String, by blockerID: String) async throws

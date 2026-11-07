@@ -7,6 +7,9 @@ enum TestFailure: Error {
 
 @MainActor
 final class TestAuthRepository: AuthRepository {
+    var currentUserID: String? = "test-user-id"
+    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
+    func deleteAccount(userID: String) async throws { currentUserID = nil }
     var signInError: Error?
     var registerError: Error?
     var providerSignInError: Error?
@@ -81,6 +84,7 @@ final class TestAuthRepository: AuthRepository {
 
 @MainActor
 final class TestUserProfileRepository: UserProfileRepository {
+    func deleteProfile(for userID: String) async throws {}
     var usernameIsAvailable = true
     var usernameAvailabilityError: Error?
     var profileSaveError: Error?

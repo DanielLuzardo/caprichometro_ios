@@ -1,5 +1,6 @@
 import Foundation
 import FirebaseFirestore
+import FirebaseAuth
 
 @MainActor
 final class FirestoreUserProfileRepository: UserProfileRepository {
@@ -128,6 +129,33 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             createdAt: createdAt.dateValue()
         )
     }
+    func deleteProfile(for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let usernames = try await database.collection("usernames")
+            .whereField("uid", isEqualTo: userID).getDocuments(source: .server)
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let profileReference = database.collection("users").document(userID)
+        let usernameReferences = usernames.documents.map(\.reference)
+        _ = try await database.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                // Leer antes de escribir y comprobar el propietario de cada reserva.
+                let snapshots = try usernameReferences.map { try transaction.getDocument($0) }
+                for snapshot in snapshots where snapshot.data()?["uid"] as? String == userID {
+                    transaction.deleteDocument(snapshot.reference)
+                }
+                transaction.deleteDocument(profileReference)
+                return nil
+            } catch let error as NSError {
+                errorPointer?.pointee = error
+                return nil
+            }
+        }
+    }
+
     func findByID(_ userID: String) async throws -> UserProfile? {
         let snapshot = try await database
             .collection("users")

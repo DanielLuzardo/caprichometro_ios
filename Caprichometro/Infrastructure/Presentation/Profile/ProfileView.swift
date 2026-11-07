@@ -59,7 +59,7 @@ struct ProfileView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Ajustes del perfil")
-                            .disabled(viewModel.profile == nil || settingsViewModel == nil)
+                            .disabled(settingsViewModel == nil)
                         } else {
                             Color.clear.frame(width: 36, height: 36)
                         }
@@ -329,6 +329,7 @@ struct ProfileView: View {
 
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
+    func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
     func save(_ profile: UserProfile) async throws {}

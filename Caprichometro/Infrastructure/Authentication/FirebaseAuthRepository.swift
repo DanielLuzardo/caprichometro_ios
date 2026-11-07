@@ -53,6 +53,53 @@ final class FirebaseAuthRepository: AuthRepository {
         }
     }
 
+    var currentUserID: String? {
+        guard FirebaseApp.app() != nil else { return nil }
+        return Auth.auth().currentUser?.uid
+    }
+
+    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {
+        do {
+            let auth = try configuredAuth()
+            guard let user = auth.currentUser, user.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            let credential: AuthCredential
+            if user.providerData.contains(where: { $0.providerID == "password" }) {
+                guard let email = user.email, let password, !password.isEmpty else {
+                    throw AuthenticationError.invalidCredentials
+                }
+                credential = EmailAuthProvider.credential(withEmail: email, password: password)
+            } else if user.providerData.contains(where: { $0.providerID == "google.com" }) {
+                let socialCredential = try await socialSignIn.google()
+                switch socialCredential {
+                case let .google(idToken, accessToken):
+                    credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
+                }
+            } else {
+                throw AuthenticationError.operationNotAllowed
+            }
+            guard auth.currentUser?.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            _ = try await user.reauthenticate(with: credential)
+        } catch {
+            throw mapError(error)
+        }
+    }
+
+    func deleteAccount(userID: String) async throws {
+        do {
+            guard let user = try configuredAuth().currentUser, user.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            try await user.delete()
+            GIDSignIn.sharedInstance.signOut()
+        } catch {
+            throw mapError(error)
+        }
+    }
+
     func signOut() throws {
         do {
             try configuredAuth().signOut()
@@ -86,6 +133,8 @@ final class FirebaseAuthRepository: AuthRepository {
         }
         switch AuthErrorCode(rawValue: (error as NSError).code) {
         case .accountExistsWithDifferentCredential: return .accountExists
+        case .requiresRecentLogin: return .requiresRecentLogin
+        case .userMismatch: return .invalidCredentials
         case .invalidEmail: return .invalidEmail
         case .wrongPassword, .userNotFound, .invalidCredential: return .invalidCredentials
         case .emailAlreadyInUse: return .emailAlreadyInUse

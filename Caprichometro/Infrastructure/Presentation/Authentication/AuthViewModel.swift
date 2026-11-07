@@ -215,6 +215,8 @@ final class AuthViewModel {
             return "No se pudo abrir el acceso. Vuelve a intentarlo desde la pantalla principal."
         case .accountExists:
             return "Ya existe una cuenta con este correo. Inicia sesión con el método que utilizaste al registrarte."
+        case .requiresRecentLogin:
+            return "Vuelve a iniciar sesión para completar esta operación."
         case .unknown:
             return "No se pudo completar la operación. Inténtalo de nuevo."
             

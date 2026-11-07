@@ -6,6 +6,7 @@
 //
 
 import FirebaseFirestore
+import FirebaseAuth
 
 @MainActor
 final class FirestoreFriendshipRepository: FriendshipRepository {
@@ -272,6 +273,25 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
         }
 
         return true
+    }
+
+    func deleteFriendships(for userID: String) async throws {
+        // Lotes acotados, también para cuentas con muchas relaciones.
+        while true {
+            guard Auth.auth().currentUser?.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            let snapshot = try await database.collection("friendships")
+                .whereField("memberIDs", arrayContains: userID)
+                .limit(to: 450).getDocuments(source: .server)
+            guard Auth.auth().currentUser?.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            guard !snapshot.isEmpty else { return }
+            let batch = database.batch()
+            for document in snapshot.documents { batch.deleteDocument(document.reference) }
+            try await batch.commit()
+        }
     }
 
     func removeFriendship(between userID: String, and friendID: String) async throws {

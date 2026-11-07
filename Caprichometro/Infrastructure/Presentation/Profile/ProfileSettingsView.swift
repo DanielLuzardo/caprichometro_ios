@@ -13,6 +13,11 @@ struct ProfileSettingsView: View {
     @State private var loadRetryVersion = 0
     @State private var userToUnblock: UserProfile?
     @State private var showsNotificationSettingsError = false
+    @State private var showsDeleteConfirmation = false
+    @State private var deletionPassword = ""
+    @State private var deletionRequested = false
+
+    private var isDeleting: Bool { deletionRequested || viewModel.isDeletingAccount }
 
     var body: some View {
         ScrollView {
@@ -28,19 +33,47 @@ struct ProfileSettingsView: View {
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity)
         }
+        .disabled(isDeleting)
         .background(ProfileStyle.sheet)
         .preferredColorScheme(.dark)
         .presentationBackground(ProfileStyle.sheet)
         .presentationCornerRadius(28)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(isDeleting)
         .task(id: loadRetryVersion) { await viewModel.load() }
         .task(id: userToUnblock?.id) {
             guard let user = userToUnblock else { return }
             if await viewModel.unblock(user) { onUnblock(user.id) }
             if !Task.isCancelled { userToUnblock = nil }
         }
-        .onDisappear { viewModel.reset() }
+        .task(id: deletionRequested) {
+            guard deletionRequested else { return }
+            let password = viewModel.requiresPasswordForDeletion ? deletionPassword : nil
+            deletionPassword = ""
+            await viewModel.deleteAccount(password: password)
+            if !Task.isCancelled { deletionRequested = false }
+        }
+        .onDisappear {
+            deletionPassword = ""
+            viewModel.reset()
+        }
+        .alert("¿Eliminar cuenta?", isPresented: $showsDeleteConfirmation) {
+            if viewModel.requiresPasswordForDeletion {
+                SecureField("Contraseña actual", text: $deletionPassword)
+                    .textContentType(.password)
+            }
+            Button("Eliminar", role: .destructive) {
+                deletionRequested = true
+            }
+            .disabled(viewModel.requiresPasswordForDeletion && deletionPassword.isEmpty)
+            Button("Cancelar", role: .cancel) { deletionPassword = "" }
+        } message: {
+            Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario y tus amistades. Esta acción no se puede deshacer."
+                 + (viewModel.requiresPasswordForDeletion
+                    ? " Confirma tu contraseña para continuar."
+                    : " Confirma tu identidad con Google para continuar."))
+        }
         .alert("Ajustes de notificaciones", isPresented: $showsNotificationSettingsError) {
             Button("Entendido", role: .cancel) {}
         } message: {
@@ -125,6 +158,34 @@ struct ProfileSettingsView: View {
                 ForEach(viewModel.blockedUsers) { user in
                     blockedUserRow(user)
                 }
+            }
+
+            divider.padding(.top, 8)
+            Button {
+                deletionPassword = ""
+                showsDeleteConfirmation = true
+            } label: {
+                HStack(spacing: 8) {
+                    if isDeleting {
+                        ProgressView().tint(ProfileStyle.color(0xE5484D))
+                    } else {
+                        Image(systemName: "trash")
+                            .font(.system(size: 18))
+                    }
+                    Text(isDeleting ? "Eliminando cuenta…" : "Eliminar cuenta permanentemente")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(ProfileStyle.color(0xE5484D))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(ProfileStyle.color(0x2A1416), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.unblockingUserID != nil || userToUnblock != nil)
+
+            if let message = viewModel.accountDeletionErrorMessage {
+                Text(message)
+                    .font(.system(size: 13))
+                    .foregroundStyle(ProfileStyle.color(0xE5484D))
             }
         }
     }

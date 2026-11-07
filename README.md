@@ -5,6 +5,7 @@
 ## ✨ Últimas funciones implementadas
 
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
+- Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra amistades, perfil, reserva del username y cuenta de Auth.
 - Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Amigos, Notificaciones, Privacidad y Cerrar sesión.
 - Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
 - Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
@@ -150,7 +151,7 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes estadísticas, edición y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes estadísticas y edición del perfil. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
 
 ### Ajustes y desbloqueo
 
@@ -159,6 +160,16 @@ Siguen pendientes estadísticas, edición y borrado de cuenta. No se añade otra
 3. Privacidad consulta `userBlocks/{uid}/blockedUsers`, resuelve los perfiles mediante `UserProfileRepository` y los ordena por username. Omite perfiles ausentes o mal formados; los errores reales permiten reintentar y cargar no elimina documentos.
 4. Desbloquear elimina únicamente `userBlocks/{UID de sesión}/blockedUsers/{UID elegido}`. La fila se conserva mientras se confirma la operación y si falla; tras el éxito limpia también el estado de bloqueo del resultado de búsqueda. No modifica la amistad ni el bloqueo inverso.
 5. El ViewModel descarta resultados antiguos, cancelados o de otra cuenta. Cerrar la hoja cancela sus tareas y limpia los bloqueados visibles. No se añaden campos de Firebase ni escuchas de amistades.
+
+### Eliminar cuenta
+
+1. El botón rojo de Privacidad muestra una confirmación que enumera lo que se borra. Las cuentas con contraseña la confirman en un `SecureField`; las de Google reutilizan el selector existente. La contraseña solo permanece temporalmente en el formulario y la operación.
+2. `DeleteAccountUseCase` comprueba el UID de sesión y llama a `reauthenticateForAccountDeletion` antes de borrar datos. Si falla la identidad o se cancela Google, no comienza la limpieza.
+3. `deleteFriendships(for:)` consulta en servidor las relaciones cuyo `memberIDs` contiene el UID y las borra en lotes de hasta 450, propagando errores. `deleteProfile(for:)` busca las reservas por su `uid` y borra las que aún pertenecen a ese usuario y `users/{uid}` en una transacción.
+4. Solo tras la limpieza se llama a `AuthRepository.deleteAccount(userID:)`. El adaptador usa `User.delete()` y limpia la sesión de Google. La observación de Auth ya existente devuelve la app al acceso y detiene las escuchas de la sesión.
+5. Durante el borrado se desactivan las acciones y el cierre por deslizamiento de la hoja. Los fallos distinguen autenticación, limpieza incompleta y cuenta de Auth todavía activa. La operación se puede reintentar aunque el perfil ya no exista; el engranaje sigue accesible en ese caso.
+
+El alcance coincide con el código Android revisado: **amistades, perfil, reservas del username y cuenta de Auth**. No elimina caprichos, votos ni documentos de bloqueo. Firestore y Auth no comparten una transacción; un fallo de red tras limpiar datos puede dejar el borrado incompleto y se informa expresamente, sin presentarlo como éxito. No hay cambios en campos, reglas, dependencias ni funciones desplegadas.
 
 ### Perfiles de amigos
 
@@ -233,6 +244,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló la eliminación de cuenta para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Un ejecutable temporal verificó 60 casos de lógica: las 31 comprobaciones anteriores de ajustes/desbloqueo y 29 de borrado (orden, UID, errores, cancelación de Google, reintento tras borrado parcial, progreso, duplicados y cambios de cuenta). Repositorios ficticios, sin borrar cuentas reales ni ejecutar suites XCTest. Quedan pendientes en iPhone el diálogo, la reautenticación real por contraseña/Google y la limpieza completa en Firebase con una cuenta de prueba.
 - El 7 de noviembre de 2026 compilaron los ajustes y el desbloqueo para iOS Simulator arm64 con SDK 27.2. Treinta y una comprobaciones temporales con repositorios ficticios verificaron lectura por UID, orden y datos incompletos, errores, desbloqueo dirigido, bloqueo inverso, ausencia de escrituras de amistad, cancelación, respuestas antiguas y cambio de sesión. No se accedió a Firebase real ni se ejecutaron suites XCTest. Quedan por comprobar en iPhone el diseño, Amigos desde ajustes, el enlace a notificaciones, cerrar sesión y el desbloqueo real.
 - El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname dentro de ActivePollView para iOS Simulator arm64 con SDK 27.2. El botón usa caprice.userID, requiere que el autor siga en la lista compartida de amigos y reutiliza FriendProfileView. ContentView inyecta esa misma instancia de amistades en la hoja de notificaciones; no crea otra escucha. No se abrieron previews, no se accedió a Firebase real ni se añadieron pruebas nuevas. La ida/vuelta capricho–perfil y la apertura desde notificaciones quedan pendientes de comprobación manual en iPhone.
 - El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname del feed para iOS Simulator arm64 con SDK 27.2. Nickname y contenido son botones hermanos, con rutas independientes; no hay un botón de perfil dentro de un enlace que abra el capricho. No se abrieron previews ni se accedió a Firebase real; no se añadieron pruebas nuevas. Queda comprobar en iPhone que el nickname abre el perfil, el resto de la publicación abre el capricho y ambos regresan al feed.

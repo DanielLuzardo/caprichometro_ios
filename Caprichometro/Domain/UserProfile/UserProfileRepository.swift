@@ -16,4 +16,5 @@ protocol UserProfileRepository: AnyObject {
     func findByUsername(_ username: String) async throws -> UserProfile?
     func save(_ profile: UserProfile) async throws
     func findByID(_ userID: String) async throws -> UserProfile?
+    func deleteProfile(for userID: String) async throws
 }
