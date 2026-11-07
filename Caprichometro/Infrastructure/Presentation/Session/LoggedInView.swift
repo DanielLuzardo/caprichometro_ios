@@ -31,6 +31,9 @@ struct LoggedInView: View {
     @State private var searchViewModel =
         UserProfileComposition.makeSearchUserViewModel()
 
+    @State private var profileViewModel =
+        UserProfileComposition.makeProfileViewModel()
+
     var body: some View {
         TabView {
             NavigationStack {
@@ -59,6 +62,13 @@ struct LoggedInView: View {
             }
             .tabItem {
                 Label("Crear", systemImage: "camera")
+            }
+
+            NavigationStack {
+                ProfileView(viewModel: profileViewModel)
+            }
+            .tabItem {
+                Label("Perfil", systemImage: "person")
             }
         }
         .preferredColorScheme(.dark)

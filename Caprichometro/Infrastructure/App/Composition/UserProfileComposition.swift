@@ -9,6 +9,16 @@ import FirebaseAuth
 
 @MainActor
 enum UserProfileComposition {
+    static func makeProfileViewModel() -> ProfileViewModel {
+        let repository = FirestoreUserProfileRepository()
+        let auth = Auth.auth()
+
+        return ProfileViewModel(
+            getUserProfileUseCase: GetUserProfileUseCase(repository: repository),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }
+
     static func makeSearchUserViewModel() -> SearchUserViewModel {
         let profileRepository = FirestoreUserProfileRepository()
         let searchUseCase = SearchUserByUsernameUseCase(

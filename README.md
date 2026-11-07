@@ -4,7 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
-- Pestañas Inicio y Crear, conservando el acceso a amigos y su contador de solicitudes.
+- Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
+- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre una hoja de cuenta con el usuario y su fecha de alta.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación y tiempo restante («Quedan 3 min») o tiempo desde el cierre («Cerró hace 2 min»), actualizados cada minuto sin recargar Firestore. El detalle muestra la fecha y hora de cierre.
@@ -29,7 +30,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles con recuerdos y recuperación automática de la pantalla activa al reiniciar la app. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con recuerdos, perfiles de amigos y recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -134,6 +135,16 @@ Caprichometro/
 7. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
 8. Las tarjetas del feed muestran la foto opcional bajo la pregunta mediante `CapriceImageView`. Los caprichos sin foto mantienen su tarjeta de texto.
 
+### Perfil propio
+
+1. `LoggedInView` mantiene un `ProfileViewModel` en `@State` y presenta `ProfileView` en la tercera pestaña.
+2. `UserProfileComposition.makeProfileViewModel()` inyecta el caso `GetUserProfileUseCase`, el repositorio existente y una función para consultar el UID actual de Firebase Auth.
+3. El caso de uso lee `users/{uid}` mediante `UserProfileRepository.findByID`. Distingue un perfil ausente de un error de consulta; no crea perfiles ni cambia el esquema.
+4. `ProfileViewModel` mantiene `profile`, carga y error con `@Observable` y `@MainActor`. Comprueba cancelación, versión de carga y UID antes de publicar el resultado.
+5. `ProfileView` muestra una inicial sobre fondo pastel y el `@username`; ofrece reintento y pull-to-refresh. El engranaje abre una hoja de solo lectura con el usuario y la fecha de alta. Su preview utiliza un repositorio ficticio sin Firebase.
+
+Esta entrega no incorpora recuerdos, perfiles de amigos, estadísticas, edición, desbloqueo ni borrado de cuenta. Tampoco carga caprichos o abre otra escucha de amistades; esos bloques se añadirán en los siguientes pasos.
+
 ### Feed de amigos
 
 1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
@@ -198,6 +209,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló el perfil propio básico para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador. Nueve comprobaciones temporales fuera del repo, con repositorio ficticio, verificaron UID y datos, UID vacío sin consulta, perfil ausente, error de consulta, reintento, ausencia de sesión, cancelación, respuestas fuera de orden y cambio de cuenta. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La pestaña, la hoja de cuenta y el refresco visual siguen pendientes de comprobación manual.
 - El 4 de noviembre de 2026 compiló la apertura de caprichos desde notificaciones propias y de amigos para iOS Simulator arm64 con SDK 27.2. Catorce comprobaciones temporales verificaron la petición conservada antes de preparar la sesión, carga por ID, autor, foto, caprichos cerrados, avisos antiguos, cuentas distintas, borrados, bloqueos, red, reintento y cancelación de cargas. Usaron repositorios ficticios, sin Firebase real, y no sustituyen la comprobación de una pulsación nativa ni del arranque desde cerrado en dispositivo. No se añadieron ni ejecutaron suites XCTest.
 - El 4 de noviembre de 2026 compiló la recuperación del último aviso pendiente por amigo y el historial por cuenta para iOS Simulator arm64 con SDK 27.2. Trece comprobaciones temporales verificaron 400 publicaciones pendientes reducidas a una por amigo, publicaciones cerradas, duplicados, cambios de cuenta, permisos, errores y cancelación. La persistencia de `UserDefaults` se comprobó leyendo las preferencias de prueba desde otro proceso; las preferencias se eliminaron al terminar. No se accedió a Firebase real ni se probaron banners nativos. Sigue pendiente comprobar el recorrido entre dos cuentas reales; no se añadieron ni ejecutaron suites XCTest.
 - El 4 de noviembre de 2026 compiló la escucha de caprichos de amigos y la visualización del tiempo restante/cierre para iOS Simulator arm64 con SDK 27.2. Diez comprobaciones temporales fuera del repositorio verificaron publicaciones antiguas, duplicados, vencimiento, permisos, errores aislados, cambios de amigos y cancelación al salir; terminaron sin escuchas activas. Usaron repositorios ficticios, sin escrituras en la nube. La consulta real y el banner entre dos cuentas siguen pendientes de comprobación manual; no se han añadido ni ejecutado suites XCTest.
