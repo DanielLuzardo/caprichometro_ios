@@ -12,25 +12,33 @@ final class ProfileViewModel {
     private(set) var memoriesErrorMessage: String?
     private(set) var isSavingBiography = false
     private(set) var biographyErrorMessage: String?
+    private(set) var decisionStatistics: ProfileDecisionStatistics?
+    private(set) var isLoadingStatistics = false
+    private(set) var statisticsErrorMessage: String?
 
     private let getUserProfileUseCase: GetUserProfileUseCase
     private let getCapricesUseCase: GetCapricesUseCase
     private let updateBiographyUseCase: UpdateUserBiographyUseCase
+    private let getStatisticsUseCase: GetProfileStatisticsUseCase
     private let targetUserID: String?
     private let currentUserIDProvider: @MainActor () -> String?
     @ObservationIgnored private var loadVersion = 0
     @ObservationIgnored private var biographyVersion = 0
+    @ObservationIgnored private var statisticsVersion = 0
+    @ObservationIgnored private var loadedStatisticsIDs: [String]?
 
     init(
         getUserProfileUseCase: GetUserProfileUseCase,
         getCapricesUseCase: GetCapricesUseCase,
         updateBiographyUseCase: UpdateUserBiographyUseCase,
+        getStatisticsUseCase: GetProfileStatisticsUseCase,
         targetUserID: String? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.getUserProfileUseCase = getUserProfileUseCase
         self.getCapricesUseCase = getCapricesUseCase
         self.updateBiographyUseCase = updateBiographyUseCase
+        self.getStatisticsUseCase = getStatisticsUseCase
         self.targetUserID = targetUserID
         self.currentUserIDProvider = currentUserIDProvider
     }
@@ -42,6 +50,10 @@ final class ProfileViewModel {
     func load() async {
         guard !isSavingBiography else { return }
         loadVersion += 1
+        statisticsVersion += 1
+        loadedStatisticsIDs = nil
+        isLoadingStatistics = false
+        statisticsErrorMessage = nil
         let version = loadVersion
         errorMessage = nil
         memoriesErrorMessage = nil
@@ -49,6 +61,7 @@ final class ProfileViewModel {
         guard let sessionUserID = currentUserIDProvider(), !sessionUserID.isEmpty else {
             profile = nil
             caprices = []
+            decisionStatistics = nil
             isLoading = false
             isLoadingMemories = false
             errorMessage = "Inicia sesión para ver tu perfil."
@@ -59,6 +72,7 @@ final class ProfileViewModel {
         guard !userID.isEmpty else {
             profile = nil
             caprices = []
+            decisionStatistics = nil
             isLoading = false
             isLoadingMemories = false
             errorMessage = "No se encontró este perfil."
@@ -68,6 +82,7 @@ final class ProfileViewModel {
         if profile?.id != userID {
             profile = nil
             caprices = []
+            decisionStatistics = nil
         }
         isLoading = true
         isLoadingMemories = true
@@ -75,6 +90,44 @@ final class ProfileViewModel {
         async let profileLoad: Void = loadProfile(userID: userID, sessionUserID: sessionUserID, version: version)
         async let memoriesLoad: Void = loadMemories(userID: userID, sessionUserID: sessionUserID, version: version)
         _ = await (profileLoad, memoriesLoad)
+    }
+
+    var categoryStatistics: ProfileCategoryStatistics {
+        ProfileCategoryStatistics(caprices: caprices)
+    }
+
+    func loadStatistics(at date: Date, forceRefresh: Bool = false) async {
+        guard !isLoadingMemories, memoriesErrorMessage == nil || !caprices.isEmpty,
+              let sessionUserID = currentUserIDProvider(), let profileID = profile?.id,
+              profileID == (targetUserID ?? sessionUserID) else { return }
+        let snapshot = caprices
+        let now = Int64(date.timeIntervalSince1970 * 1_000)
+        let closedIDs = snapshot.filter { $0.expirationTimestamp <= now }.map(\.id)
+        if !forceRefresh, loadedStatisticsIDs == closedIDs, decisionStatistics != nil { return }
+        statisticsVersion += 1
+        let version = statisticsVersion
+        if loadedStatisticsIDs != closedIDs { decisionStatistics = nil }
+        isLoadingStatistics = true
+        statisticsErrorMessage = nil
+        defer {
+            if version == statisticsVersion { isLoadingStatistics = false }
+        }
+        do {
+            let statistics = try await getStatisticsUseCase.execute(caprices: snapshot, now: now)
+            guard !Task.isCancelled, version == statisticsVersion,
+                  currentUserIDProvider() == sessionUserID, profile?.id == profileID,
+                  caprices == snapshot else { return }
+            decisionStatistics = statistics
+            loadedStatisticsIDs = closedIDs
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, version == statisticsVersion,
+                  currentUserIDProvider() == sessionUserID, profile?.id == profileID else { return }
+            statisticsErrorMessage = "No se pudieron cargar los resultados. Inténtalo de nuevo."
+            let error = error as NSError
+            print("[ProfileStatistics] \(error.domain) (\(error.code)): \(error.localizedDescription)")
+        }
     }
 
     func clearBiographyError() {

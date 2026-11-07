@@ -4,6 +4,7 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento.
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra amistades, perfil, reserva del username y cuenta de Auth.
 - Biografía persistida en `users/{uid}.bio`, editable desde «Editar perfil» o el `+`. Guardado con progreso y reintento; visible al consultar perfiles propios y de amigos. Los usuarios antiguos sin `bio` siguen funcionando.
@@ -34,7 +35,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: emitir votos y la pantalla de resultados siguen pendientes, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -147,12 +148,23 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 2. `UserProfileComposition.makeProfileViewModel()` inyecta el caso `GetUserProfileUseCase`, el repositorio existente y una función para consultar el UID actual de Firebase Auth.
 3. El caso de uso lee `users/{uid}` mediante `UserProfileRepository.findByID`. Distingue un perfil ausente de un error de consulta; no crea perfiles ni cambia el esquema.
 4. `ProfileViewModel` mantiene perfil y recuerdos con estados de carga y error independientes. Solicita el usuario y sus últimos 50 caprichos en paralelo mediante los casos de uso existentes. Comprueba cancelación, versión y UID antes de publicar resultados; un refresco fallido conserva los recuerdos visibles.
-5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje abre `ProfileSettingsView`, con Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión. El `+` abre directamente el editor de biografía. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
+5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje abre `ProfileSettingsView`, con Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión. El `+` abre directamente el editor de biografía. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» se completa al consultar Estadísticas. Los dos iconos permiten alternar Recuerdos y Estadísticas. La preview usa repositorios ficticios sin Firebase.
 
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes estadísticas y resultados de votos en los recuerdos. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes los distintivos de veredicto en los recuerdos, emitir votos y la pantalla de resultados. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+
+### Estadísticas del perfil
+
+1. `ProfileView` alterna Recuerdos y Estadísticas con `@State`, indicador lima y cabecera como Android. En el perfil propio, la flecha de estadísticas vuelve a Recuerdos y el menú abre ajustes; en un perfil de amigo vuelve a la pantalla anterior.
+2. `ProfileCategoryStatistics` clasifica por `Caprice.type`, sin distinguir mayúsculas: Compras, Planes, Ropa y Otros. Cada capricho se cuenta una vez. Las cifras usan la misma lista de hasta 50 caprichos del perfil, sin nuevas consultas para las categorías.
+3. `GetProfileStatisticsUseCase` selecciona las dudas cuyo plazo de cinco minutos ha terminado y consulta sus votos concurrentemente por `VoteRepository.getVotes`. `FirestoreVoteRepository` hace lecturas puntuales de servidor de `caprices/{capriceID}/votes`; admite el mismo formato Android, omite opciones que no sean 1/2 y propaga errores reales.
+4. La métrica titulada «Hice caso» reproduce el cálculo Android: **dudas cerradas donde gana answer1 / total de dudas cerradas**, con porcentaje entero. Empates y dudas sin votos permanecen en el denominador, sin sumar victorias. No registra si el usuario hizo la compra o siguió una decisión. La tarjeta explica el significado y el texto X de Y usa esas mismas cantidades. Sin dudas cerradas muestra `—`.
+5. Los votos se consultan al abrir Estadísticas. El ViewModel conserva el resultado para el mismo conjunto de dudas cerradas; refrescar el perfil o Reintentar permite volver a consultarlo. El reloj de minuto solo inicia otra carga cuando cambia el conjunto de dudas cerradas, no consulta votos cada minuto si ese conjunto es el mismo.
+6. Las cargas tienen progreso/error/reintento, control de versión, UID de sesión, propietario visitado y cancelación al salir. Si falla un refresco se conserva el resultado anterior, con su mensaje de error; un fallo inicial no se representa como 0 %. «Ver todas» sigue siendo texto visual, como Android.
+
+Este bloque solo lee votos existentes, también emitidos desde Android. No añade emisión, escucha de votos en tiempo real, resultados del poll, nuevas colecciones, índices o reglas. Las opciones de `ActivePollView` siguen siendo informativas.
 
 ### Biografía en Firestore
 
@@ -255,6 +267,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló Estadísticas para iOS Simulator arm64 con SDK 27.2, sin simulador ni Canvas. Treinta y dos comprobaciones temporales con repositorios ficticios verificaron categorías, cierre exacto, exclusión de activas, mayorías/empates/sin votos, porcentaje, errores, caché/reintento, modo visitante, sesión, cancelación y respuestas antiguas. No se ejecutaron suites XCTest ni se consultó Firebase real. Diseño, pestañas, resultados de votos Android y reintento real pendientes de prueba manual en iPhone.
 - El 7 de noviembre de 2026 compiló la persistencia de biografía para iOS Simulator arm64 con SDK 27.2, sin Canvas ni simulador. Veintisiete comprobaciones temporales con repositorios ficticios verificaron valores antiguos, guardado, conservación de metadatos, lectura desde un ViewModel nuevo/de amigo, errores/reintento, duplicados, sesión, cancelación y lecturas antiguas. No hubo escrituras en Firebase real ni ejecución de suites XCTest. Guardar, cerrar/reabrir y consultar desde otra cuenta real quedan pendientes de comprobación manual en iPhone.
 - El 7 de noviembre de 2026 compiló la edición local de biografía con SDK 27.2 para iOS Simulator arm64. Se revisaron el borrador, los dos accesos, la edición solo del perfil propio y la ausencia de cambios de persistencia. No se arrancaron simuladores o Canvas ni se añadieron o ejecutaron pruebas. La presentación del diálogo y Guardar/Cancelar quedan pendientes de comprobación en iPhone.
 - El 7 de noviembre de 2026 compiló la eliminación de cuenta para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Un ejecutable temporal verificó 60 casos de lógica: las 31 comprobaciones anteriores de ajustes/desbloqueo y 29 de borrado (orden, UID, errores, cancelación de Google, reintento tras borrado parcial, progreso, duplicados y cambios de cuenta). Repositorios ficticios, sin borrar cuentas reales ni ejecutar suites XCTest. Quedan pendientes en iPhone el diálogo, la reautenticación real por contraseña/Google y la limpieza completa en Firebase con una cuenta de prueba.

@@ -6,6 +6,7 @@ struct ProfileView: View {
     let searchViewModel: SearchUserViewModel?
     let onSignOut: (() -> Void)?
 
+    @State private var selectedSection = ProfileSection.memories
     @State private var showsBiographyEditor = false
     @State private var editingUserID: String?
     @State private var showsSettings = false
@@ -13,6 +14,8 @@ struct ProfileView: View {
     @State private var pendingSettingsAction: SettingsAction?
     @Environment(\.dismiss) private var dismiss
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
+
+    private enum ProfileSection { case memories, statistics }
 
     private enum SettingsAction {
         case editProfile
@@ -37,9 +40,13 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 ZStack {
                     HStack {
-                        if !viewModel.isOwnProfile {
+                        if !viewModel.isOwnProfile || selectedSection == .statistics {
                             Button {
-                                dismiss()
+                                if viewModel.isOwnProfile {
+                                    selectedSection = .memories
+                                } else {
+                                    dismiss()
+                                }
                             } label: {
                                 Image(systemName: "arrow.left")
                                     .font(.system(size: 24))
@@ -47,7 +54,7 @@ struct ProfileView: View {
                                     .frame(width: 36, height: 36)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Volver")
+                            .accessibilityLabel(viewModel.isOwnProfile ? "Volver a recuerdos" : "Volver")
                         }
 
                         Spacer()
@@ -55,8 +62,9 @@ struct ProfileView: View {
                             Button {
                                 showsSettings = true
                             } label: {
-                                Image(systemName: "gearshape.fill")
+                                Image(systemName: selectedSection == .statistics ? "ellipsis" : "gearshape.fill")
                                     .font(.system(size: 23))
+                                    .rotationEffect(selectedSection == .statistics ? .degrees(90) : .zero)
                                     .foregroundStyle(.white)
                                     .frame(width: 36, height: 36)
                             }
@@ -102,7 +110,14 @@ struct ProfileView: View {
                 }
 
                 if viewModel.profile != nil {
-                    memoriesSection
+                    VStack(spacing: 16) {
+                        profileTabs
+                        if selectedSection == .memories {
+                            memoriesSection
+                        } else {
+                            ProfileStatisticsView(viewModel: viewModel)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 18)
@@ -150,6 +165,7 @@ struct ProfileView: View {
             }
         }
         .onChange(of: viewModel.profile?.id) { _, _ in
+            selectedSection = .memories
             showsBiographyEditor = false
             editingUserID = nil
         }
@@ -252,7 +268,10 @@ struct ProfileView: View {
                 HStack {
                     summaryValue(hasMemories ? "\(viewModel.caprices.count)" : "—", label: "dudas")
                     summaryValue(hasMemories ? "\(closedCount)" : "—", label: "resueltas")
-                    summaryValue("—", label: "hice caso")
+                    summaryValue(
+                        viewModel.decisionStatistics.flatMap { $0.closedCount > 0 ? "\($0.percentage)%" : nil } ?? "—",
+                        label: "hice caso"
+                    )
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 22)
@@ -275,36 +294,40 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var memoriesTabs: some View {
+    private var profileTabs: some View {
         VStack(spacing: 0) {
             Rectangle().fill(ProfileStyle.divider).frame(height: 1)
             HStack(spacing: 0) {
-                VStack(spacing: 10) {
-                    Image(systemName: "square.grid.2x2")
-                        .font(.system(size: 20))
-                        .foregroundStyle(ProfileStyle.lime)
-                    Rectangle().fill(ProfileStyle.lime).frame(width: 64, height: 2.5)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Recuerdos")
-                .accessibilityAddTraits(.isSelected)
-
-                Image(systemName: "chart.bar.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(ProfileStyle.secondary)
-                    .padding(.bottom, 12.5)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Estadísticas no disponibles")
+                profileTab(.memories, icon: "square.grid.2x2", title: "Recuerdos")
+                profileTab(.statistics, icon: "chart.bar.fill", title: "Estadísticas")
             }
             .padding(.top, 12)
             Rectangle().fill(ProfileStyle.divider).frame(height: 1)
         }
     }
 
+    private func profileTab(_ section: ProfileSection, icon: String, title: String) -> some View {
+        Button {
+            selectedSection = section
+        } label: {
+            VStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 20))
+                    .foregroundStyle(selectedSection == section ? ProfileStyle.lime : ProfileStyle.secondary)
+                Rectangle()
+                    .fill(selectedSection == section ? ProfileStyle.lime : .clear)
+                    .frame(width: 64, height: 2.5)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
+    }
+
     private var memoriesSection: some View {
         VStack(alignment: .leading, spacing: 16) {
-            memoriesTabs
             if viewModel.isLoadingMemories && !viewModel.caprices.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -408,6 +431,11 @@ private final class PreviewMemoryRepository: CapriceRepository {
     }
 }
 
+@MainActor
+private final class PreviewProfileVoteRepository: VoteRepository {
+    func getVotes(capriceID: String) async throws -> [Vote] { [] }
+}
+
 #Preview("Perfil con recuerdos") {
     NavigationStack {
         ProfileView(
@@ -415,6 +443,7 @@ private final class PreviewMemoryRepository: CapriceRepository {
                 getUserProfileUseCase: GetUserProfileUseCase(repository: PreviewProfileRepository()),
                 getCapricesUseCase: GetCapricesUseCase(repository: PreviewMemoryRepository()),
                 updateBiographyUseCase: UpdateUserBiographyUseCase(repository: PreviewProfileRepository()),
+                getStatisticsUseCase: GetProfileStatisticsUseCase(voteRepository: PreviewProfileVoteRepository()),
                 currentUserIDProvider: { "preview-user" }
             )
         )
