@@ -349,6 +349,18 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
         return outgoing.exists || incoming.exists
     }
 
+    func blockedUserIDs(for userID: String) async throws -> [String] {
+        let snapshot = try await database.collection("userBlocks").document(userID)
+            .collection("blockedUsers").getDocuments()
+        return snapshot.documents.map(\.documentID)
+    }
+
+    func unblockUser(_ blockedUserID: String, by blockerID: String) async throws {
+        try await Self.blockReference(
+            from: blockerID, to: blockedUserID, in: database
+        ).delete()
+    }
+
     func blockUser(_ blockedUserID: String, by blockerID: String) async throws {
         let database = self.database
         let blockReference = Self.blockReference(from: blockerID, to: blockedUserID, in: database)

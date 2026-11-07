@@ -24,6 +24,19 @@ enum UserProfileComposition {
         )
     }
 
+    static func makeProfileSettingsViewModel() -> ProfileSettingsViewModel {
+        let friendships = FirestoreFriendshipRepository()
+        let auth = Auth.auth()
+        return ProfileSettingsViewModel(
+            getBlockedUsersUseCase: GetBlockedUsersUseCase(
+                friendshipRepository: friendships,
+                userProfileRepository: FirestoreUserProfileRepository()
+            ),
+            unblockUserUseCase: UnblockUserUseCase(friendshipRepository: friendships),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }
+
     static func makeSearchUserViewModel() -> SearchUserViewModel {
         let profileRepository = FirestoreUserProfileRepository()
         let searchUseCase = SearchUserByUsernameUseCase(

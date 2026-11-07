@@ -29,6 +29,8 @@ protocol FriendshipRepository: AnyObject {
     
     func removeFriendship(between userID: String, and friendID: String) async throws
     func blockUser(_ blockedUserID: String, by blockerID: String) async throws
+    func blockedUserIDs(for userID: String) async throws -> [String]
+    func unblockUser(_ blockedUserID: String, by blockerID: String) async throws
     func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool
     func respond(
         to friendshipID: String,

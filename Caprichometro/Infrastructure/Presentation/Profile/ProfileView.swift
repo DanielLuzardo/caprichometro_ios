@@ -2,8 +2,32 @@ import SwiftUI
 
 struct ProfileView: View {
     let viewModel: ProfileViewModel
+    let settingsViewModel: ProfileSettingsViewModel?
+    let searchViewModel: SearchUserViewModel?
+    let onSignOut: (() -> Void)?
+
     @State private var showsSettings = false
+    @State private var showsFriends = false
+    @State private var pendingSettingsAction: SettingsAction?
     @Environment(\.dismiss) private var dismiss
+    @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
+
+    private enum SettingsAction {
+        case friends
+        case signOut
+    }
+
+    init(
+        viewModel: ProfileViewModel,
+        settingsViewModel: ProfileSettingsViewModel? = nil,
+        searchViewModel: SearchUserViewModel? = nil,
+        onSignOut: (() -> Void)? = nil
+    ) {
+        self.viewModel = viewModel
+        self.settingsViewModel = settingsViewModel
+        self.searchViewModel = searchViewModel
+        self.onSignOut = onSignOut
+    }
 
     var body: some View {
         ScrollView {
@@ -35,7 +59,7 @@ struct ProfileView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Ajustes del perfil")
-                            .disabled(viewModel.profile == nil)
+                            .disabled(viewModel.profile == nil || settingsViewModel == nil)
                         } else {
                             Color.clear.frame(width: 36, height: 36)
                         }
@@ -86,34 +110,29 @@ struct ProfileView: View {
         .navigationTitle("")
         .toolbar(.hidden, for: .navigationBar)
         .tint(ProfileStyle.lime)
-        .sheet(isPresented: $showsSettings) {
-            if viewModel.isOwnProfile, let profile = viewModel.profile {
-                NavigationStack {
-                    Form {
-                        Section("Tu cuenta") {
-                            LabeledContent("Usuario", value: "@\(profile.username)")
-                            LabeledContent("Miembro desde") {
-                                Text(profile.createdAt, format: .dateTime.day().month(.wide).year())
-                                    .multilineTextAlignment(.trailing)
-                            }
-                        }
+        .sheet(isPresented: $showsSettings, onDismiss: completeSettingsAction) {
+            if viewModel.isOwnProfile, let settingsViewModel {
+                ProfileSettingsView(
+                    viewModel: settingsViewModel,
+                    friendsCount: friendships?.friends.count ?? 0,
+                    onOpenFriends: {
+                        pendingSettingsAction = .friends
+                        showsSettings = false
+                    },
+                    onSignOut: {
+                        pendingSettingsAction = .signOut
+                        showsSettings = false
+                    },
+                    onUnblock: { userID in
+                        searchViewModel?.resetFriendRequestState(for: userID)
                     }
-                    .scrollContentBackground(.hidden)
-                    .background(ProfileStyle.sheet)
-                    .navigationTitle("Ajustes")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Listo") { showsSettings = false }
-                        }
-                    }
-                    .tint(ProfileStyle.lime)
-                    .preferredColorScheme(.dark)
-                }
-                .presentationBackground(ProfileStyle.sheet)
-                .presentationCornerRadius(28)
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+                )
+            }
+        }
+        .navigationDestination(isPresented: $showsFriends) {
+            if let searchViewModel {
+                SearchUserView(viewModel: searchViewModel)
+                    .toolbar(.visible, for: .navigationBar)
             }
         }
         .navigationDestination(for: Caprice.self) { caprice in
@@ -128,6 +147,19 @@ struct ProfileView: View {
         }
         .refreshable {
             await viewModel.load()
+        }
+    }
+
+    private func completeSettingsAction() {
+        let action = pendingSettingsAction
+        pendingSettingsAction = nil
+        switch action {
+        case .friends:
+            showsFriends = searchViewModel != nil
+        case .signOut:
+            onSignOut?()
+        case nil:
+            break
         }
     }
 
@@ -153,7 +185,8 @@ struct ProfileView: View {
                         }
                         .buttonStyle(.plain)
                         .offset(x: -2, y: -2)
-                        .accessibilityLabel("Datos del perfil")
+                        .accessibilityLabel("Ajustes del perfil")
+                        .disabled(settingsViewModel == nil)
                     }
                 }
 

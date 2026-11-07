@@ -1,0 +1,203 @@
+import SwiftUI
+import UIKit
+
+struct ProfileSettingsView: View {
+    let viewModel: ProfileSettingsViewModel
+    let friendsCount: Int
+    let onOpenFriends: () -> Void
+    let onSignOut: () -> Void
+    let onUnblock: (String) -> Void
+
+    @Environment(\.openURL) private var openURL
+    @State private var showsPrivacy = false
+    @State private var loadRetryVersion = 0
+    @State private var userToUnblock: UserProfile?
+    @State private var showsNotificationSettingsError = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                if showsPrivacy {
+                    privacyContent
+                } else {
+                    settingsContent
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
+        }
+        .background(ProfileStyle.sheet)
+        .preferredColorScheme(.dark)
+        .presentationBackground(ProfileStyle.sheet)
+        .presentationCornerRadius(28)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .task(id: loadRetryVersion) { await viewModel.load() }
+        .task(id: userToUnblock?.id) {
+            guard let user = userToUnblock else { return }
+            if await viewModel.unblock(user) { onUnblock(user.id) }
+            if !Task.isCancelled { userToUnblock = nil }
+        }
+        .onDisappear { viewModel.reset() }
+        .alert("Ajustes de notificaciones", isPresented: $showsNotificationSettingsError) {
+            Button("Entendido", role: .cancel) {}
+        } message: {
+            Text("No se pudieron abrir. Puedes revisarlos en Ajustes > Notificaciones > Caprichómetro.")
+        }
+    }
+
+    private var settingsContent: some View {
+        VStack(spacing: 0) {
+            settingsRow(
+                friendsCount > 0 ? "Amigos (\(friendsCount))" : "Amigos",
+                icon: "person.2",
+                action: onOpenFriends
+            )
+            divider
+            settingsRow("Notificaciones", icon: "bell", action: openNotificationSettings)
+            divider
+            settingsRow(
+                viewModel.blockedUsers.isEmpty
+                    ? "Privacidad"
+                    : "Privacidad (\(viewModel.blockedUsers.count) bloqueados)",
+                icon: "lock"
+            ) {
+                showsPrivacy = true
+            }
+            divider
+            settingsRow("Cerrar sesión", icon: "rectangle.portrait.and.arrow.right", isDestructive: true, action: onSignOut)
+        }
+    }
+
+    private var privacyContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Button {
+                    showsPrivacy = false
+                } label: {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 20))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Volver a ajustes")
+                Text("Privacidad y bloqueos")
+                    .font(.system(size: 18, weight: .bold))
+            }
+            .foregroundStyle(.white)
+
+            Text("USUARIOS BLOQUEADOS · \(viewModel.blockedUsers.count)")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(ProfileStyle.secondary)
+
+            if viewModel.isLoading {
+                ProgressView("Cargando bloqueados…")
+                    .font(.system(size: 13))
+                    .frame(maxWidth: .infinity)
+            }
+
+            if let message = viewModel.errorMessage {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(message)
+                        .font(.system(size: 13))
+                        .foregroundStyle(ProfileStyle.secondary)
+                    Button("Reintentar") {
+                        loadRetryVersion += 1
+                    }
+                    .tint(ProfileStyle.lime)
+                    .disabled(viewModel.isLoading || viewModel.unblockingUserID != nil)
+                }
+            }
+
+            if viewModel.blockedUsers.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
+                Text("No tienes ningún usuario bloqueado.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(ProfileStyle.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(18)
+                    .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+            }
+
+            VStack(spacing: 12) {
+                ForEach(viewModel.blockedUsers) { user in
+                    blockedUserRow(user)
+                }
+            }
+        }
+    }
+
+    private func blockedUserRow(_ user: UserProfile) -> some View {
+        HStack(spacing: 12) {
+            Text("@\(user.username)")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button {
+                userToUnblock = user
+            } label: {
+                HStack(spacing: 6) {
+                    if viewModel.unblockingUserID == user.id {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "lock.open")
+                            .foregroundStyle(ProfileStyle.lime)
+                    }
+                    Text("Desbloquear")
+                        .foregroundStyle(.white)
+                }
+                .font(.system(size: 12))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .overlay(Capsule().stroke(ProfileStyle.secondary.opacity(0.6), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
+            .disabled(viewModel.isLoading || viewModel.unblockingUserID != nil || userToUnblock != nil)
+            .accessibilityLabel("Desbloquear a @\(user.username)")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var divider: some View {
+        Rectangle().fill(ProfileStyle.divider).frame(height: 0.8)
+    }
+
+    private func settingsRow(
+        _ title: String,
+        icon: String,
+        isDestructive: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(systemName: icon)
+                    .font(.system(size: 22))
+                    .frame(width: 24)
+                Text(title)
+                    .font(.system(size: 16, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(isDestructive ? ProfileStyle.color(0xE5484D) : .white)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openNotificationSettings() {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else {
+            showsNotificationSettingsError = true
+            return
+        }
+        openURL(url) { opened in
+            if !opened { showsNotificationSettingsError = true }
+        }
+    }
+}

@@ -26,20 +26,15 @@ struct ContentView: View {
                 ProgressView("Comprobando sesión…")
             } else if viewModel.isLoggedIn {
                 if let friendRequestsViewModel {
-                    VStack {
-                        LoggedInView()
-                            .environment(friendRequestsViewModel)
+                    LoggedInView {
+                        friendRequestsViewModel.stopObserving()
+                        viewModel.signOut()
 
-                        Button("Cerrar sesión") {
-                            friendRequestsViewModel.stopObserving()
-                            viewModel.signOut()
-
-                            if viewModel.showsSignOutError {
-                                friendRequestsViewModel.startObserving()
-                            }
+                        if viewModel.showsSignOutError {
+                            friendRequestsViewModel.startObserving()
                         }
-                        .padding()
                     }
+                    .environment(friendRequestsViewModel)
                 } else {
                     ProgressView("Preparando sesión…")
                 }

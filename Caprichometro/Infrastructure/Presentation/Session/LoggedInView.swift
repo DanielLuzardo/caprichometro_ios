@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct LoggedInView: View {
+    let onSignOut: () -> Void
+
+    init(onSignOut: @escaping () -> Void = {}) {
+        self.onSignOut = onSignOut
+    }
+
     @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel: FriendRequestsViewModel?
@@ -33,6 +39,8 @@ struct LoggedInView: View {
 
     @State private var profileViewModel =
         UserProfileComposition.makeProfileViewModel()
+    @State private var profileSettingsViewModel =
+        UserProfileComposition.makeProfileSettingsViewModel()
 
     var body: some View {
         TabView {
@@ -65,7 +73,12 @@ struct LoggedInView: View {
             }
 
             NavigationStack {
-                ProfileView(viewModel: profileViewModel)
+                ProfileView(
+                    viewModel: profileViewModel,
+                    settingsViewModel: profileSettingsViewModel,
+                    searchViewModel: searchViewModel,
+                    onSignOut: onSignOut
+                )
             }
             .tabItem {
                 Label("Perfil", systemImage: "person")

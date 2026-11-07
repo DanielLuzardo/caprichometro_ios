@@ -5,7 +5,7 @@
 ## ✨ Últimas funciones implementadas
 
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
-- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre una hoja de cuenta con el usuario y su fecha de alta.
+- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Amigos, Notificaciones, Privacidad y Cerrar sesión.
 - Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
 - Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
@@ -25,7 +25,7 @@
 - Contador rojo de solicitudes pendientes en el icono de amigos. Se actualiza con la misma lista y se oculta cuando no hay solicitudes.
 - Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite enviar una nueva solicitud después.
 - Eliminar un amigo borra el documento de la amistad; ambos usuarios pueden volver a solicitar amistad.
-- Bloquear desde el menú de un amigo registra el bloqueo y elimina la amistad. iOS comprueba ambos sentidos para ocultar relaciones bloqueadas e impedir enviar o responder solicitudes. El desbloqueo se incorporará con los perfiles.
+- Bloquear desde el menú de un amigo registra el bloqueo y elimina la amistad. iOS comprueba ambos sentidos para ocultar relaciones bloqueadas e impedir enviar o responder solicitudes. Perfil > Ajustes > Privacidad lista los bloqueados y permite desbloquearlos. Solo borra el bloqueo propio, sin restaurar la amistad ni borrar el bloqueo inverso.
 - Creación de caprichos con tipo, pregunta y dos opciones, asociados al usuario autenticado y guardados en Firestore.
 
 ## 📱 Estado actual de iOS
@@ -82,7 +82,7 @@ Caprichometro/
 - `SaveCapriceUseCase` prepara y persiste un capricho y devuelve el modelo completo con el ID de Firestore y su fecha original.
 - `GetCapricesUseCase` consulta por propietario y `GetFriendsCapricesUseCase` reúne los caprichos recientes de amigos.
 - `ScheduleCapriceNotificationsUseCase` pide autorización y coordina los avisos de publicación y cierre.
-- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase`, `RemoveFriendUseCase` y `BlockUserUseCase` implementan los flujos de perfiles y amistades.
+- `SearchUserByUsernameUseCase`, `SendFriendRequestUseCase`, `RespondToFriendRequestUseCase`, `RemoveFriendUseCase`, `BlockUserUseCase`, `GetBlockedUsersUseCase` y `UnblockUserUseCase` implementan los flujos de perfiles y amistades.
 - `ObserveFriendshipsUseCase` expone las actualizaciones de relaciones mediante el protocolo de repositorio.
 - `LoadIncomingFriendRequestsUseCase` carga solicitudes y amistades aceptadas, y también prepara esas listas con las relaciones recibidas de la escucha. Actualmente está ubicado en `Domain/Friendship`, aunque por responsabilidad corresponde a la capa `Application`.
 
@@ -145,12 +145,20 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 2. `UserProfileComposition.makeProfileViewModel()` inyecta el caso `GetUserProfileUseCase`, el repositorio existente y una función para consultar el UID actual de Firebase Auth.
 3. El caso de uso lee `users/{uid}` mediante `UserProfileRepository.findByID`. Distingue un perfil ausente de un error de consulta; no crea perfiles ni cambia el esquema.
 4. `ProfileViewModel` mantiene perfil y recuerdos con estados de carga y error independientes. Solicita el usuario y sus últimos 50 caprichos en paralelo mediante los casos de uso existentes. Comprueba cancelación, versión y UID antes de publicar resultados; un refresco fallido conserva los recuerdos visibles.
-5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje y el `+` del avatar abren la hoja existente de datos de cuenta, en solo lectura. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
+5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje y el `+` del avatar abren `ProfileSettingsView`, con Amigos, Notificaciones, Privacidad y Cerrar sesión. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
 
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes estadísticas, edición, desbloqueo y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes estadísticas, edición y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+
+### Ajustes y desbloqueo
+
+1. `UserProfileComposition.makeProfileSettingsViewModel()` inyecta `GetBlockedUsersUseCase`, `UnblockUserUseCase` y el proveedor del UID de sesión.
+2. Amigos cierra la hoja y abre `SearchUserView`, reutilizando el estado compartido; Notificaciones abre los ajustes nativos de la app. Cerrar sesión utiliza el flujo de `ContentView`, con su alerta y reinicio de la escucha si falla.
+3. Privacidad consulta `userBlocks/{uid}/blockedUsers`, resuelve los perfiles mediante `UserProfileRepository` y los ordena por username. Omite perfiles ausentes o mal formados; los errores reales permiten reintentar y cargar no elimina documentos.
+4. Desbloquear elimina únicamente `userBlocks/{UID de sesión}/blockedUsers/{UID elegido}`. La fila se conserva mientras se confirma la operación y si falla; tras el éxito limpia también el estado de bloqueo del resultado de búsqueda. No modifica la amistad ni el bloqueo inverso.
+5. El ViewModel descarta resultados antiguos, cancelados o de otra cuenta. Cerrar la hoja cancela sus tareas y limpia los bloqueados visibles. No se añaden campos de Firebase ni escuchas de amistades.
 
 ### Perfiles de amigos
 
@@ -213,7 +221,7 @@ El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a 
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
-Android e iOS ya comprueban los bloqueos en sus clientes. Android también permite desbloquear desde sus perfiles; en iOS el desbloqueo sigue pendiente de incorporarse a los ajustes del perfil. Las reglas específicas de protección de bloqueos siguen pendientes. El formato y las diferencias de lectura están en el [contrato compartido de Firebase](shared-docs/architecture/firebase-data-contract.md).
+Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar los perfiles bloqueados y desbloquear desde Perfil > Ajustes > Privacidad, eliminando solo el bloqueo propio y sin restablecer la amistad. Las reglas específicas de protección de bloqueos siguen pendientes. El formato y las diferencias de lectura están en el [contrato compartido de Firebase](shared-docs/architecture/firebase-data-contract.md).
 
 ## 🧰 Requisitos para abrir el proyecto
 
@@ -225,6 +233,7 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compilaron los ajustes y el desbloqueo para iOS Simulator arm64 con SDK 27.2. Treinta y una comprobaciones temporales con repositorios ficticios verificaron lectura por UID, orden y datos incompletos, errores, desbloqueo dirigido, bloqueo inverso, ausencia de escrituras de amistad, cancelación, respuestas antiguas y cambio de sesión. No se accedió a Firebase real ni se ejecutaron suites XCTest. Quedan por comprobar en iPhone el diseño, Amigos desde ajustes, el enlace a notificaciones, cerrar sesión y el desbloqueo real.
 - El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname dentro de ActivePollView para iOS Simulator arm64 con SDK 27.2. El botón usa caprice.userID, requiere que el autor siga en la lista compartida de amigos y reutiliza FriendProfileView. ContentView inyecta esa misma instancia de amistades en la hoja de notificaciones; no crea otra escucha. No se abrieron previews, no se accedió a Firebase real ni se añadieron pruebas nuevas. La ida/vuelta capricho–perfil y la apertura desde notificaciones quedan pendientes de comprobación manual en iPhone.
 - El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname del feed para iOS Simulator arm64 con SDK 27.2. Nickname y contenido son botones hermanos, con rutas independientes; no hay un botón de perfil dentro de un enlace que abra el capricho. No se abrieron previews ni se accedió a Firebase real; no se añadieron pruebas nuevas. Queda comprobar en iPhone que el nickname abre el perfil, el resto de la publicación abre el capricho y ambos regresan al feed.
 - El 7 de noviembre de 2026 compiló el modo visitante para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Veintiséis comprobaciones temporales con repositorios ficticios incluyeron las diecinueve del perfil/recuerdos y siete del visitante: UID consultado/límite, modo propio explícito, destino vacío, ausencia de sesión, respuesta de una sesión anterior, cancelación e independencia del perfil propio. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. Siguen pendientes en iPhone la apertura desde fila/menú, la ocultación de ajustes, la ida/vuelta por recuerdos y la retirada del perfil al desaparecer la amistad.
