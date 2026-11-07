@@ -29,10 +29,12 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             .collection("usernames")
             .document(profile.username)
 
-        let profileData: [String: Any] = [
+        var newProfileData: [String: Any] = [
             "username": profile.username,
             "createdAt": profile.createdAt
         ]
+        if !profile.bio.isEmpty { newProfileData["bio"] = profile.bio }
+        let profileData = newProfileData
 
         do {
             _ = try await database.runTransaction {
@@ -126,9 +128,19 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         return UserProfile(
             id: userID,
             username: storedUsername,
-            createdAt: createdAt.dateValue()
+            createdAt: createdAt.dateValue(),
+            bio: profileData["bio"] as? String ?? ""
         )
     }
+    func updateBiography(_ biography: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        // updateData no recrea un perfil eliminado ni modifica username/createdAt.
+        try await database.collection("users").document(userID)
+            .updateData(["bio": biography])
+    }
+
     func deleteProfile(for userID: String) async throws {
         guard Auth.auth().currentUser?.uid == userID else {
             throw AuthenticationError.invalidCredentials
@@ -176,7 +188,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         return UserProfile(
             id: snapshot.documentID,
             username: username,
-            createdAt: createdAt.dateValue()
+            createdAt: createdAt.dateValue(),
+            bio: data["bio"] as? String ?? ""
         )
     }
 }

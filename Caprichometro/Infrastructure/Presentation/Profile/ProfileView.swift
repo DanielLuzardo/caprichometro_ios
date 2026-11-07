@@ -6,6 +6,8 @@ struct ProfileView: View {
     let searchViewModel: SearchUserViewModel?
     let onSignOut: (() -> Void)?
 
+    @State private var showsBiographyEditor = false
+    @State private var editingUserID: String?
     @State private var showsSettings = false
     @State private var showsFriends = false
     @State private var pendingSettingsAction: SettingsAction?
@@ -13,6 +15,7 @@ struct ProfileView: View {
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     private enum SettingsAction {
+        case editProfile
         case friends
         case signOut
     }
@@ -115,6 +118,11 @@ struct ProfileView: View {
                 ProfileSettingsView(
                     viewModel: settingsViewModel,
                     friendsCount: friendships?.friends.count ?? 0,
+                    onEditProfile: {
+                        pendingSettingsAction = .editProfile
+                        showsSettings = false
+                    },
+                    canEditProfile: viewModel.profile != nil,
                     onOpenFriends: {
                         pendingSettingsAction = .friends
                         showsSettings = false
@@ -128,6 +136,22 @@ struct ProfileView: View {
                     }
                 )
             }
+        }
+        .fullScreenCover(isPresented: $showsBiographyEditor) {
+            ProfileBiographyEditor(
+                biography: viewModel.profile?.bio ?? "",
+                isSaving: viewModel.isSavingBiography,
+                errorMessage: viewModel.biographyErrorMessage
+            ) { updatedBiography in
+                guard viewModel.isOwnProfile,
+                      let editingUserID,
+                      viewModel.profile?.id == editingUserID else { return false }
+                return await viewModel.saveBiography(updatedBiography)
+            }
+        }
+        .onChange(of: viewModel.profile?.id) { _, _ in
+            showsBiographyEditor = false
+            editingUserID = nil
         }
         .navigationDestination(isPresented: $showsFriends) {
             if let searchViewModel {
@@ -154,6 +178,8 @@ struct ProfileView: View {
         let action = pendingSettingsAction
         pendingSettingsAction = nil
         switch action {
+        case .editProfile:
+            editBiography()
         case .friends:
             showsFriends = searchViewModel != nil
         case .signOut:
@@ -161,6 +187,13 @@ struct ProfileView: View {
         case nil:
             break
         }
+    }
+
+    private func editBiography() {
+        guard viewModel.isOwnProfile, let profile = viewModel.profile else { return }
+        editingUserID = profile.id
+        viewModel.clearBiographyError()
+        showsBiographyEditor = true
     }
 
     private func profileHeader(_ profile: UserProfile) -> some View {
@@ -174,7 +207,7 @@ struct ProfileView: View {
                 .overlay(alignment: .bottomTrailing) {
                     if viewModel.isOwnProfile {
                         Button {
-                            showsSettings = true
+                            editBiography()
                         } label: {
                             Image(systemName: "plus")
                                 .font(.system(size: 16, weight: .medium))
@@ -185,8 +218,7 @@ struct ProfileView: View {
                         }
                         .buttonStyle(.plain)
                         .offset(x: -2, y: -2)
-                        .accessibilityLabel("Ajustes del perfil")
-                        .disabled(settingsViewModel == nil)
+                        .accessibilityLabel("Editar perfil")
                     }
                 }
 
@@ -200,6 +232,15 @@ struct ProfileView: View {
                 .foregroundStyle(ProfileStyle.secondary)
                 .textSelection(.enabled)
                 .padding(.top, 6)
+
+            if !profile.bio.isEmpty {
+                Text(profile.bio)
+                    .font(.system(size: 13))
+                    .foregroundStyle(ProfileStyle.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .padding(.top, 6)
+            }
 
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 let hasMemories = !viewModel.caprices.isEmpty
@@ -329,6 +370,7 @@ struct ProfileView: View {
 
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
+    func updateBiography(_ biography: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
@@ -372,6 +414,7 @@ private final class PreviewMemoryRepository: CapriceRepository {
             viewModel: ProfileViewModel(
                 getUserProfileUseCase: GetUserProfileUseCase(repository: PreviewProfileRepository()),
                 getCapricesUseCase: GetCapricesUseCase(repository: PreviewMemoryRepository()),
+                updateBiographyUseCase: UpdateUserBiographyUseCase(repository: PreviewProfileRepository()),
                 currentUserIDProvider: { "preview-user" }
             )
         )

@@ -6,7 +6,8 @@
 
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra amistades, perfil, reserva del username y cuenta de Auth.
-- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Amigos, Notificaciones, Privacidad y Cerrar sesión.
+- Biografía persistida en `users/{uid}.bio`, editable desde «Editar perfil» o el `+`. Guardado con progreso y reintento; visible al consultar perfiles propios y de amigos. Los usuarios antiguos sin `bio` siguen funcionando.
+- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión.
 - Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
 - Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
@@ -140,18 +141,28 @@ Caprichometro/
 
 ### Perfil propio
 
-La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, márgenes de 18 puntos, avatar de 104 puntos, nombre centrado, selector de recuerdos con indicador lima y tarjetas de tres columnas con los mismos degradados. Los colores del avatar y las tarjetas usan el hash UTF-16 estable de Android. El `@username` ocupa la línea secundaria; no se inventa una bio.
+La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, márgenes de 18 puntos, avatar de 104 puntos, nombre centrado, selector de recuerdos con indicador lima y tarjetas de tres columnas con los mismos degradados. Los colores del avatar y las tarjetas usan el hash UTF-16 estable de Android. El `@username` ocupa la línea secundaria; debajo se muestra la biografía de Firestore si existe, tanto en el perfil propio como en el de amigos. No se añade texto de demostración a perfiles sin bio.
 
 1. `LoggedInView` mantiene un `ProfileViewModel` en `@State` y presenta `ProfileView` en la tercera pestaña.
 2. `UserProfileComposition.makeProfileViewModel()` inyecta el caso `GetUserProfileUseCase`, el repositorio existente y una función para consultar el UID actual de Firebase Auth.
 3. El caso de uso lee `users/{uid}` mediante `UserProfileRepository.findByID`. Distingue un perfil ausente de un error de consulta; no crea perfiles ni cambia el esquema.
 4. `ProfileViewModel` mantiene perfil y recuerdos con estados de carga y error independientes. Solicita el usuario y sus últimos 50 caprichos en paralelo mediante los casos de uso existentes. Comprueba cancelación, versión y UID antes de publicar resultados; un refresco fallido conserva los recuerdos visibles.
-5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje y el `+` del avatar abren `ProfileSettingsView`, con Amigos, Notificaciones, Privacidad y Cerrar sesión. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
+5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje abre `ProfileSettingsView`, con Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión. El `+` abre directamente el editor de biografía. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
 
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes estadísticas y edición del perfil. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes estadísticas y resultados de votos en los recuerdos. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+
+### Biografía en Firestore
+
+1. `UserProfile.bio` es un `String` con valor inicial vacío. Los lectores por UID y username usan `bio` si es una cadena; si falta o tiene otro tipo, usan `""` sin invalidar el perfil antiguo. Los perfiles con bio la muestran al abrir o refrescar, propios y de amigos.
+2. `ProfileBiographyEditor` conserva el diseño y el borrador separado. Cancelar descarta cambios; Guardar espera el resultado asíncrono, muestra progreso y mantiene el texto si falla. Un borrador en blanco conserva el comportamiento anterior: no sustituye la biografía existente.
+3. `ProfileViewModel.saveBiography` obtiene el UID de sesión, permite editar solo el perfil propio y llama a `UpdateUserBiographyUseCase`. El caso de uso valida UID y texto no vacío y delega en el puerto `UserProfileRepository.updateBiography`.
+4. `FirestoreUserProfileRepository` comprueba el UID y llama a `updateData(["bio": biography])` sobre `users/{uid}`. No cambia username, fecha de alta ni reservas, y no recrea un perfil eliminado. El modelo visible se actualiza después de confirmarse la operación.
+5. Se ignoran respuestas canceladas o de otra cuenta y lecturas antiguas que pudieran sobrescribir una bio recién guardada. La edición mantiene progreso/error separados de las cargas de perfil y recuerdos.
+
+El campo es opcional; no hay migración de usuarios ni escrituras de texto de ejemplo. La lectura es puntual al abrir/actualizar, sin escucha nueva de perfiles. Android aún mantiene su bio solo en memoria y deberá incorporar `bio` siguiendo el contrato compartido; no se ha modificado su código. El esquema y la compatibilidad están en `architecture/firebase-data-contract.md` del repo docs.
 
 ### Ajustes y desbloqueo
 
@@ -244,6 +255,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló la persistencia de biografía para iOS Simulator arm64 con SDK 27.2, sin Canvas ni simulador. Veintisiete comprobaciones temporales con repositorios ficticios verificaron valores antiguos, guardado, conservación de metadatos, lectura desde un ViewModel nuevo/de amigo, errores/reintento, duplicados, sesión, cancelación y lecturas antiguas. No hubo escrituras en Firebase real ni ejecución de suites XCTest. Guardar, cerrar/reabrir y consultar desde otra cuenta real quedan pendientes de comprobación manual en iPhone.
+- El 7 de noviembre de 2026 compiló la edición local de biografía con SDK 27.2 para iOS Simulator arm64. Se revisaron el borrador, los dos accesos, la edición solo del perfil propio y la ausencia de cambios de persistencia. No se arrancaron simuladores o Canvas ni se añadieron o ejecutaron pruebas. La presentación del diálogo y Guardar/Cancelar quedan pendientes de comprobación en iPhone.
 - El 7 de noviembre de 2026 compiló la eliminación de cuenta para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Un ejecutable temporal verificó 60 casos de lógica: las 31 comprobaciones anteriores de ajustes/desbloqueo y 29 de borrado (orden, UID, errores, cancelación de Google, reintento tras borrado parcial, progreso, duplicados y cambios de cuenta). Repositorios ficticios, sin borrar cuentas reales ni ejecutar suites XCTest. Quedan pendientes en iPhone el diálogo, la reautenticación real por contraseña/Google y la limpieza completa en Firebase con una cuenta de prueba.
 - El 7 de noviembre de 2026 compilaron los ajustes y el desbloqueo para iOS Simulator arm64 con SDK 27.2. Treinta y una comprobaciones temporales con repositorios ficticios verificaron lectura por UID, orden y datos incompletos, errores, desbloqueo dirigido, bloqueo inverso, ausencia de escrituras de amistad, cancelación, respuestas antiguas y cambio de sesión. No se accedió a Firebase real ni se ejecutaron suites XCTest. Quedan por comprobar en iPhone el diseño, Amigos desde ajustes, el enlace a notificaciones, cerrar sesión y el desbloqueo real.
 - El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname dentro de ActivePollView para iOS Simulator arm64 con SDK 27.2. El botón usa caprice.userID, requiere que el autor siga en la lista compartida de amigos y reutiliza FriendProfileView. ContentView inyecta esa misma instancia de amistades en la hoja de notificaciones; no crea otra escucha. No se abrieron previews, no se accedió a Firebase real ni se añadieron pruebas nuevas. La ida/vuelta capricho–perfil y la apertura desde notificaciones quedan pendientes de comprobación manual en iPhone.

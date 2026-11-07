@@ -4,6 +4,8 @@ import UIKit
 struct ProfileSettingsView: View {
     let viewModel: ProfileSettingsViewModel
     let friendsCount: Int
+    let onEditProfile: () -> Void
+    let canEditProfile: Bool
     let onOpenFriends: () -> Void
     let onSignOut: () -> Void
     let onUnblock: (String) -> Void
@@ -83,6 +85,9 @@ struct ProfileSettingsView: View {
 
     private var settingsContent: some View {
         VStack(spacing: 0) {
+            settingsRow("Editar perfil", icon: "person.crop.circle", action: onEditProfile)
+                .disabled(!canEditProfile)
+            divider
             settingsRow(
                 friendsCount > 0 ? "Amigos (\(friendsCount))" : "Amigos",
                 icon: "person.2",
