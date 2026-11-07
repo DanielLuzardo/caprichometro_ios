@@ -8,16 +8,19 @@ struct CapriceImageView: View {
     }
 
     private let source: Source
+    private let contentMode: ContentMode
     @State private var image: UIImage?
     @State private var hasFailed = false
     @State private var loadedSource: Source?
 
     init(data: Data) {
         source = .data(data)
+        contentMode = .fit
     }
 
-    init(imageURL: String) {
+    init(imageURL: String, contentMode: ContentMode = .fit) {
         source = .location(imageURL)
+        self.contentMode = contentMode
     }
 
     var body: some View {
@@ -25,20 +28,30 @@ struct CapriceImageView: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: 240)
+                    .aspectRatio(contentMode: contentMode)
+                    .frame(maxWidth: .infinity, maxHeight: contentMode == .fill ? .infinity : 240)
                     .accessibilityLabel("Foto del capricho")
             } else if hasFailed {
-                Label("No se pudo cargar la foto.", systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 120)
+                if contentMode == .fill {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("No se pudo cargar la foto.")
+                } else {
+                    Label("No se pudo cargar la foto.", systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                }
             } else {
-                ProgressView("Cargando foto…")
-                    .frame(maxWidth: .infinity, minHeight: 120)
+                if contentMode == .fill {
+                    ProgressView()
+                } else {
+                    ProgressView("Cargando foto…")
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 120)
+        .frame(maxWidth: .infinity, minHeight: contentMode == .fill ? 0 : 120)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .task(id: source) {
             await loadImage()

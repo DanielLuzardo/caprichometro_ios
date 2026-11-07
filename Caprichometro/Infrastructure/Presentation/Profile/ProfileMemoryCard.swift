@@ -1,0 +1,85 @@
+import SwiftUI
+
+struct ProfileMemoryCard: View {
+    let caprice: Caprice
+    let isActive: Bool
+
+    private var emoji: String {
+        switch caprice.type.lowercased() {
+        case "compra", "compras": "🛍️"
+        case "comida", "cena", "almuerzo": "🍕"
+        case "ropa": "👕"
+        case "plan", "planes", "viaje", "fiesta": "🎉"
+        default: "✨"
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(
+                    colors: ProfileStyle.memoryColors(for: caprice),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                if !caprice.imageURL.isEmpty {
+                    CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.75)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+
+                VStack(spacing: 6) {
+                    if caprice.imageURL.isEmpty {
+                        Text(emoji)
+                            .font(.system(size: 34))
+                    }
+                    Text(caprice.question)
+                        .font(.system(size: 11, weight: .bold))
+                        .lineLimit(2)
+
+                    if caprice.imageURL.isEmpty {
+                        Text("\(caprice.answer1) / \(caprice.answer2)")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.95))
+                .multilineTextAlignment(.center)
+                .padding(8)
+                .frame(
+                    width: geometry.size.width,
+                    height: geometry.size.height,
+                    alignment: caprice.imageURL.isEmpty ? .center : .bottom
+                )
+
+                VStack {
+                    Spacer(minLength: 0)
+                    HStack {
+                        Text(isActive ? "⏱️" : "🔒")
+                            .font(.system(size: 12))
+                            .frame(width: 26, height: 26)
+                            .background(
+                                isActive ? ProfileStyle.color(0x2E3D18) : ProfileStyle.surface,
+                                in: Circle()
+                            )
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(8)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .aspectRatio(0.78, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(caprice.question). \(isActive ? "Votación activa" : "Votación cerrada").")
+    }
+}

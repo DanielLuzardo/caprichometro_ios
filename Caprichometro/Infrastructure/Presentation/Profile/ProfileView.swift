@@ -1,37 +1,35 @@
 import SwiftUI
 
-private enum ProfileStyle {
-    static let background = Color(white: 0.05)
-    static let lime = Color(red: 0.83, green: 1, blue: 0.36)
-    static let avatar = Color(red: 0.72, green: 0.78, blue: 0.99)
-}
-
 struct ProfileView: View {
     let viewModel: ProfileViewModel
     @State private var showsSettings = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    Button {
+                        showsSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 23))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ajustes del perfil")
+                    .disabled(viewModel.profile == nil)
+                }
+                .padding(.top, 12)
+
                 if viewModel.isLoading && viewModel.profile == nil {
                     ProgressView("Cargando perfil…")
-                        .padding(.top, 48)
+                        .padding(.vertical, 48)
                 }
 
                 if let profile = viewModel.profile {
-                    VStack(spacing: 20) {
-                        Text(String(profile.username.prefix(1)).uppercased())
-                            .font(.system(size: 38, weight: .bold))
-                            .foregroundStyle(Color(white: 0.1))
-                            .frame(width: 104, height: 104)
-                            .background(ProfileStyle.avatar, in: Circle())
-                            .accessibilityHidden(true)
-
-                        Text("@\(profile.username)")
-                            .font(.title2.weight(.bold))
-                            .textSelection(.enabled)
-                    }
-                    .padding(.top, 32)
+                    profileHeader(profile)
                 }
 
                 if let message = viewModel.errorMessage {
@@ -48,25 +46,19 @@ struct ProfileView: View {
                     }
                     .padding(.top, 24)
                 }
+
+                if viewModel.profile != nil {
+                    memoriesSection
+                }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 18)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity)
         }
         .background(ProfileStyle.background.ignoresSafeArea())
-        .navigationTitle("Perfil")
+        .navigationTitle("")
+        .toolbar(.hidden, for: .navigationBar)
         .tint(ProfileStyle.lime)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showsSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel("Ajustes del perfil")
-                .disabled(viewModel.profile == nil)
-            }
-        }
         .sheet(isPresented: $showsSettings) {
             if let profile = viewModel.profile {
                 NavigationStack {
@@ -79,6 +71,8 @@ struct ProfileView: View {
                             }
                         }
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(ProfileStyle.sheet)
                     .navigationTitle("Ajustes")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -89,15 +83,181 @@ struct ProfileView: View {
                     .tint(ProfileStyle.lime)
                     .preferredColorScheme(.dark)
                 }
+                .presentationBackground(ProfileStyle.sheet)
+                .presentationCornerRadius(28)
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }
+        }
+        .navigationDestination(for: Caprice.self) { caprice in
+            ActivePollView(caprice: caprice)
+                .toolbar(.visible, for: .navigationBar)
         }
         .task {
             await viewModel.load()
         }
         .refreshable {
             await viewModel.load()
+        }
+    }
+
+    private func profileHeader(_ profile: UserProfile) -> some View {
+        VStack(spacing: 0) {
+            Text(String(profile.username.prefix(1)).uppercased())
+                .font(.system(size: 38, weight: .bold))
+                .foregroundStyle(ProfileStyle.color(0x1A1A1A))
+                .frame(width: 104, height: 104)
+                .background(ProfileStyle.avatarColor(for: profile.username), in: Circle())
+                .accessibilityHidden(true)
+                .overlay(alignment: .bottomTrailing) {
+                    Button {
+                        showsSettings = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.black)
+                            .frame(width: 28, height: 28)
+                            .background(ProfileStyle.lime, in: Circle())
+                            .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: -2, y: -2)
+                    .accessibilityLabel("Datos del perfil")
+                }
+
+            Text(profile.username.prefix(1).uppercased() + profile.username.dropFirst())
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.top, 12)
+
+            Text("@\(profile.username)")
+                .font(.system(size: 13))
+                .foregroundStyle(ProfileStyle.secondary)
+                .textSelection(.enabled)
+                .padding(.top, 6)
+
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let hasMemories = !viewModel.caprices.isEmpty
+                    || (!viewModel.isLoadingMemories && viewModel.memoriesErrorMessage == nil)
+                let closedCount = viewModel.caprices.filter {
+                    Date(timeIntervalSince1970: Double($0.expirationTimestamp) / 1_000) <= context.date
+                }.count
+
+                HStack {
+                    summaryValue(hasMemories ? "\(viewModel.caprices.count)" : "—", label: "dudas")
+                    summaryValue(hasMemories ? "\(closedCount)" : "—", label: "resueltas")
+                    summaryValue("—", label: "hice caso")
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 22)
+                .accessibilityHint("Resumen de los últimos 50 caprichos cargados")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 18)
+    }
+
+    private func summaryValue(_ value: String, label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundStyle(ProfileStyle.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var memoriesTabs: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(ProfileStyle.divider).frame(height: 1)
+            HStack(spacing: 0) {
+                VStack(spacing: 10) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 20))
+                        .foregroundStyle(ProfileStyle.lime)
+                    Rectangle().fill(ProfileStyle.lime).frame(width: 64, height: 2.5)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Recuerdos")
+                .accessibilityAddTraits(.isSelected)
+
+                Image(systemName: "chart.bar.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(ProfileStyle.secondary)
+                    .padding(.bottom, 12.5)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Estadísticas no disponibles")
+            }
+            .padding(.top, 12)
+            Rectangle().fill(ProfileStyle.divider).frame(height: 1)
+        }
+    }
+
+    private var memoriesSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            memoriesTabs
+            if viewModel.isLoadingMemories && !viewModel.caprices.isEmpty {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+
+            if let message = viewModel.memoriesErrorMessage {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                    Button("Reintentar recuerdos") {
+                        Task { await viewModel.load() }
+                    }
+                    .disabled(viewModel.isLoadingMemories)
+                }
+            }
+
+            if viewModel.isLoadingMemories && viewModel.caprices.isEmpty {
+                ProgressView("Cargando recuerdos…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            } else if viewModel.caprices.isEmpty && viewModel.memoriesErrorMessage == nil {
+                VStack(spacing: 8) {
+                    Text("💭").font(.system(size: 36))
+                    Text("Aún no tienes caprichos publicados.")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Toca la cámara inferior para publicar tu primera duda.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(ProfileStyle.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: .infinity)
+                .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.vertical, 32)
+            }
+
+            if !viewModel.caprices.isEmpty {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                        spacing: 10
+                    ) {
+                        ForEach(viewModel.caprices) { caprice in
+                            NavigationLink(value: caprice) {
+                                ProfileMemoryCard(
+                                    caprice: caprice,
+                                    isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > context.date
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Text("Ver mis recuerdos")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(ProfileStyle.color(0x3A3A3C))
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 }
@@ -116,11 +276,36 @@ private final class PreviewProfileRepository: UserProfileRepository {
     }
 }
 
-#Preview {
+@MainActor
+private final class PreviewMemoryRepository: CapriceRepository {
+    func save(_ caprice: Caprice) async throws -> String { "preview-saved" }
+    func getCaprices(userID: String, limit: Int) async throws -> [Caprice] {
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        return Array([
+            ("Compra", "¿Me compro estos zapatos?"),
+            ("Plan", "¿Vamos al cine esta noche?"),
+            ("Ropa", "¿Me pongo esta chaqueta?"),
+            ("Compra", "¿Pido una pizza para cenar?")
+        ].enumerated().map { index, item in
+            Caprice(
+                id: "preview-memory-\(index)",
+                userID: userID,
+                type: item.0,
+                question: item.1,
+                answer1: "Sí",
+                answer2: "No",
+                timestamp: now - Int64(index) * 600_000
+            )
+        }.prefix(limit))
+    }
+}
+
+#Preview("Perfil con recuerdos") {
     NavigationStack {
         ProfileView(
             viewModel: ProfileViewModel(
                 getUserProfileUseCase: GetUserProfileUseCase(repository: PreviewProfileRepository()),
+                getCapricesUseCase: GetCapricesUseCase(repository: PreviewMemoryRepository()),
                 currentUserIDProvider: { "preview-user" }
             )
         )

@@ -6,6 +6,7 @@
 
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre una hoja de cuenta con el usuario y su fecha de alta.
+- Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación y tiempo restante («Quedan 3 min») o tiempo desde el cierre («Cerró hace 2 min»), actualizados cada minuto sin recargar Firestore. El detalle muestra la fecha y hora de cierre.
@@ -30,7 +31,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con recuerdos, perfiles de amigos y recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles de amigos y recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -137,13 +138,18 @@ Caprichometro/
 
 ### Perfil propio
 
+La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, márgenes de 18 puntos, avatar de 104 puntos, nombre centrado, selector de recuerdos con indicador lima y tarjetas de tres columnas con los mismos degradados. Los colores del avatar y las tarjetas usan el hash UTF-16 estable de Android. El `@username` ocupa la línea secundaria; no se inventa una bio.
+
 1. `LoggedInView` mantiene un `ProfileViewModel` en `@State` y presenta `ProfileView` en la tercera pestaña.
 2. `UserProfileComposition.makeProfileViewModel()` inyecta el caso `GetUserProfileUseCase`, el repositorio existente y una función para consultar el UID actual de Firebase Auth.
 3. El caso de uso lee `users/{uid}` mediante `UserProfileRepository.findByID`. Distingue un perfil ausente de un error de consulta; no crea perfiles ni cambia el esquema.
-4. `ProfileViewModel` mantiene `profile`, carga y error con `@Observable` y `@MainActor`. Comprueba cancelación, versión de carga y UID antes de publicar el resultado.
-5. `ProfileView` muestra una inicial sobre fondo pastel y el `@username`; ofrece reintento y pull-to-refresh. El engranaje abre una hoja de solo lectura con el usuario y la fecha de alta. Su preview utiliza un repositorio ficticio sin Firebase.
+4. `ProfileViewModel` mantiene perfil y recuerdos con estados de carga y error independientes. Solicita el usuario y sus últimos 50 caprichos en paralelo mediante los casos de uso existentes. Comprueba cancelación, versión y UID antes de publicar resultados; un refresco fallido conserva los recuerdos visibles.
+5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje y el `+` del avatar abren la hoja existente de datos de cuenta, en solo lectura. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» queda en `—`. El icono de estadísticas es inactivo. La preview usa repositorios ficticios sin Firebase.
 
-Esta entrega no incorpora recuerdos, perfiles de amigos, estadísticas, edición, desbloqueo ni borrado de cuenta. Tampoco carga caprichos o abre otra escucha de amistades; esos bloques se añadirán en los siguientes pasos.
+6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
+7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
+
+Siguen pendientes los perfiles de amigos, estadísticas, edición, desbloqueo y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
 
 ### Feed de amigos
 
@@ -197,7 +203,7 @@ El ID del capricho se obtiene del documento. `expirationTimestamp` se calcula a 
 
 Los estados actuales son `pending`, `accepted` y `declined`. Una solicitud rechazada puede reenviarse: se reutiliza el documento y vuelve a `pending` con nuevas fechas. Si se guardó algún rechazo con el valor provisional `rejected`, también permite reenviar.
 
-Android e iOS ya comprueban los bloqueos en sus clientes. Android también permite desbloquear desde sus perfiles; en iOS esa opción sigue pendiente junto con la pantalla de perfil. Las reglas específicas de protección de bloqueos siguen pendientes. El formato y las diferencias de lectura están en el [contrato compartido de Firebase](shared-docs/architecture/firebase-data-contract.md).
+Android e iOS ya comprueban los bloqueos en sus clientes. Android también permite desbloquear desde sus perfiles; en iOS el desbloqueo sigue pendiente de incorporarse a los ajustes del perfil. Las reglas específicas de protección de bloqueos siguen pendientes. El formato y las diferencias de lectura están en el [contrato compartido de Firebase](shared-docs/architecture/firebase-data-contract.md).
 
 ## 🧰 Requisitos para abrir el proyecto
 
@@ -209,6 +215,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló el ajuste visual del perfil para iOS Simulator arm64 con SDK 27.2. Se contrastaron colores, medidas y composición con ProfileScreen.kt de Android 2cf1948. La revisión visual en dispositivo queda a cargo del usuario; no se completó la preview del Canvas. Este ajuste solo modifica vistas y estilos locales de perfil; conserva la carga y la navegación existentes.
+- El 7 de noviembre de 2026 compiló la cuadrícula de recuerdos para iOS Simulator arm64 con SDK 27.2. Diecinueve comprobaciones temporales con repositorios ficticios incluyeron las nueve del perfil inicial y diez sobre recuerdos: UID/límite 50, conservación de datos y foto, lista vacía, errores independientes, reintento, conservación tras un refresco fallido, carga concurrente, cancelación, respuestas antiguas y cambio/cierre de sesión. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La presentación de la cuadrícula con fotos, la navegación y el refresco visual siguen pendientes de comprobación manual en la app.
 - El 7 de noviembre de 2026 compiló el perfil propio básico para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador. Nueve comprobaciones temporales fuera del repo, con repositorio ficticio, verificaron UID y datos, UID vacío sin consulta, perfil ausente, error de consulta, reintento, ausencia de sesión, cancelación, respuestas fuera de orden y cambio de cuenta. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La pestaña, la hoja de cuenta y el refresco visual siguen pendientes de comprobación manual.
 - El 4 de noviembre de 2026 compiló la apertura de caprichos desde notificaciones propias y de amigos para iOS Simulator arm64 con SDK 27.2. Catorce comprobaciones temporales verificaron la petición conservada antes de preparar la sesión, carga por ID, autor, foto, caprichos cerrados, avisos antiguos, cuentas distintas, borrados, bloqueos, red, reintento y cancelación de cargas. Usaron repositorios ficticios, sin Firebase real, y no sustituyen la comprobación de una pulsación nativa ni del arranque desde cerrado en dispositivo. No se añadieron ni ejecutaron suites XCTest.
 - El 4 de noviembre de 2026 compiló la recuperación del último aviso pendiente por amigo y el historial por cuenta para iOS Simulator arm64 con SDK 27.2. Trece comprobaciones temporales verificaron 400 publicaciones pendientes reducidas a una por amigo, publicaciones cerradas, duplicados, cambios de cuenta, permisos, errores y cancelación. La persistencia de `UserDefaults` se comprobó leyendo las preferencias de prueba desde otro proceso; las preferencias se eliminaron al terminar. No se accedió a Firebase real ni se probaron banners nativos. Sigue pendiente comprobar el recorrido entre dos cuentas reales; no se añadieron ni ejecutaron suites XCTest.

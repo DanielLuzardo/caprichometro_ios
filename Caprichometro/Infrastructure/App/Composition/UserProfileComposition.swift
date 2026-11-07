@@ -6,6 +6,7 @@
 //
 
 import FirebaseAuth
+import FirebaseFirestore
 
 @MainActor
 enum UserProfileComposition {
@@ -15,6 +16,9 @@ enum UserProfileComposition {
 
         return ProfileViewModel(
             getUserProfileUseCase: GetUserProfileUseCase(repository: repository),
+            getCapricesUseCase: GetCapricesUseCase(
+                repository: FirestoreCapriceRepository(database: Firestore.firestore())
+            ),
             currentUserIDProvider: { auth.currentUser?.uid }
         )
     }
