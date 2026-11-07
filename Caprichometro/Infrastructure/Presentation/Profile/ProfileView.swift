@@ -3,24 +3,51 @@ import SwiftUI
 struct ProfileView: View {
     let viewModel: ProfileViewModel
     @State private var showsSettings = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button {
-                        showsSettings = true
-                    } label: {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 23))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
+                ZStack {
+                    HStack {
+                        if !viewModel.isOwnProfile {
+                            Button {
+                                dismiss()
+                            } label: {
+                                Image(systemName: "arrow.left")
+                                    .font(.system(size: 24))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Volver")
+                        }
+
+                        Spacer()
+                        if viewModel.isOwnProfile {
+                            Button {
+                                showsSettings = true
+                            } label: {
+                                Image(systemName: "gearshape.fill")
+                                    .font(.system(size: 23))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ajustes del perfil")
+                            .disabled(viewModel.profile == nil)
+                        } else {
+                            Color.clear.frame(width: 36, height: 36)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Ajustes del perfil")
-                    .disabled(viewModel.profile == nil)
+
+                    if !viewModel.isOwnProfile, let profile = viewModel.profile {
+                        Text("@\(profile.username)")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
                 }
+                .frame(height: 36)
                 .padding(.top, 12)
 
                 if viewModel.isLoading && viewModel.profile == nil {
@@ -60,7 +87,7 @@ struct ProfileView: View {
         .toolbar(.hidden, for: .navigationBar)
         .tint(ProfileStyle.lime)
         .sheet(isPresented: $showsSettings) {
-            if let profile = viewModel.profile {
+            if viewModel.isOwnProfile, let profile = viewModel.profile {
                 NavigationStack {
                     Form {
                         Section("Tu cuenta") {
@@ -90,7 +117,10 @@ struct ProfileView: View {
             }
         }
         .navigationDestination(for: Caprice.self) { caprice in
-            ActivePollView(caprice: caprice)
+            ActivePollView(
+                caprice: caprice,
+                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+            )
                 .toolbar(.visible, for: .navigationBar)
         }
         .task {
@@ -110,19 +140,21 @@ struct ProfileView: View {
                 .background(ProfileStyle.avatarColor(for: profile.username), in: Circle())
                 .accessibilityHidden(true)
                 .overlay(alignment: .bottomTrailing) {
-                    Button {
-                        showsSettings = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.black)
-                            .frame(width: 28, height: 28)
-                            .background(ProfileStyle.lime, in: Circle())
-                            .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
+                    if viewModel.isOwnProfile {
+                        Button {
+                            showsSettings = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(.black)
+                                .frame(width: 28, height: 28)
+                                .background(ProfileStyle.lime, in: Circle())
+                                .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
+                        }
+                        .buttonStyle(.plain)
+                        .offset(x: -2, y: -2)
+                        .accessibilityLabel("Datos del perfil")
                     }
-                    .buttonStyle(.plain)
-                    .offset(x: -2, y: -2)
-                    .accessibilityLabel("Datos del perfil")
                 }
 
             Text(profile.username.prefix(1).uppercased() + profile.username.dropFirst())
@@ -221,10 +253,10 @@ struct ProfileView: View {
             } else if viewModel.caprices.isEmpty && viewModel.memoriesErrorMessage == nil {
                 VStack(spacing: 8) {
                     Text("💭").font(.system(size: 36))
-                    Text("Aún no tienes caprichos publicados.")
+                    Text(viewModel.isOwnProfile ? "Aún no tienes caprichos publicados." : "Este usuario aún no tiene caprichos.")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Toca la cámara inferior para publicar tu primera duda.")
+                    Text(viewModel.isOwnProfile ? "Toca la cámara inferior para publicar tu primera duda." : "Sus dudas aparecerán aquí cuando las comparta.")
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.secondary)
                 }
@@ -253,7 +285,7 @@ struct ProfileView: View {
                     }
                 }
 
-                Text("Ver mis recuerdos")
+                Text(viewModel.isOwnProfile ? "Ver mis recuerdos" : "Ver sus recuerdos")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(ProfileStyle.color(0x3A3A3C))
                     .frame(maxWidth: .infinity)

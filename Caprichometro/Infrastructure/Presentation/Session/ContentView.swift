@@ -48,10 +48,13 @@ struct ContentView: View {
             }
         }
         .sheet(item: notificationRoute) { route in
-            NotificationCapriceView(
-                route: route,
-                viewModel: CapriceComposition.makeNotificationDetailViewModel()
-            )
+            if let friendRequestsViewModel {
+                NotificationCapriceView(
+                    route: route,
+                    viewModel: CapriceComposition.makeNotificationDetailViewModel()
+                )
+                .environment(friendRequestsViewModel)
+            }
         }
         .onAppear(perform: viewModel.startObservingSession)
         .onDisappear(perform: viewModel.stopObservingSession)

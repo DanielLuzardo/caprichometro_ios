@@ -10,7 +10,7 @@ import FirebaseFirestore
 
 @MainActor
 enum UserProfileComposition {
-    static func makeProfileViewModel() -> ProfileViewModel {
+    static func makeProfileViewModel(targetUserID: String? = nil) -> ProfileViewModel {
         let repository = FirestoreUserProfileRepository()
         let auth = Auth.auth()
 
@@ -19,6 +19,7 @@ enum UserProfileComposition {
             getCapricesUseCase: GetCapricesUseCase(
                 repository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),
+            targetUserID: targetUserID,
             currentUserIDProvider: { auth.currentUser?.uid }
         )
     }

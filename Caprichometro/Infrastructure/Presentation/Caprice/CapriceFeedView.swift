@@ -11,6 +11,15 @@ import SwiftUI
 
 struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
+    @Environment(FriendRequestsViewModel.self) private var friendships
+    @State private var selectedFriendID: String?
+    @State private var selectedPoll: PollRoute?
+
+    private struct PollRoute: Hashable {
+        let caprice: Caprice
+        let authorUsername: String
+    }
+
 
     var body: some View {
         List {
@@ -42,75 +51,101 @@ struct CapriceFeedView: View {
             }
 
             ForEach(viewModel.items) { item in
-                NavigationLink {
-                    ActivePollView(
-                        caprice: item.caprice,
-                        authorUsername: item.author.username
-                    )
-                } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Button {
+                            selectedFriendID = item.author.id
+                        } label: {
                             Text("@\(item.author.username)")
                                 .font(.headline)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ver perfil de @\(item.author.username)")
 
-                            Spacer()
-
+                        Button {
+                            openPoll(item)
+                        } label: {
                             Text(item.caprice.type)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .contentShape(Rectangle())
                         }
-
-                        Text(item.caprice.question)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-
-                        if !item.caprice.imageURL.isEmpty {
-                            CapriceImageView(imageURL: item.caprice.imageURL)
-                        }
-
-                        Text("A · \(item.caprice.answer1)")
-                        Text("B · \(item.caprice.answer2)")
-
-                        let publicationDate = Date(
-                            timeIntervalSince1970:
-                                Double(item.caprice.timestamp) / 1_000
-                        )
-                        let expirationDate = Date(
-                            timeIntervalSince1970:
-                                Double(item.caprice.expirationTimestamp) / 1_000
-                        )
-
-                        TimelineView(
-                            .periodic(from: publicationDate, by: 60)
-                        ) { context in
-                            HStack {
-                                Text(
-                                    timeAgo(
-                                        from: publicationDate,
-                                        to: context.date
-                                    )
-                                )
-
-                                Spacer()
-
-                                Text(
-                                    pollStatus(
-                                        closingAt: expirationDate,
-                                        now: context.date
-                                    )
-                                )
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        }
+                        .buttonStyle(.plain)
                     }
-                    .foregroundStyle(.primary)
-                    .padding(.vertical, 8)
+
+                    Button {
+                        openPoll(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(item.caprice.question)
+                                .font(.title3)
+                                .fontWeight(.semibold)
+
+                            if !item.caprice.imageURL.isEmpty {
+                                CapriceImageView(imageURL: item.caprice.imageURL)
+                            }
+
+                            Text("A · \(item.caprice.answer1)")
+                            Text("B · \(item.caprice.answer2)")
+
+                            let publicationDate = Date(
+                                timeIntervalSince1970:
+                                    Double(item.caprice.timestamp) / 1_000
+                            )
+                            let expirationDate = Date(
+                                timeIntervalSince1970:
+                                    Double(item.caprice.expirationTimestamp) / 1_000
+                            )
+
+                            TimelineView(
+                                .periodic(from: publicationDate, by: 60)
+                            ) { context in
+                                HStack {
+                                    Text(
+                                        timeAgo(
+                                            from: publicationDate,
+                                            to: context.date
+                                        )
+                                    )
+
+                                    Spacer()
+
+                                    Text(
+                                        pollStatus(
+                                            closingAt: expirationDate,
+                                            now: context.date
+                                        )
+                                    )
+                                }
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abrir capricho")
                 }
+                .foregroundStyle(.primary)
+                .padding(.vertical, 8)
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Inicio")
+        .navigationDestination(item: $selectedFriendID) { userID in
+            FriendProfileView(userID: userID)
+                .id(userID)
+        }
+        .navigationDestination(item: $selectedPoll) { route in
+            ActivePollView(caprice: route.caprice, authorUsername: route.authorUsername)
+        }
+        .onChange(of: friendships.friends.map { $0.id }) { _, friendIDs in
+            if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
+                self.selectedFriendID = nil
+            }
+        }
         .task {
             await viewModel.load()
         }
@@ -118,6 +153,10 @@ struct CapriceFeedView: View {
             await viewModel.load()
         }
     }
+    private func openPoll(_ item: CapriceFeedItem) {
+        selectedPoll = PollRoute(caprice: item.caprice, authorUsername: item.author.username)
+    }
+
     private func pollStatus(closingAt date: Date, now: Date) -> String {
         let seconds = date.timeIntervalSince(now)
         if seconds > 0 {

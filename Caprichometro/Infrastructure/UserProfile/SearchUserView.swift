@@ -9,6 +9,7 @@ import SwiftUI
 
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
+    @State private var selectedFriendID: String?
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel
@@ -76,16 +77,36 @@ struct SearchUserView: View {
                 } else {
                     ForEach(friendRequestsViewModel.friends) { friend in
                         HStack(spacing: 12) {
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.system(size: 42))
-                                .foregroundStyle(.secondary)
-
-                            Text("@\(friend.username)")
-                                .font(.headline)
-
-                            Spacer()
+                            Button {
+                                selectedFriendID = friend.id
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(String(friend.username.prefix(1)).uppercased())
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(ProfileStyle.color(0x1A1A1A))
+                                        .frame(width: 44, height: 44)
+                                        .background(ProfileStyle.avatarColor(for: friend.username), in: Circle())
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(friend.username.prefix(1).uppercased() + friend.username.dropFirst())
+                                            .font(.system(size: 16, weight: .bold))
+                                            .foregroundStyle(.white)
+                                        Text("@\(friend.username)")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(ProfileStyle.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ver perfil de @\(friend.username)")
 
                             Menu {
+                                Button("Ver perfil", systemImage: "person.crop.circle") {
+                                    selectedFriendID = friend.id
+                                }
                                 Button("Eliminar amigo", systemImage: "person.badge.minus", role: .destructive) {
                                     Task {
                                         if await friendRequestsViewModel.removeFriend(friend) {
@@ -122,6 +143,15 @@ struct SearchUserView: View {
         .navigationTitle("Amigos")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
+        .navigationDestination(item: $selectedFriendID) { userID in
+            FriendProfileView(userID: userID)
+                .id(userID)
+        }
+        .onChange(of: friendRequestsViewModel.friends.map { $0.id }) { _, friendIDs in
+            if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
+                self.selectedFriendID = nil
+            }
+        }
         .refreshable {
             friendRequestsViewModel.restartObserving()
         }

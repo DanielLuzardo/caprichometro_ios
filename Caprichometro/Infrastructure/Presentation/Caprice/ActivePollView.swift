@@ -5,6 +5,8 @@ import UIKit
 struct ActivePollView: View {
     let caprice: Caprice
     let authorUsername: String?
+    @State private var selectedAuthorID: String?
+    @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     init(
         caprice: Caprice,
@@ -37,8 +39,15 @@ struct ActivePollView: View {
         Form {
             Section("Pregunta") {
                 if let authorUsername {
-                    Text("@\(authorUsername)")
-                        .font(.headline)
+                    Button {
+                        selectedAuthorID = caprice.userID
+                    } label: {
+                        Text("@\(authorUsername)")
+                            .font(.headline)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ver perfil de @\(authorUsername)")
+                    .disabled(friendships?.friends.contains { $0.id == caprice.userID } != true)
                 }
 
                 Text(caprice.type)
@@ -100,6 +109,15 @@ struct ActivePollView: View {
         }
         .navigationTitle(authorUsername == nil ? "Tu capricho" : "Capricho")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $selectedAuthorID) { userID in
+            FriendProfileView(userID: userID)
+                .id(userID)
+        }
+        .onChange(of: friendships?.friends.map { $0.id } ?? []) { _, friendIDs in
+            if let selectedAuthorID, !friendIDs.contains(selectedAuthorID) {
+                self.selectedAuthorID = nil
+            }
+        }
     }
 
     private func remainingSeconds(at date: Date) -> Int {

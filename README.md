@@ -6,6 +6,7 @@
 
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre una hoja de cuenta con el usuario y su fecha de alta.
+- Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
 - Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
@@ -31,7 +32,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con perfiles de amigos y recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: los votos reales y los resultados siguen pendientes, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -149,14 +150,23 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes los perfiles de amigos, estadísticas, edición, desbloqueo y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes estadísticas, edición, desbloqueo y borrado de cuenta. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+
+### Perfiles de amigos
+
+1. `SearchUserView` y `CapriceFeedView` guardan el UID seleccionado en `selectedFriendID`. Se puede pulsar el nombre/avatar de la lista de amigos, elegir «Ver perfil» en su menú o tocar el `@nickname` del feed o del detalle del capricho. Eliminar y bloquear mantienen su comportamiento.
+2. La ruta abre `FriendProfileView`, que crea su propio `ProfileViewModel` mediante `UserProfileComposition.makeProfileViewModel(targetUserID:)`. No reemplaza el ViewModel de la pestaña Perfil.
+3. El ViewModel distingue el UID de la sesión del UID visitado. Los casos de uso existentes leen `users/{amigoUID}` y sus últimos 50 caprichos; las respuestas se comprueban contra la sesión que inició la carga.
+4. `ProfileView` reutiliza el diseño Android y distingue el modo propio mediante `isOwnProfile`. El visitante muestra flecha de vuelta y `@username` superior, sin engranaje, `+` ni hoja de cuenta. Los caprichos abren `ActivePollView` con el autor, evitando el título «Tu capricho».
+5. `ActivePollView` abre el perfil usando `caprice.userID` al tocar el `@username` del autor. El botón solo está activo si aparece en la lista compartida de amigos. `ContentView` entrega esa misma instancia a la hoja de notificaciones para que también funcione desde un aviso; volver conserva el capricho y su cierre originales.
+6. `FriendProfileView` utiliza la lista compartida de amigos aceptados/no bloqueados para decidir si está disponible. Si el UID deja de aparecer, se retira la ruta y se cancela la carga. No se abre otra escucha de amistades. Es un control de navegación del cliente; no modifica las reglas de Firestore.
 
 ### Feed de amigos
 
 1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
 2. Consulta hasta 20 caprichos por amigo, ordenados por `timestamp` descendente, combina las listas y conserva los 20 más recientes en total.
 3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta muestra los minutos restantes o cuánto hace que cerró la votación.
-4. Pulsar una tarjeta abre el detalle con el autor, la pregunta, las opciones y el tiempo restante calculado desde la fecha original. Cuando termina, muestra la fecha y hora de cierre.
+4. Pulsar el `@nickname` abre `FriendProfileView` con el UID del autor. El tipo y el contenido de la tarjeta abren el capricho mediante una ruta que conserva el modelo y el nombre del autor, aunque se refresque el feed. Son botones hermanos con estilo plano para separar ambos toques. El detalle conserva pregunta, opciones, foto y fecha de cierre originales.
 5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
 
 Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen forma parte del enlace al poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
@@ -215,6 +225,9 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Android también permi
 
 ## Verificación de los últimos cambios
 
+- El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname dentro de ActivePollView para iOS Simulator arm64 con SDK 27.2. El botón usa caprice.userID, requiere que el autor siga en la lista compartida de amigos y reutiliza FriendProfileView. ContentView inyecta esa misma instancia de amistades en la hoja de notificaciones; no crea otra escucha. No se abrieron previews, no se accedió a Firebase real ni se añadieron pruebas nuevas. La ida/vuelta capricho–perfil y la apertura desde notificaciones quedan pendientes de comprobación manual en iPhone.
+- El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname del feed para iOS Simulator arm64 con SDK 27.2. Nickname y contenido son botones hermanos, con rutas independientes; no hay un botón de perfil dentro de un enlace que abra el capricho. No se abrieron previews ni se accedió a Firebase real; no se añadieron pruebas nuevas. Queda comprobar en iPhone que el nickname abre el perfil, el resto de la publicación abre el capricho y ambos regresan al feed.
+- El 7 de noviembre de 2026 compiló el modo visitante para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Veintiséis comprobaciones temporales con repositorios ficticios incluyeron las diecinueve del perfil/recuerdos y siete del visitante: UID consultado/límite, modo propio explícito, destino vacío, ausencia de sesión, respuesta de una sesión anterior, cancelación e independencia del perfil propio. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. Siguen pendientes en iPhone la apertura desde fila/menú, la ocultación de ajustes, la ida/vuelta por recuerdos y la retirada del perfil al desaparecer la amistad.
 - El 7 de noviembre de 2026 compiló el ajuste visual del perfil para iOS Simulator arm64 con SDK 27.2. Se contrastaron colores, medidas y composición con ProfileScreen.kt de Android 2cf1948. La revisión visual en dispositivo queda a cargo del usuario; no se completó la preview del Canvas. Este ajuste solo modifica vistas y estilos locales de perfil; conserva la carga y la navegación existentes.
 - El 7 de noviembre de 2026 compiló la cuadrícula de recuerdos para iOS Simulator arm64 con SDK 27.2. Diecinueve comprobaciones temporales con repositorios ficticios incluyeron las nueve del perfil inicial y diez sobre recuerdos: UID/límite 50, conservación de datos y foto, lista vacía, errores independientes, reintento, conservación tras un refresco fallido, carga concurrente, cancelación, respuestas antiguas y cambio/cierre de sesión. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La presentación de la cuadrícula con fotos, la navegación y el refresco visual siguen pendientes de comprobación manual en la app.
 - El 7 de noviembre de 2026 compiló el perfil propio básico para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador. Nueve comprobaciones temporales fuera del repo, con repositorio ficticio, verificaron UID y datos, UID vacío sin consulta, perfil ausente, error de consulta, reintento, ausencia de sesión, cancelación, respuestas fuera de orden y cambio de cuenta. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La pestaña, la hoja de cuenta y el refresco visual siguen pendientes de comprobación manual.
