@@ -9,6 +9,8 @@ struct ActivePollView: View {
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
     @State private var loadRetryVersion = 0
+    @State private var observationRetryVersion = 0
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     init(
@@ -21,9 +23,29 @@ struct ActivePollView: View {
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
     }
 
+    private struct ObservationID: Equatable {
+        let userID: String?
+        let canAccess: Bool
+        let isInBackground: Bool
+        let retryVersion: Int
+    }
+
+    private var canAccessVotes: Bool {
+        viewModel.isAuthor || friendships?.friends.contains { $0.id == caprice.userID } == true
+    }
+
+    private var observationID: ObservationID {
+        ObservationID(
+            userID: viewModel.currentUserID,
+            canAccess: canAccessVotes,
+            isInBackground: scenePhase == .background,
+            retryVersion: observationRetryVersion
+        )
+    }
+
     private var activeMessage: String {
-        if viewModel.isAuthor { return "Esperando la decisión de tus amigos." }
-        return viewModel.userVote == nil ? "Elige una de las dos opciones." : "Tu voto está guardado."
+        if viewModel.isAuthor { return "Tus amigos están votando en directo." }
+        return viewModel.userVote == nil ? "Elige una de las dos opciones." : "¡Ya has votado! Esperando a los demás."
     }
 
     private var publicationDate: Date {
@@ -75,6 +97,7 @@ struct ActivePollView: View {
                                 .disabled(viewModel.isLoadingVote || viewModel.isCastingVote)
                         }
                     }
+                    if canAccessVotes { liveVoteStatus(at: context.date) }
                 }
 
                 Section("Estado") {
@@ -106,6 +129,14 @@ struct ActivePollView: View {
             if let selectedAuthorID, !friendIDs.contains(selectedAuthorID) { self.selectedAuthorID = nil }
         }
         .task(id: loadRetryVersion) { await viewModel.loadVote() }
+        .task(id: observationID) {
+            let context = observationID
+            guard context.canAccess, !context.isInBackground, context.userID != nil else {
+                viewModel.suspendVoteObservation(clearResults: !context.canAccess || context.userID == nil)
+                return
+            }
+            await viewModel.observeVotes()
+        }
         .task(id: requestedOption) {
             guard let requestedOption else { return }
             defer { self.requestedOption = nil }
@@ -114,20 +145,43 @@ struct ActivePollView: View {
     }
 
     private func option(_ title: String, number: Int, at date: Date) -> some View {
-        Button { requestedOption = number } label: {
-            HStack {
-                Label(title, systemImage: number == 1 ? "a.circle" : "b.circle")
-                Spacer()
-                if viewModel.userVote?.option == number {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                }
+        let showPercentage = canAccessVotes && viewModel.canShowPercentages(at: date) && viewModel.hasLoadedVotes
+        let summary = viewModel.voteSummary
+        return PollOptionCard(
+            label: number == 1 ? "A" : "B",
+            text: title,
+            percentage: showPercentage ? summary.percentage(for: number) : nil,
+            voteCount: showPercentage ? summary.count(for: number) : nil,
+            isSelected: viewModel.userVote?.option == number,
+            canVote: requestedOption == nil && viewModel.canVote(at: date) && canAccessVotes,
+            action: { requestedOption = number }
+        )
+        .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private func liveVoteStatus(at date: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if viewModel.isLoadingVotes && !viewModel.hasLoadedVotes {
+                ProgressView("Conectando los votos…")
+            } else if viewModel.hasLoadedVotes {
+                let total = viewModel.voteSummary.totalCount
+                Text(total == 0 ? "Todavía no hay votos de amigos"
+                    : total == 1 ? "1 amigo ha opinado" : "\(total) amigos han opinado")
+                    .font(.subheadline.bold())
+                Text(viewModel.canShowPercentages(at: date)
+                    ? "Los votos se actualizan en directo."
+                    : "Vota para ver los porcentajes de tus amigos.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .contentShape(Rectangle())
+            if let message = viewModel.votesErrorMessage {
+                Text(message).font(.subheadline).foregroundStyle(.red)
+                Button("Reintentar actualización") { observationRetryVersion += 1 }
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(requestedOption != nil || !viewModel.canVote(at: date)
-            || friendships?.friends.contains { $0.id == caprice.userID } != true)
-        .accessibilityValue(viewModel.userVote?.option == number ? "Tu voto" : "")
+        .padding(.vertical, 6)
     }
 
     private func remainingSeconds(at date: Date) -> Int {
@@ -143,6 +197,12 @@ struct ActivePollView: View {
 @MainActor
 private final class PreviewPollVoteRepository: VoteRepository {
     private var vote: Vote?
+    func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(vote.map { [$0] } ?? [])
+            continuation.finish()
+        }
+    }
     func castVote(_ vote: Vote) async throws -> Vote {
         if let previous = self.vote { return previous }
         self.vote = vote
@@ -159,6 +219,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
         caprice: caprice,
         repository: repository,
         castVoteUseCase: CastVoteUseCase(repository: repository),
+        observeVotesUseCase: ObserveVotesUseCase(repository: repository),
         currentUserIDProvider: { currentUserID }
     )
 }

@@ -16,6 +16,7 @@ enum CapriceComposition {
             caprice: caprice,
             repository: repository,
             castVoteUseCase: CastVoteUseCase(repository: repository),
+            observeVotesUseCase: ObserveVotesUseCase(repository: repository),
             currentUserIDProvider: { Auth.auth().currentUser?.uid }
         )
     }

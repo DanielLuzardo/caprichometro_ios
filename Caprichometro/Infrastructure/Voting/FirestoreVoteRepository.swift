@@ -97,12 +97,38 @@ final class FirestoreVoteRepository: VoteRepository {
         return Vote(capriceID: capriceID, voterID: voterID, option: option, timestamp: data["timestamp"] as? Int64 ?? 0)
     }
 
+    func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> {
+        let query = database.collection("caprices").document(capriceID).collection("votes")
+        return AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let observationTask = Task { @MainActor in
+                do {
+                    for try await snapshot in query.snapshots(includeMetadataChanges: true) {
+                        try Task.checkCancellation()
+                        // Esperar datos confirmados: una caché vacía no es prueba de cero votos.
+                        guard !snapshot.metadata.isFromCache, !snapshot.metadata.hasPendingWrites else { continue }
+                        continuation.yield(Self.decodeVotes(snapshot, capriceID: capriceID))
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in observationTask.cancel() }
+        }
+    }
+
     func getVotes(capriceID: String) async throws -> [Vote] {
         try Task.checkCancellation()
         let snapshot = try await database.collection("caprices").document(capriceID)
             .collection("votes").getDocuments(source: .server)
         try Task.checkCancellation()
-        return snapshot.documents.compactMap { document in
+        return Self.decodeVotes(snapshot, capriceID: capriceID)
+    }
+
+    private nonisolated static func decodeVotes(_ snapshot: QuerySnapshot, capriceID: String) -> [Vote] {
+        snapshot.documents.compactMap { document in
             let data = document.data()
             guard let option = data["option"] as? Int, option == 1 || option == 2 else { return nil }
             return Vote(

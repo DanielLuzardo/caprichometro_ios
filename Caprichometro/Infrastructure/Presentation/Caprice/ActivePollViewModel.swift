@@ -9,26 +9,124 @@ final class ActivePollViewModel {
     private(set) var isCastingVote = false
     private(set) var hasLoadedVote = false
     private(set) var errorMessage: String?
+    private(set) var votes: [Vote] = []
+    private(set) var hasLoadedVotes = false
+    private(set) var isLoadingVotes = false
+    private(set) var isObservingVotes = false
+    private(set) var votesErrorMessage: String?
     private let caprice: Caprice
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
+    private let observeVotesUseCase: ObserveVotesUseCase
     private let currentUserIDProvider: @MainActor () -> String?
     @ObservationIgnored private var loadedUserID: String?
     @ObservationIgnored private var loadVersion = 0
+    @ObservationIgnored private var observationVersion = 0
+    @ObservationIgnored private var observedUserID: String?
+    @ObservationIgnored private var observationTask: Task<Void, Never>?
 
     init(
         caprice: Caprice,
         repository: any VoteRepository,
         castVoteUseCase: CastVoteUseCase,
+        observeVotesUseCase: ObserveVotesUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.caprice = caprice
         self.repository = repository
         self.castVoteUseCase = castVoteUseCase
+        self.observeVotesUseCase = observeVotesUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
 
     var isAuthor: Bool { currentUserIDProvider() == caprice.userID }
+    var currentUserID: String? { currentUserIDProvider() }
+    var voteSummary: VoteSummary { VoteSummary(votes: votes) }
+
+    func canShowPercentages(at date: Date) -> Bool {
+        guard let userID = currentUserIDProvider(), !userID.isEmpty,
+              loadedUserID == userID else { return false }
+        return isAuthor || userVote != nil
+            || Int64(date.timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp
+    }
+
+    func observeVotes() async {
+        observationVersion += 1
+        let version = observationVersion
+        let previousTask = observationTask
+        previousTask?.cancel()
+        await previousTask?.value
+        guard !Task.isCancelled, version == observationVersion,
+              let userID = currentUserIDProvider(), !userID.isEmpty else { return }
+        if observedUserID != userID {
+            votes = []
+            hasLoadedVotes = false
+        }
+        observedUserID = userID
+        isObservingVotes = true
+        isLoadingVotes = !hasLoadedVotes
+        votesErrorMessage = nil
+        let useCase = observeVotesUseCase
+        let capriceID = caprice.id
+        let task = Task { @MainActor [weak self] in
+            defer {
+                if self?.observationVersion == version {
+                    self?.isLoadingVotes = false
+                    self?.isObservingVotes = false
+                    self?.observationTask = nil
+                }
+            }
+            do {
+                for try await updates in try useCase.execute(capriceID: capriceID) {
+                    try Task.checkCancellation()
+                    guard let self, self.observationVersion == version else { continue }
+                    guard self.currentUserIDProvider() == userID else {
+                        self.suspendVoteObservation(clearResults: true)
+                        continue // La siguiente espera propaga la cancelación al listener.
+                    }
+                    self.votes = updates.filter { $0.capriceID == capriceID && ($0.option == 1 || $0.option == 2) }
+                    if let myVote = self.votes.first(where: { $0.voterID == userID }) {
+                        self.userVote = myVote
+                    }
+                    if !self.hasLoadedVote { self.errorMessage = nil }
+                    self.loadedUserID = userID
+                    self.hasLoadedVote = true
+                    self.isLoadingVote = false
+                    self.hasLoadedVotes = true
+                    self.isLoadingVotes = false
+                    self.votesErrorMessage = nil
+                }
+            } catch is CancellationError {
+                // Salir o pasar a segundo plano cancela la escucha sin error.
+            } catch {
+                guard let self, !Task.isCancelled, self.observationVersion == version,
+                      self.currentUserIDProvider() == userID else { return }
+                self.votesErrorMessage = "No se pudieron actualizar los votos. Inténtalo de nuevo."
+                self.log(error)
+            }
+        }
+        observationTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    func suspendVoteObservation(clearResults: Bool = false) {
+        observationVersion += 1
+        observationTask?.cancel()
+        isObservingVotes = false
+        isLoadingVotes = false
+        if clearResults {
+            votes = []
+            hasLoadedVotes = false
+            votesErrorMessage = nil
+            observedUserID = nil
+        }
+    }
+
+    deinit { observationTask?.cancel() }
 
     func canVote(at date: Date) -> Bool {
         guard let userID = currentUserIDProvider(), !userID.isEmpty else { return false }
@@ -60,15 +158,17 @@ final class ActivePollViewModel {
         do {
             let vote = try await repository.getUserVote(capriceID: caprice.id, voterID: userID)
             guard !Task.isCancelled, version == loadVersion, currentUserIDProvider() == userID else { return }
-            userVote = vote
+            if userVote == nil { userVote = vote }
             loadedUserID = userID
             hasLoadedVote = true
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled, version == loadVersion, currentUserIDProvider() == userID else { return }
-            errorMessage = "No se pudo comprobar tu voto. Inténtalo de nuevo."
-            log(error)
+            if !hasLoadedVote || loadedUserID != userID {
+                errorMessage = "No se pudo comprobar tu voto. Inténtalo de nuevo."
+                log(error)
+            }
         }
     }
 
@@ -85,8 +185,11 @@ final class ActivePollViewModel {
             return
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
-            errorMessage = message(for: error)
-            log(error)
+            // La escucha puede confirmar el voto antes de que termine la petición.
+            if userVote == nil {
+                errorMessage = message(for: error)
+                log(error)
+            }
         }
     }
 
