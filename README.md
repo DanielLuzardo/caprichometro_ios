@@ -4,11 +4,13 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Veredictos en Recuerdos propios y de amigos: reloj si siguen activos, círculo verde con check si gana la primera opción y rojo con cruz si gana la segunda. Empate o ausencia de votos no muestran marca de ganador. Reutilizan la lectura de Estadísticas, con carga y reintento.
+
 - Pantalla «El veredicto», siguiendo Android: pregunta, foto opcional, ganador con trofeo, empate o ausencia de votos y desglose real. Se abre al terminar los cinco minutos y directamente al entrar en un capricho cerrado; permite volver y abrir el perfil del autor amigo.
 
 - Votos y porcentajes en tiempo real en el detalle: tarjetas A/B con barras lima como Android, opción elegida y contador de amigos. Porcentajes visibles para autor, quienes ya votaron o al cerrar; ocultos antes de votar. Escucha cancelable, reintento y recuperación al volver del segundo plano.
 
-- Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. Los resultados finales ya están conectados; los distintivos de veredicto en recuerdos siguen pendientes.
+- Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. Los resultados finales y los distintivos de veredicto en recuerdos ya están conectados.
 
 - Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento; la cabecera carga «Hice caso» al entrar al perfil.
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
@@ -17,7 +19,7 @@
 - Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión.
 - Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
 - Tres puntos en el perfil de un amigo con hoja oscura, «Eliminar amigo» y «Bloquear usuario», confirmación, progreso y error. Reutiliza las acciones y la instancia compartida de amistades y vuelve atrás tras el éxito.
-- Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y estado Activa/Cerrada. Pulsar una tarjeta abre su detalle con el plazo original.
+- Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y distintivo de actividad o veredicto. Pulsar una tarjeta abre su detalle con el plazo original.
 - Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
 - Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
 - Antigüedad de publicación y tiempo restante («Quedan 3 min») o tiempo desde el cierre («Cerró hace 2 min»), actualizados cada minuto sin recargar Firestore. El detalle muestra la fecha y hora de cierre.
@@ -144,7 +146,7 @@ Caprichometro/
 4. El documento conserva el formato Android: `option` entero 1/2, `voterId` y `timestamp` numérico en milisegundos. Las lecturas puntuales y Estadísticas siguen siendo compatibles. Android `057fad1` usa `set` en la misma ruta; el guardado iOS añade la transacción sin cambiar esos campos.
 5. La vista muestra progreso y solo marca el voto al recibir confirmación. Desactiva duplicados y opciones al cerrar el plazo. Descarta respuestas canceladas o de otra cuenta; las previews existentes usan un repositorio ficticio y no inicializan Firebase. No se añaden dependencias ni cambios de reglas. Las comprobaciones de elegibilidad son del cliente; no se ha desplegado una política nueva de servidor.
 
-El guardado anterior se amplía con la escucha y la pantalla de resultados descritas a continuación. Los distintivos de veredicto en recuerdos continúan pendientes.
+El guardado anterior se amplía con la escucha y la pantalla de resultados descritas a continuación. Los resultados se aprovechan también en los distintivos de Recuerdos.
 
 ### Votos y porcentajes en tiempo real
 
@@ -165,7 +167,7 @@ Las previews usan flujos ficticios. No se cambian dependencias, reglas ni contra
 5. `ResultView` reproduce el fondo oscuro y lima de Android: cabecera «El veredicto», inicial del autor, etiqueta cerrada, pregunta/foto y opciones con barras, cantidades y porcentajes. Destaca al ganador con «🏆 GANADOR»; empate y cero votos tienen mensajes propios. Título/avatar abren el perfil del autor amigo conservando las comprobaciones de amistad.
 6. La flecha y «Volver con mis amigos» cierran el detalle. Desde Crear limpian `createdCaprice` y seleccionan Inicio mediante el callback de `LoggedInView`; desde feed/recuerdos vuelven a la pantalla anterior y desde un aviso cierran su presentación. `ActivePollView` controla su barra de navegación para no duplicar la cabecera.
 
-No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de veredicto en recuerdos, el visor de fotos con zoom y el patrón completo `PollState` siguen pendientes. La navegación y el diseño se comprobarán en iPhone.
+No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de Recuerdos se calculan mediante el flujo de perfil descrito debajo. El visor de fotos con zoom y el patrón completo `PollState` siguen pendientes. La navegación y el diseño se comprobarán en iPhone.
 
 ### Foto opcional
 
@@ -188,10 +190,13 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 4. `ProfileViewModel` mantiene perfil y recuerdos con estados de carga y error independientes. Solicita el usuario y sus últimos 50 caprichos en paralelo mediante los casos de uso existentes. Comprueba cancelación, versión y UID antes de publicar resultados; un refresco fallido conserva los recuerdos visibles.
 5. `ProfileView` muestra avatar de inicial, nombre derivado del username y `@username`, con reintento y pull-to-refresh. El engranaje abre `ProfileSettingsView`, con Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión. El `+` abre directamente el editor de biografía. La fila de resumen cuenta los caprichos cargados y cerrados (hasta 50); «hice caso» se calcula automáticamente tras cargar el perfil y sus recuerdos, sin abrir Estadísticas. Los dos iconos permiten alternar Recuerdos y Estadísticas. La preview usa repositorios ficticios sin Firebase.
 
-6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
-7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
+6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. El reloj común del perfil comprueba el cierre cada minuto; solo si cambian los ID cerrados solicita resultados, sin repetir consultas por cada tick.
+7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados muestran directamente `ResultView`.
 
-Siguen pendientes los distintivos de veredicto en los recuerdos y la pantalla de resultados. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+8. `ProfileDecisionStatistics.verdicts` conserva un `VerdictResult` por ID de capricho. `GetProfileStatisticsUseCase` reutiliza las lecturas existentes de votos cerrados y llama a `CalculateVerdictUseCase`; el mismo resultado alimenta «Hice caso» y las tarjetas. No se duplica la consulta al alternar Recuerdos/Estadísticas.
+9. `ProfileMemoryCard` muestra el círculo de 26 puntos de Android: reloj activo, check verde `#9EE03A` para primera opción o cruz roja `#E5484D` para segunda. No pone marca para empate, cero votos o un resultado aún no disponible. VoiceOver distingue esos estados. Si falla la carga se ofrece reintento en Recuerdos y se conservan resultados anteriores para el mismo conjunto.
+
+No se añade otra escucha, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes. Son lecturas puntuales: un voto confirmado más tarde se recoge al refrescar el perfil o reintentar, sin listener por tarjeta.
 
 ### Estadísticas del perfil
 
@@ -199,7 +204,7 @@ Siguen pendientes los distintivos de veredicto en los recuerdos y la pantalla de
 2. `ProfileCategoryStatistics` clasifica por `Caprice.type`, sin distinguir mayúsculas: Compras, Planes, Ropa y Otros. Cada capricho se cuenta una vez. Las cifras usan la misma lista de hasta 50 caprichos del perfil, sin nuevas consultas para las categorías.
 3. `GetProfileStatisticsUseCase` selecciona las dudas cuyo plazo de cinco minutos ha terminado y consulta sus votos concurrentemente por `VoteRepository.getVotes`. `FirestoreVoteRepository` hace lecturas puntuales de servidor de `caprices/{capriceID}/votes`; admite el mismo formato Android, omite opciones que no sean 1/2 y propaga errores reales.
 4. La métrica titulada «Hice caso» reproduce el cálculo Android: **dudas cerradas donde gana answer1 / total de dudas cerradas**, con porcentaje entero. Empates y dudas sin votos permanecen en el denominador, sin sumar victorias. No registra si el usuario hizo la compra o siguió una decisión. La tarjeta explica el significado y el texto X de Y usa esas mismas cantidades. Sin dudas cerradas muestra `—`.
-5. Tras cargar el perfil y sus recuerdos, `ProfileViewModel.load()` consulta automáticamente los votos de las dudas cerradas para completar «Hice caso» en la cabecera. Funciona en perfiles propios y de amigos. Abrir Estadísticas reutiliza el resultado o la consulta que ya esté en marcha para esos ID; refrescar el perfil o pulsar Reintentar permite volver a consultarlo. En Estadísticas, el reloj de minuto solo inicia otra carga cuando cambia el conjunto de dudas cerradas. El reintento explícito tiene su propia tarea para no forzar nuevas lecturas en actualizaciones posteriores del reloj.
+5. Tras cargar el perfil y sus recuerdos, `ProfileViewModel.load()` consulta automáticamente los votos de las dudas cerradas para completar «Hice caso» en la cabecera. Funciona en perfiles propios y de amigos. Abrir Estadísticas reutiliza el resultado o la consulta que ya esté en marcha para esos ID; refrescar el perfil o pulsar Reintentar permite volver a consultarlo. El reloj común de `ProfileView` solo inicia otra carga cuando cambia el conjunto de dudas cerradas, tanto en Recuerdos como en Estadísticas; el cambio de pestaña no cancela esa tarea. El reintento explícito tiene su propia tarea para no forzar nuevas lecturas en actualizaciones posteriores del reloj.
 
 Con dudas cerradas sin votos, el porcentaje es `0 %`; sin dudas cerradas, la cabecera conserva `—`. Los votos existentes en Firebase, incluidos los creados desde Android, pueden dar un porcentaje distinto de cero antes de emitir votos desde este dispositivo. Un fallo de lectura se muestra como error y no se convierte en cero.
 6. Las cargas tienen progreso/error/reintento, control de versión, UID de sesión, propietario visitado y cancelación al salir. Si falla un refresco se conserva el resultado anterior, con su mensaje de error; un fallo inicial no se representa como 0 %. «Ver todas» sigue siendo texto visual, como Android.
@@ -312,6 +317,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 8 de noviembre de 2026 compilaron los veredictos de Recuerdos con SDK 27.2 para iOS Simulator arm64, sin simulador/Canvas. Un ejecutable temporal superó 69 comprobaciones de recuerdos/Estadísticas con repositorios ficticios: las 42 anteriores más 27 sobre resultados por ID, mayorías, empate, cero votos, perfil visitante, carga compartida, errores/reintento, cierre, límite 50, cancelación y respuestas antiguas. No se ejecutaron suites XCTest ni se accedió a Firebase real. Pendiente revisar en iPhone los círculos sobre tarjetas con/sin foto, la transición tras cierre, el cambio de pestaña y la apertura de resultados.
 
 - El 8 de noviembre de 2026 compiló la pantalla de resultados para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador/Canvas. Superó 17 comprobaciones temporales del cálculo (mayorías, empate, cero votos, porcentajes, opciones inválidas, votos de otro capricho y estrategia sustituible) y 46 de integración con flujos ficticios, incluidas las 39 de escucha anteriores más cálculo tras snapshots, ausencia de resultado antes de cargar, errores y pérdida de acceso. No se ejecutaron suites XCTest ni se accedió a Firebase real. Pendiente probar en iPhone la transición al cerrar, apertura directa, foto, autor y regreso desde Crear/feed/recuerdos/avisos.
 

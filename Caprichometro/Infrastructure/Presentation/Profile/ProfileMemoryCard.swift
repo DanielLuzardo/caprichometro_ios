@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileMemoryCard: View {
     let caprice: Caprice
     let isActive: Bool
+    let verdict: VerdictOutcome?
 
     private var emoji: String {
         switch caprice.type.lowercased() {
@@ -63,13 +64,21 @@ struct ProfileMemoryCard: View {
                 VStack {
                     Spacer(minLength: 0)
                     HStack {
-                        Text(isActive ? "⏱️" : "🔒")
-                            .font(.system(size: 12))
-                            .frame(width: 26, height: 26)
-                            .background(
-                                isActive ? ProfileStyle.color(0x2E3D18) : ProfileStyle.surface,
-                                in: Circle()
-                            )
+                        if isActive {
+                            Text("⏱️")
+                                .font(.system(size: 12))
+                                .frame(width: 26, height: 26)
+                                .background(ProfileStyle.color(0x2E3D18), in: Circle())
+                        } else if let verdict, case let .winner(option) = verdict {
+                            Image(systemName: option == 1 ? "checkmark" : "xmark")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(option == 1 ? ProfileStyle.color(0x1A2E05) : .white)
+                                .frame(width: 26, height: 26)
+                                .background(
+                                    ProfileStyle.color(option == 1 ? 0x9EE03A : 0xE5484D),
+                                    in: Circle()
+                                )
+                        }
                         Spacer(minLength: 0)
                     }
                 }
@@ -80,6 +89,19 @@ struct ProfileMemoryCard: View {
         }
         .aspectRatio(0.78, contentMode: .fit)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(caprice.question). \(isActive ? "Votación activa" : "Votación cerrada").")
+        .accessibilityLabel("\(caprice.question). \(accessibilityStatus)")
+    }
+
+    private var accessibilityStatus: String {
+        if isActive { return "Votación activa." }
+        guard let verdict else { return "Votación cerrada. Resultado no disponible." }
+        switch verdict {
+        case let .winner(option):
+            return "Votación cerrada. Ganó la \(option == 1 ? "primera" : "segunda") opción."
+        case .tie:
+            return "Votación cerrada. Empate."
+        case .noVotes:
+            return "Votación cerrada. Sin votos."
+        }
     }
 }

@@ -2,13 +2,7 @@ import SwiftUI
 
 struct ProfileStatisticsView: View {
     let viewModel: ProfileViewModel
-    @State private var retryVersion = 0
-
-    private struct LoadID: Equatable {
-        let profileID: String?
-        let closedIDs: [String]
-        let isLoadingCaprices: Bool
-    }
+    let onRetryResults: () -> Void
 
     private var hasCapricesData: Bool {
         !viewModel.caprices.isEmpty || (!viewModel.isLoadingMemories && viewModel.memoriesErrorMessage == nil)
@@ -20,36 +14,21 @@ struct ProfileStatisticsView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = Int64(context.date.timeIntervalSince1970 * 1_000)
-            let loadID = LoadID(
-                profileID: viewModel.profile?.id,
-                closedIDs: viewModel.caprices.filter { $0.expirationTimestamp <= now }.map(\.id),
-                isLoadingCaprices: viewModel.isLoadingMemories
-            )
-            VStack(spacing: 16) {
-                decisionCard
-                categoryCard
+        VStack(spacing: 16) {
+            decisionCard
+            categoryCard
 
-                if let message = viewModel.memoriesErrorMessage {
-                    VStack(spacing: 8) {
-                        Text(message).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
-                        Button("Reintentar caprichos") { Task { await viewModel.load() } }
-                            .tint(ProfileStyle.lime)
-                    }
+            if let message = viewModel.memoriesErrorMessage {
+                VStack(spacing: 8) {
+                    Text(message).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
+                    Button("Reintentar caprichos") { Task { await viewModel.load() } }
+                        .tint(ProfileStyle.lime)
                 }
+            }
 
-                Text("Resumen de hasta 50 dudas del perfil.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ProfileStyle.secondary)
-            }
-            .task(id: loadID) {
-                await viewModel.loadStatistics(at: context.date)
-            }
-            .task(id: retryVersion) {
-                guard retryVersion > 0 else { return }
-                await viewModel.loadStatistics(at: context.date, forceRefresh: true)
-            }
+            Text("Resumen de hasta 50 dudas del perfil.")
+                .font(.system(size: 12))
+                .foregroundStyle(ProfileStyle.secondary)
         }
     }
 
@@ -91,7 +70,7 @@ struct ProfileStatisticsView: View {
                     Text(message)
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.secondary)
-                    Button("Reintentar") { retryVersion += 1 }
+                    Button("Reintentar", action: onRetryResults)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(ProfileStyle.lime)
                         .disabled(viewModel.isLoadingStatistics)
