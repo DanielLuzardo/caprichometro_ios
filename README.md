@@ -4,9 +4,11 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Pantalla «El veredicto», siguiendo Android: pregunta, foto opcional, ganador con trofeo, empate o ausencia de votos y desglose real. Se abre al terminar los cinco minutos y directamente al entrar en un capricho cerrado; permite volver y abrir el perfil del autor amigo.
+
 - Votos y porcentajes en tiempo real en el detalle: tarjetas A/B con barras lima como Android, opción elegida y contador de amigos. Porcentajes visibles para autor, quienes ya votaron o al cerrar; ocultos antes de votar. Escucha cancelable, reintento y recuperación al volver del segundo plano.
 
-- Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. Los resultados finales y los distintivos de veredicto siguen pendientes.
+- Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. Los resultados finales ya están conectados; los distintivos de veredicto en recuerdos siguen pendientes.
 
 - Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento; la cabecera carga «Hice caso» al entrar al perfil.
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
@@ -22,7 +24,7 @@
 - Avisos locales al detectar caprichos nuevos de amigos mientras la app está abierta. Al volver, recupera solo el último capricho no notificado de cada amigo, aunque ya haya cerrado. Recuerda los avisos por cuenta en el teléfono para no repetirlos; no son notificaciones push.
 - Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
 - Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el feed y el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
-- Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y estado de cierre en `00:00`.
+- Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y transición al veredicto tras el cierre.
 - Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
 - Pulsar un aviso propio o de un amigo abre ese capricho por su ID, incluso si ya cerró o la app estaba cerrada. La apertura espera a que la sesión esté preparada.
 - Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
@@ -40,7 +42,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; la pantalla de resultados sigue pendiente, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; al cerrar muestra el veredicto. Sigue pendiente recuperar automáticamente la pantalla activa al reiniciar sin pulsar un aviso. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos abren el capricho concreto, directamente en resultados si ya ha cerrado.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -132,7 +134,7 @@ Caprichometro/
 3. `SaveCapriceUseCase` construye el modelo con la fecha de publicación en milisegundos.
 4. `FirestoreCapriceRepository` guarda el documento y devuelve su ID automático.
 5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
-6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; en cero muestra «Votación cerrada» sin generar resultados.
+6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; al vencer desactiva el voto, muestra el cierre unos 1,2 segundos y pasa al veredicto. No reinicia el plazo al volver a abrir.
 
 ### Guardar un voto — primer paso de votación
 
@@ -142,7 +144,7 @@ Caprichometro/
 4. El documento conserva el formato Android: `option` entero 1/2, `voterId` y `timestamp` numérico en milisegundos. Las lecturas puntuales y Estadísticas siguen siendo compatibles. Android `057fad1` usa `set` en la misma ruta; el guardado iOS añade la transacción sin cambiar esos campos.
 5. La vista muestra progreso y solo marca el voto al recibir confirmación. Desactiva duplicados y opciones al cerrar el plazo. Descarta respuestas canceladas o de otra cuenta; las previews existentes usan un repositorio ficticio y no inicializan Firebase. No se añaden dependencias ni cambios de reglas. Las comprobaciones de elegibilidad son del cliente; no se ha desplegado una política nueva de servidor.
 
-El guardado anterior se amplía con la escucha descrita a continuación. La pantalla de resultados y los distintivos de veredicto en recuerdos continúan pendientes.
+El guardado anterior se amplía con la escucha y la pantalla de resultados descritas a continuación. Los distintivos de veredicto en recuerdos continúan pendientes.
 
 ### Votos y porcentajes en tiempo real
 
@@ -152,7 +154,18 @@ El guardado anterior se amplía con la escucha descrita a continuación. La pant
 4. `PollOptionCard` reproduce las tarjetas Android: fondo `#1A1A1D`, lima `#D4FF00`, círculo A/B, check de selección, borde y barra animada de fondo. El contorno usa `strokeBorder` y las filas dejan 2 puntos laterales para que el `Form` no recorte sus bordes. Mantiene pregunta, foto, navegación al perfil y cuenta atrás. El reloj no consulta Firestore.
 5. La tarea SwiftUI se identifica por sesión, acceso al autor, segundo plano y reintento. El ViewModel cancela y espera la observación anterior antes de iniciar otra; al salir/ir a segundo plano se cancela. Al volver retoma un solo listener. Al perder acceso o cambiar de cuenta limpia las cifras anteriores. Un error conserva el último recuento con reintento; no inventa ceros. Un voto confirmado por la escucha no se presenta como fallo porque llegue tarde un error de la petición de guardado.
 
-Las previews usan flujos ficticios. No se cambian dependencias, reglas ni contratos persistidos. El ocultamiento de porcentajes antes de votar es presentación de cliente; no se añade una política de servidor. La pantalla final y el cálculo de veredicto se harán después.
+Las previews usan flujos ficticios. No se cambian dependencias, reglas ni contratos persistidos. El ocultamiento de porcentajes antes de votar es presentación de cliente; no se añade una política de servidor. La pantalla final reutiliza ese mismo recuento mediante el flujo descrito a continuación.
+
+### Resultados del capricho
+
+1. `Domain/Voting/VerdictResult.swift` representa `.winner(option:)`, `.tie` o `.noVotes`, con el resumen numérico. `VerdictStrategy` permite sustituir el cálculo; `StandardVerdictStrategy` resuelve los tres casos, como la implementación real de Android `057fad1`. Los textos pertenecen a la vista.
+2. `Application/Voting/CalculateVerdictUseCase` filtra los votos por el ID del capricho, crea `VoteSummary` y aplica la estrategia. No consulta ni escribe Firebase. La ausencia de votos se comprueba antes que el empate para no confundir 0/0 con 50/50.
+3. `ActivePollViewModel.verdict` devuelve `nil` hasta la primera lista confirmada. `ResultView` recibe la misma instancia que el poll: reutiliza la observación existente, con una sola escucha activa como máximo. Un error conserva el último resultado conocido y ofrece reintento; un error inicial no se convierte en «Sin respuestas».
+4. `ActivePollView` es la entrada común desde creación, feed, recuerdos y avisos. Si el plazo original ya venció, muestra resultados directamente. Si vence mientras se ve el poll, muestra el cierre unos 1,2 segundos y sustituye el contenido en la misma ruta. La tarea se cancela en segundo plano; al regresar comprueba la fecha real y muestra el resultado si ya cerró.
+5. `ResultView` reproduce el fondo oscuro y lima de Android: cabecera «El veredicto», inicial del autor, etiqueta cerrada, pregunta/foto y opciones con barras, cantidades y porcentajes. Destaca al ganador con «🏆 GANADOR»; empate y cero votos tienen mensajes propios. Título/avatar abren el perfil del autor amigo conservando las comprobaciones de amistad.
+6. La flecha y «Volver con mis amigos» cierran el detalle. Desde Crear limpian `createdCaprice` y seleccionan Inicio mediante el callback de `LoggedInView`; desde feed/recuerdos vuelven a la pantalla anterior y desde un aviso cierran su presentación. `ActivePollView` controla su barra de navegación para no duplicar la cabecera.
+
+No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de veredicto en recuerdos, el visor de fotos con zoom y el patrón completo `PollState` siguen pendientes. La navegación y el diseño se comprobarán en iPhone.
 
 ### Foto opcional
 
@@ -188,10 +201,10 @@ Siguen pendientes los distintivos de veredicto en los recuerdos y la pantalla de
 4. La métrica titulada «Hice caso» reproduce el cálculo Android: **dudas cerradas donde gana answer1 / total de dudas cerradas**, con porcentaje entero. Empates y dudas sin votos permanecen en el denominador, sin sumar victorias. No registra si el usuario hizo la compra o siguió una decisión. La tarjeta explica el significado y el texto X de Y usa esas mismas cantidades. Sin dudas cerradas muestra `—`.
 5. Tras cargar el perfil y sus recuerdos, `ProfileViewModel.load()` consulta automáticamente los votos de las dudas cerradas para completar «Hice caso» en la cabecera. Funciona en perfiles propios y de amigos. Abrir Estadísticas reutiliza el resultado o la consulta que ya esté en marcha para esos ID; refrescar el perfil o pulsar Reintentar permite volver a consultarlo. En Estadísticas, el reloj de minuto solo inicia otra carga cuando cambia el conjunto de dudas cerradas. El reintento explícito tiene su propia tarea para no forzar nuevas lecturas en actualizaciones posteriores del reloj.
 
-Con dudas cerradas sin votos, el porcentaje es `0 %`; sin dudas cerradas, la cabecera conserva `—`. Los votos existentes en Firebase, incluidos los creados desde Android, pueden dar un porcentaje distinto de cero aunque iOS todavía no permita votar. Un fallo de lectura se muestra como error y no se convierte en cero.
+Con dudas cerradas sin votos, el porcentaje es `0 %`; sin dudas cerradas, la cabecera conserva `—`. Los votos existentes en Firebase, incluidos los creados desde Android, pueden dar un porcentaje distinto de cero antes de emitir votos desde este dispositivo. Un fallo de lectura se muestra como error y no se convierte en cero.
 6. Las cargas tienen progreso/error/reintento, control de versión, UID de sesión, propietario visitado y cancelación al salir. Si falla un refresco se conserva el resultado anterior, con su mensaje de error; un fallo inicial no se representa como 0 %. «Ver todas» sigue siendo texto visual, como Android.
 
-Estadísticas solo lee votos existentes, emitidos desde Android o iOS. Su flujo no añade escrituras ni listeners. La emisión puntual desde `ActivePollView` se describe en el apartado de votación; la pantalla de resultados del poll sigue pendiente; el detalle ya escucha votos en tiempo real.
+Estadísticas solo lee votos existentes, emitidos desde Android o iOS. Su flujo no añade escrituras ni listeners. La emisión puntual desde `ActivePollView` se describe en el apartado de votación; el detalle escucha votos en tiempo real y su pantalla de resultados reutiliza ese flujo.
 
 ### Biografía en Firestore
 
@@ -299,6 +312,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 8 de noviembre de 2026 compiló la pantalla de resultados para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador/Canvas. Superó 17 comprobaciones temporales del cálculo (mayorías, empate, cero votos, porcentajes, opciones inválidas, votos de otro capricho y estrategia sustituible) y 46 de integración con flujos ficticios, incluidas las 39 de escucha anteriores más cálculo tras snapshots, ausencia de resultado antes de cargar, errores y pérdida de acceso. No se ejecutaron suites XCTest ni se accedió a Firebase real. Pendiente probar en iPhone la transición al cerrar, apertura directa, foto, autor y regreso desde Crear/feed/recuerdos/avisos.
 
 - El 8 de noviembre de 2026 compiló la escucha de votos con SDK 27.2 para iOS Simulator arm64, sin abrir simulador ni Canvas. Un ejecutable temporal superó 39 comprobaciones con flujos y repositorios ficticios: porcentajes, visibilidad por rol/voto/cierre, snapshots sucesivos, voto desde otro dispositivo, errores/reintento, cancelación, listener único, segundo plano, cambios de cuenta y confirmaciones concurrentes. Se mantienen las 40 de guardado y las 42 de Estadísticas. No se ejecutaron suites XCTest ni se consultó Firebase real; permisos, snapshots del SDK, animaciones y actualización entre iOS/Android quedan pendientes de prueba en iPhone con dos cuentas/dispositivos.
 

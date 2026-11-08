@@ -197,7 +197,6 @@ struct ProfileView: View {
                 caprice: caprice,
                 authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
             )
-                .toolbar(.visible, for: .navigationBar)
         }
         .task {
             await viewModel.load()

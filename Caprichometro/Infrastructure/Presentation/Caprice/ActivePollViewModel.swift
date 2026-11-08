@@ -15,6 +15,7 @@ final class ActivePollViewModel {
     private(set) var isObservingVotes = false
     private(set) var votesErrorMessage: String?
     private let caprice: Caprice
+    private let calculateVerdictUseCase = CalculateVerdictUseCase()
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
@@ -42,6 +43,10 @@ final class ActivePollViewModel {
     var isAuthor: Bool { currentUserIDProvider() == caprice.userID }
     var currentUserID: String? { currentUserIDProvider() }
     var voteSummary: VoteSummary { VoteSummary(votes: votes) }
+    var verdict: VerdictResult? {
+        guard hasLoadedVotes else { return nil }
+        return calculateVerdictUseCase.execute(caprice: caprice, votes: votes)
+    }
 
     func canShowPercentages(at date: Date) -> Bool {
         guard let userID = currentUserIDProvider(), !userID.isEmpty,

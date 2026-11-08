@@ -6,6 +6,7 @@ struct PollOptionCard: View {
     let percentage: Double?
     let voteCount: Int?
     let isSelected: Bool
+    let isWinner: Bool
     let canVote: Bool
     let action: () -> Void
     private let lime = Color(red: 212 / 255, green: 1, blue: 0)
@@ -18,23 +19,30 @@ struct PollOptionCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 ZStack {
-                    Circle().fill(isSelected ? lime : border)
+                    Circle().fill(isSelected || isWinner ? lime : border)
                     if isSelected {
                         Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                     } else {
-                        Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(lime)
+                        Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(isWinner ? .black : lime)
                     }
                 }
                 .frame(width: 28, height: 28)
-                Text(text)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text)
+                        .font(.system(size: 16, weight: isWinner ? .bold : .semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                    if isWinner {
+                        Text("🏆 GANADOR")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(lime)
+                    }
+                }
                 Spacer(minLength: 4)
                 if let percentage {
                     Text("\(Int(percentage))%")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(percentage > 0 || isSelected ? lime : .white)
+                        .foregroundStyle(percentage > 0 || isSelected || isWinner ? lime : .white)
                         .monospacedDigit()
                 }
             }
@@ -45,7 +53,7 @@ struct PollOptionCard: View {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         background
-                        lime.opacity(isSelected ? 0.32 : 0.22)
+                        lime.opacity(isSelected || isWinner ? 0.32 : 0.22)
                             .frame(width: geometry.size.width * fraction)
                     }
                 }
@@ -53,7 +61,7 @@ struct PollOptionCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay {
                 RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(isSelected ? lime : (fraction > 0 ? lime.opacity(0.45) : border), lineWidth: isSelected ? 2 : 1)
+                    .strokeBorder(isSelected || isWinner ? lime : (fraction > 0 ? lime.opacity(0.45) : border), lineWidth: isSelected || isWinner ? 2 : 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
@@ -65,7 +73,7 @@ struct PollOptionCard: View {
     }
 
     private var accessibilitySummary: String {
-        let selection = isSelected ? "Tu voto. " : ""
+        let selection = (isSelected ? "Tu voto. " : "") + (isWinner ? "Opción ganadora. " : "")
         guard let percentage, let voteCount else { return selection }
         return "\(selection)\(voteCount) votos. \(Int(percentage)) por ciento."
     }

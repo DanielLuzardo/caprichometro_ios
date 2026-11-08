@@ -11,6 +11,7 @@ import UIKit
 
 struct CreateCapriceView: View {
     @Bindable var viewModel: CreateCapriceViewModel
+    let onReturnHome: (() -> Void)?
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isGalleryPresented = false
     @State private var isCameraPresented = false
@@ -22,6 +23,11 @@ struct CreateCapriceView: View {
     private struct CapturedPhoto {
         let id = UUID()
         let image: UIImage
+    }
+
+    init(viewModel: CreateCapriceViewModel, onReturnHome: (() -> Void)? = nil) {
+        self.viewModel = viewModel
+        self.onReturnHome = onReturnHome
     }
 
     var body: some View {
@@ -197,7 +203,10 @@ struct CreateCapriceView: View {
         .navigationDestination(
             item: $viewModel.createdCaprice
         ) { caprice in
-            ActivePollView(caprice: caprice)
+            ActivePollView(caprice: caprice, onReturnHome: {
+                viewModel.createdCaprice = nil
+                onReturnHome?()
+            })
         }
     }
 

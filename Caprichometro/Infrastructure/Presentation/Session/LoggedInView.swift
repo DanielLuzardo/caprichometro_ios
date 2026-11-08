@@ -3,6 +3,9 @@ import SwiftUI
 struct LoggedInView: View {
     let onSignOut: () -> Void
 
+    private enum MainTab: Hashable { case home, create, profile }
+    @State private var selectedTab = MainTab.home
+
     init(onSignOut: @escaping () -> Void = {}) {
         self.onSignOut = onSignOut
     }
@@ -43,7 +46,7 @@ struct LoggedInView: View {
         UserProfileComposition.makeProfileSettingsViewModel()
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             NavigationStack {
                 CapriceFeedView(viewModel: feedViewModel)
                     .toolbar {
@@ -57,9 +60,10 @@ struct LoggedInView: View {
             .tabItem {
                 Label("Inicio", systemImage: "house")
             }
+            .tag(MainTab.home)
 
             NavigationStack {
-                CreateCapriceView(viewModel: viewModel)
+                CreateCapriceView(viewModel: viewModel, onReturnHome: { selectedTab = .home })
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             FriendsToolbarButton(
@@ -71,6 +75,7 @@ struct LoggedInView: View {
             .tabItem {
                 Label("Crear", systemImage: "camera")
             }
+            .tag(MainTab.create)
 
             NavigationStack {
                 ProfileView(
@@ -83,6 +88,7 @@ struct LoggedInView: View {
             .tabItem {
                 Label("Perfil", systemImage: "person")
             }
+            .tag(MainTab.profile)
         }
         .preferredColorScheme(.dark)
         .safeAreaInset(edge: .top) {

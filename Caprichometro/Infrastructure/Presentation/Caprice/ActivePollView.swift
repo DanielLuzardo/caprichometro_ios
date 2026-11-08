@@ -5,7 +5,10 @@ import UIKit
 struct ActivePollView: View {
     let caprice: Caprice
     let authorUsername: String?
+    let onReturnHome: (() -> Void)?
     @State private var viewModel: ActivePollViewModel
+    @State private var showsResult: Bool
+    @Environment(\.dismiss) private var dismiss
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
     @State private var loadRetryVersion = 0
@@ -16,10 +19,13 @@ struct ActivePollView: View {
     init(
         caprice: Caprice,
         authorUsername: String? = nil,
-        viewModel: ActivePollViewModel? = nil
+        viewModel: ActivePollViewModel? = nil,
+        onReturnHome: (() -> Void)? = nil
     ) {
         self.caprice = caprice
         self.authorUsername = authorUsername
+        self.onReturnHome = onReturnHome
+        _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
     }
 
@@ -28,6 +34,11 @@ struct ActivePollView: View {
         let canAccess: Bool
         let isInBackground: Bool
         let retryVersion: Int
+    }
+
+    private struct ClosingID: Equatable {
+        let capriceID: String
+        let isInBackground: Bool
     }
 
     private var canAccessVotes: Bool {
@@ -57,6 +68,53 @@ struct ActivePollView: View {
     }
 
     var body: some View {
+        Group {
+            if showsResult {
+                ResultView(
+                    caprice: caprice,
+                    authorUsername: authorUsername,
+                    viewModel: viewModel,
+                    hasAccess: canAccessVotes,
+                    canOpenAuthorProfile: !viewModel.isAuthor && canAccessVotes,
+                    onOpenAuthorProfile: { selectedAuthorID = caprice.userID },
+                    onClose: closeResult,
+                    onRetry: { observationRetryVersion += 1 }
+                )
+            } else {
+                pollContent
+            }
+        }
+        .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(showsResult ? .hidden : .visible, for: .navigationBar)
+        .navigationDestination(item: $selectedAuthorID) { userID in
+            FriendProfileView(userID: userID).id(userID)
+        }
+        .onChange(of: friendships?.friends.map { $0.id } ?? []) { _, friendIDs in
+            if let selectedAuthorID, !friendIDs.contains(selectedAuthorID) { self.selectedAuthorID = nil }
+        }
+        .task(id: loadRetryVersion) {
+            if !showsResult { await viewModel.loadVote() }
+        }
+        .task(id: ClosingID(capriceID: caprice.id, isInBackground: scenePhase == .background)) {
+            await showResultWhenClosed()
+        }
+        .task(id: observationID) {
+            let context = observationID
+            guard context.canAccess, !context.isInBackground, context.userID != nil else {
+                viewModel.suspendVoteObservation(clearResults: !context.canAccess || context.userID == nil)
+                return
+            }
+            await viewModel.observeVotes()
+        }
+        .task(id: requestedOption) {
+            guard let requestedOption else { return }
+            defer { self.requestedOption = nil }
+            await viewModel.castVote(option: requestedOption)
+        }
+    }
+
+    private var pollContent: some View {
         TimelineView(.periodic(from: publicationDate, by: 1)) { context in
             Form {
                 Section("Pregunta") {
@@ -120,27 +178,24 @@ struct ActivePollView: View {
                 }
             }
         }
-        .navigationTitle(authorUsername == nil ? "Tu capricho" : "Capricho")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $selectedAuthorID) { userID in
-            FriendProfileView(userID: userID).id(userID)
-        }
-        .onChange(of: friendships?.friends.map { $0.id } ?? []) { _, friendIDs in
-            if let selectedAuthorID, !friendIDs.contains(selectedAuthorID) { self.selectedAuthorID = nil }
-        }
-        .task(id: loadRetryVersion) { await viewModel.loadVote() }
-        .task(id: observationID) {
-            let context = observationID
-            guard context.canAccess, !context.isInBackground, context.userID != nil else {
-                viewModel.suspendVoteObservation(clearResults: !context.canAccess || context.userID == nil)
-                return
+    }
+
+    private func closeResult() {
+        if let onReturnHome { onReturnHome() } else { dismiss() }
+    }
+
+    private func showResultWhenClosed() async {
+        guard !showsResult, scenePhase != .background else { return }
+        do {
+            let remaining = expirationDate.timeIntervalSinceNow
+            if remaining > 0 {
+                try await Task.sleep(for: .seconds(remaining))
+                try await Task.sleep(for: .milliseconds(1_200))
             }
-            await viewModel.observeVotes()
-        }
-        .task(id: requestedOption) {
-            guard let requestedOption else { return }
-            defer { self.requestedOption = nil }
-            await viewModel.castVote(option: requestedOption)
+            try Task.checkCancellation()
+            showsResult = true
+        } catch {
+            // Navegar fuera o ir a segundo plano cancela la transición.
         }
     }
 
@@ -153,6 +208,7 @@ struct ActivePollView: View {
             percentage: showPercentage ? summary.percentage(for: number) : nil,
             voteCount: showPercentage ? summary.count(for: number) : nil,
             isSelected: viewModel.userVote?.option == number,
+            isWinner: false,
             canVote: requestedOption == nil && viewModel.canVote(at: date) && canAccessVotes,
             action: { requestedOption = number }
         )
