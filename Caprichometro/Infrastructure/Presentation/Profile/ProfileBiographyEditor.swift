@@ -66,12 +66,7 @@ struct ProfileBiographyEditor: View {
                         .foregroundStyle(ProfileStyle.secondary)
                         .frame(minHeight: 44)
                     Button {
-                        // Un texto en blanco conserva la biografía anterior.
-                        if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            dismiss()
-                        } else {
-                            saveRequested = true
-                        }
+                        saveRequested = true
                     } label: {
                         HStack(spacing: 8) {
                             if isBusy { ProgressView().controlSize(.mini).tint(ProfileStyle.lime) }

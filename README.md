@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Borrado de la biografía dejando el campo vacío y pulsando Guardar; se persiste `bio: ""` y se actualiza el perfil tras confirmar la escritura.
+
 - Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento; la cabecera carga «Hice caso» al entrar al perfil.
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra caprichos propios con todos sus votos, bloqueos salientes, amistades, perfil, reserva del username y cuenta de Auth.
@@ -172,12 +174,12 @@ Este bloque solo lee votos existentes, también emitidos desde Android. No añad
 ### Biografía en Firestore
 
 1. `UserProfile.bio` es un `String` con valor inicial vacío. Los lectores por UID y username usan `bio` si es una cadena; si falta o tiene otro tipo, usan `""` sin invalidar el perfil antiguo. Los perfiles con bio la muestran al abrir o refrescar, propios y de amigos.
-2. `ProfileBiographyEditor` conserva el diseño y el borrador separado. Cancelar descarta cambios; Guardar espera el resultado asíncrono, muestra progreso y mantiene el texto si falla. Un borrador en blanco conserva el comportamiento anterior: no sustituye la biografía existente.
-3. `ProfileViewModel.saveBiography` obtiene el UID de sesión, permite editar solo el perfil propio y llama a `UpdateUserBiographyUseCase`. El caso de uso valida UID y texto no vacío y delega en el puerto `UserProfileRepository.updateBiography`.
+2. `ProfileBiographyEditor` conserva el diseño y el borrador separado. Cancelar descarta cambios; Guardar espera el resultado asíncrono, muestra progreso y mantiene el texto si falla. Dejar el campo vacío y pulsar Guardar borra la biografía mediante el mismo flujo; Cancelar sigue descartando cambios.
+3. `ProfileViewModel.saveBiography` obtiene el UID de sesión, permite editar solo el perfil propio y llama a `UpdateUserBiographyUseCase`. El caso de uso valida el UID y admite también una cadena vacía; delega en el puerto `UserProfileRepository.updateBiography`.
 4. `FirestoreUserProfileRepository` comprueba el UID y llama a `updateData(["bio": biography])` sobre `users/{uid}`. No cambia username, fecha de alta ni reservas, y no recrea un perfil eliminado. El modelo visible se actualiza después de confirmarse la operación.
 5. Se ignoran respuestas canceladas o de otra cuenta y lecturas antiguas que pudieran sobrescribir una bio recién guardada. La edición mantiene progreso/error separados de las cargas de perfil y recuerdos.
 
-El campo es opcional; no hay migración de usuarios ni escrituras de texto de ejemplo. La lectura es puntual al abrir/actualizar, sin escucha nueva de perfiles. Android aún mantiene su bio solo en memoria y deberá incorporar `bio` siguiendo el contrato compartido; no se ha modificado su código. El esquema y la compatibilidad están en `architecture/firebase-data-contract.md` del repo docs.
+El campo es opcional; no hay migración de usuarios ni escrituras de texto de ejemplo. La lectura es puntual al abrir/actualizar, sin escucha nueva de perfiles. Android ya persiste el mismo campo y también permite vaciarlo. Android recorta espacios exteriores; iOS conserva el texto introducido. El esquema y la compatibilidad están en `architecture/firebase-data-contract.md` del repo docs.
 
 ### Ajustes y desbloqueo
 
@@ -275,6 +277,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 8 de noviembre de 2026 compiló el borrado de biografía en `develop` con SDK 27.2 para iOS Simulator arm64, sin simulador/Canvas. Pasaron 30 comprobaciones de biografía con repositorios ficticios, adaptando las existentes para permitir vacío y comprobar el perfil tras borrar y reabrir. Incluyen metadatos, fallos/reintento, permisos de edición, cancelación y sesión. No se ejecutaron suites XCTest ni se escribió en Firebase real. Pendiente comprobar Guardar vacío/Cancelar y la reapertura en iPhone.
 
 - El 8 de noviembre de 2026 compiló la carga automática de «Hice caso» con SDK 27.2 para iOS Simulator arm64, sin simulador ni Canvas. Un ejecutable temporal superó 42 comprobaciones con repositorios ficticios, incluidas carga inicial, cabecera disponible sin abrir Estadísticas, votos/no votos, ausencia de dudas cerradas, reutilización de consultas en marcha, caché/refresco, errores, perfil visitante, cancelación y cambios de sesión. No hubo acceso a Firebase real ni ejecución de suites XCTest. Queda comprobar en iPhone la cabecera al entrar y la lectura real de votos existentes.
 
