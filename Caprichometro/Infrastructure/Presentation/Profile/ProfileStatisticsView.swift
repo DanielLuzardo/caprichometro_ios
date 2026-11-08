@@ -8,7 +8,6 @@ struct ProfileStatisticsView: View {
         let profileID: String?
         let closedIDs: [String]
         let isLoadingCaprices: Bool
-        let retryVersion: Int
     }
 
     private var hasCapricesData: Bool {
@@ -26,8 +25,7 @@ struct ProfileStatisticsView: View {
             let loadID = LoadID(
                 profileID: viewModel.profile?.id,
                 closedIDs: viewModel.caprices.filter { $0.expirationTimestamp <= now }.map(\.id),
-                isLoadingCaprices: viewModel.isLoadingMemories,
-                retryVersion: retryVersion
+                isLoadingCaprices: viewModel.isLoadingMemories
             )
             VStack(spacing: 16) {
                 decisionCard
@@ -46,7 +44,11 @@ struct ProfileStatisticsView: View {
                     .foregroundStyle(ProfileStyle.secondary)
             }
             .task(id: loadID) {
-                await viewModel.loadStatistics(at: context.date, forceRefresh: retryVersion > 0)
+                await viewModel.loadStatistics(at: context.date)
+            }
+            .task(id: retryVersion) {
+                guard retryVersion > 0 else { return }
+                await viewModel.loadStatistics(at: context.date, forceRefresh: true)
             }
         }
     }

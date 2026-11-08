@@ -26,6 +26,7 @@ final class ProfileViewModel {
     @ObservationIgnored private var biographyVersion = 0
     @ObservationIgnored private var statisticsVersion = 0
     @ObservationIgnored private var loadedStatisticsIDs: [String]?
+    @ObservationIgnored private var loadingStatisticsIDs: [String]?
 
     init(
         getUserProfileUseCase: GetUserProfileUseCase,
@@ -52,6 +53,7 @@ final class ProfileViewModel {
         loadVersion += 1
         statisticsVersion += 1
         loadedStatisticsIDs = nil
+        loadingStatisticsIDs = nil
         isLoadingStatistics = false
         statisticsErrorMessage = nil
         let version = loadVersion
@@ -90,6 +92,9 @@ final class ProfileViewModel {
         async let profileLoad: Void = loadProfile(userID: userID, sessionUserID: sessionUserID, version: version)
         async let memoriesLoad: Void = loadMemories(userID: userID, sessionUserID: sessionUserID, version: version)
         _ = await (profileLoad, memoriesLoad)
+        guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version),
+              profile?.id == userID else { return }
+        await loadStatistics(at: Date())
     }
 
     var categoryStatistics: ProfileCategoryStatistics {
@@ -103,14 +108,21 @@ final class ProfileViewModel {
         let snapshot = caprices
         let now = Int64(date.timeIntervalSince1970 * 1_000)
         let closedIDs = snapshot.filter { $0.expirationTimestamp <= now }.map(\.id)
-        if !forceRefresh, loadedStatisticsIDs == closedIDs, decisionStatistics != nil { return }
+        if !forceRefresh {
+            if isLoadingStatistics, loadingStatisticsIDs == closedIDs { return }
+            if loadedStatisticsIDs == closedIDs, decisionStatistics != nil { return }
+        }
         statisticsVersion += 1
         let version = statisticsVersion
         if loadedStatisticsIDs != closedIDs { decisionStatistics = nil }
         isLoadingStatistics = true
+        loadingStatisticsIDs = closedIDs
         statisticsErrorMessage = nil
         defer {
-            if version == statisticsVersion { isLoadingStatistics = false }
+            if version == statisticsVersion {
+                isLoadingStatistics = false
+                loadingStatisticsIDs = nil
+            }
         }
         do {
             let statistics = try await getStatisticsUseCase.execute(caprices: snapshot, now: now)
