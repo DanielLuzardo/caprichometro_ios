@@ -5,6 +5,8 @@ struct ProfileView: View {
     let settingsViewModel: ProfileSettingsViewModel?
     let searchViewModel: SearchUserViewModel?
     let onSignOut: (() -> Void)?
+    let onOpenFriendOptions: (() -> Void)?
+    let isFriendActionDisabled: Bool
 
     @State private var selectedSection = ProfileSection.memories
     @State private var showsBiographyEditor = false
@@ -27,12 +29,16 @@ struct ProfileView: View {
         viewModel: ProfileViewModel,
         settingsViewModel: ProfileSettingsViewModel? = nil,
         searchViewModel: SearchUserViewModel? = nil,
-        onSignOut: (() -> Void)? = nil
+        onSignOut: (() -> Void)? = nil,
+        onOpenFriendOptions: (() -> Void)? = nil,
+        isFriendActionDisabled: Bool = false
     ) {
         self.viewModel = viewModel
         self.settingsViewModel = settingsViewModel
         self.searchViewModel = searchViewModel
         self.onSignOut = onSignOut
+        self.onOpenFriendOptions = onOpenFriendOptions
+        self.isFriendActionDisabled = isFriendActionDisabled
     }
 
     var body: some View {
@@ -71,6 +77,17 @@ struct ProfileView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel("Ajustes del perfil")
                             .disabled(settingsViewModel == nil)
+                        } else if let onOpenFriendOptions {
+                            Button(action: onOpenFriendOptions) {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: 23))
+                                    .rotationEffect(.degrees(90))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Opciones de amistad")
+                            .disabled(isFriendActionDisabled)
                         } else {
                             Color.clear.frame(width: 36, height: 36)
                         }
@@ -409,6 +426,7 @@ private final class PreviewProfileRepository: UserProfileRepository {
 
 @MainActor
 private final class PreviewMemoryRepository: CapriceRepository {
+    func deleteCaprices(for userID: String) async throws {}
     func save(_ caprice: Caprice) async throws -> String { "preview-saved" }
     func getCaprices(userID: String, limit: Int) async throws -> [Caprice] {
         let now = Int64(Date().timeIntervalSince1970 * 1_000)

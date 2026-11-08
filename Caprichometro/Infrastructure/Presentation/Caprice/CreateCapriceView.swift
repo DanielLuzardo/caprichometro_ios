@@ -224,6 +224,7 @@ struct CreateCapriceView: View {
 #if DEBUG
 @MainActor
 private final class PreviewCapriceRepository: CapriceRepository {
+    func deleteCaprices(for userID: String) async throws {}
     func save(_ caprice: Caprice) async throws -> String {
         "preview-caprice-id"
     }

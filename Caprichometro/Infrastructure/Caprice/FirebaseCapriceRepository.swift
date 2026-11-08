@@ -6,6 +6,7 @@
 //
 
 import FirebaseFirestore
+import FirebaseAuth
 
 @MainActor
 final class FirestoreCapriceRepository: CapriceRepository {
@@ -37,6 +38,45 @@ final class FirestoreCapriceRepository: CapriceRepository {
 
         return document.documentID
     }
+
+    func deleteCaprices(for userID: String) async throws {
+        while true {
+            try ensureDeletionSession(userID)
+            let snapshot = try await database.collection("caprices")
+                .whereField("userId", isEqualTo: userID)
+                .limit(to: 450).getDocuments(source: .server)
+            try ensureDeletionSession(userID)
+            guard !snapshot.isEmpty else { return }
+
+            for document in snapshot.documents {
+                // El padre debe seguir existiendo si falla la limpieza de sus votos.
+                try await deleteVotes(in: document.reference, for: userID)
+                try ensureDeletionSession(userID)
+                // Las fotos Base64 pueden ser grandes: no agrupar todos los padres.
+                try await document.reference.delete()
+            }
+        }
+    }
+
+    private func deleteVotes(in caprice: DocumentReference, for userID: String) async throws {
+        while true {
+            try ensureDeletionSession(userID)
+            let snapshot = try await caprice.collection("votes")
+                .limit(to: 450).getDocuments(source: .server)
+            try ensureDeletionSession(userID)
+            guard !snapshot.isEmpty else { return }
+            let batch = database.batch()
+            for document in snapshot.documents { batch.deleteDocument(document.reference) }
+            try await batch.commit()
+        }
+    }
+
+    private func ensureDeletionSession(_ userID: String) throws {
+        guard !userID.isEmpty, Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+    }
+
     func getCaprices(
         userID: String,
         limit: Int

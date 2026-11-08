@@ -137,6 +137,9 @@ final class TestUserProfileRepository: UserProfileRepository {
 
 @MainActor
 final class TestCapriceRepository: CapriceRepository {
+    func deleteCaprices(for userID: String) async throws {
+        savedCaprices.removeAll { $0.userID == userID }
+    }
     var documentID = "test-caprice-id"
     var saveError: Error?
 

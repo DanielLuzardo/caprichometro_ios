@@ -131,9 +131,9 @@ final class ProfileSettingsViewModel {
             case .missingUserID, .sessionChanged:
                 return "La sesión ha cambiado. Vuelve a iniciar sesión antes de eliminar la cuenta."
             case .cleanupFailed:
-                return "No se pudo completar el borrado. Puede haberse eliminado parte del perfil o las amistades. Inténtalo de nuevo."
+                return "No se pudo completar el borrado. Puede haberse eliminado parte de tus datos. Vuelve a intentarlo para completar la limpieza."
             case .authenticationDeletionFailed:
-                return "El perfil y las amistades se han eliminado, pero la cuenta sigue activa. Vuelve a intentarlo para completar el borrado."
+                return "Se completó la limpieza de caprichos, votos asociados, bloqueos creados, amistades y perfil, pero la cuenta sigue activa. Vuelve a intentarlo para completar el borrado."
             }
         }
         switch error as? AuthenticationError {

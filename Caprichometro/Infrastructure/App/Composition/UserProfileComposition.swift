@@ -39,7 +39,8 @@ enum UserProfileComposition {
             deleteAccountUseCase: DeleteAccountUseCase(
                 authRepository: FirebaseAuthRepository(),
                 userProfileRepository: profiles,
-                friendshipRepository: friendships
+                friendshipRepository: friendships,
+                capriceRepository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),
             requiresPasswordForDeletion: auth.currentUser?.providerData.contains {
                 $0.providerID == "password"

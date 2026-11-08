@@ -71,7 +71,7 @@ struct ProfileSettingsView: View {
             .disabled(viewModel.requiresPasswordForDeletion && deletionPassword.isEmpty)
             Button("Cancelar", role: .cancel) { deletionPassword = "" }
         } message: {
-            Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario y tus amistades. Esta acción no se puede deshacer."
+            Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer."
                  + (viewModel.requiresPasswordForDeletion
                     ? " Confirma tu contraseña para continuar."
                     : " Confirma tu identidad con Google para continuar."))

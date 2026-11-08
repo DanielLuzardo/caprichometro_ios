@@ -12,15 +12,18 @@ struct DeleteAccountUseCase {
     private let authRepository: any AuthRepository
     private let userProfileRepository: any UserProfileRepository
     private let friendshipRepository: any FriendshipRepository
+    private let capriceRepository: any CapriceRepository
 
     init(
         authRepository: any AuthRepository,
         userProfileRepository: any UserProfileRepository,
-        friendshipRepository: any FriendshipRepository
+        friendshipRepository: any FriendshipRepository,
+        capriceRepository: any CapriceRepository
     ) {
         self.authRepository = authRepository
         self.userProfileRepository = userProfileRepository
         self.friendshipRepository = friendshipRepository
+        self.capriceRepository = capriceRepository
     }
 
     func execute(userID: String, password: String?) async throws {
@@ -33,6 +36,10 @@ struct DeleteAccountUseCase {
         try Task.checkCancellation()
 
         do {
+            try await capriceRepository.deleteCaprices(for: userID)
+            try ensureSession(userID)
+            try await friendshipRepository.deleteBlocks(for: userID)
+            try ensureSession(userID)
             try await friendshipRepository.deleteFriendships(for: userID)
             try ensureSession(userID)
             try await userProfileRepository.deleteProfile(for: userID)

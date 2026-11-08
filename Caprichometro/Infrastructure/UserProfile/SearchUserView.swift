@@ -144,8 +144,12 @@ struct SearchUserView: View {
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
         .navigationDestination(item: $selectedFriendID) { userID in
-            FriendProfileView(userID: userID)
-                .id(userID)
+            FriendProfileView(
+                userID: userID,
+                onFriendRemoved: { viewModel.resetFriendRequestState(for: userID) },
+                onUserBlocked: { viewModel.markUserBlocked(userID) }
+            )
+            .id(userID)
         }
         .onChange(of: friendRequestsViewModel.friends.map { $0.id }) { _, friendIDs in
             if let selectedFriendID, !friendIDs.contains(selectedFriendID) {

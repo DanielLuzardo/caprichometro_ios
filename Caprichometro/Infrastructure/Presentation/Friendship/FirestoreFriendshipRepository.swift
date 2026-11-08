@@ -275,6 +275,23 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
         return true
     }
 
+    func deleteBlocks(for userID: String) async throws {
+        while true {
+            guard !userID.isEmpty, Auth.auth().currentUser?.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            let snapshot = try await database.collection("userBlocks").document(userID)
+                .collection("blockedUsers").limit(to: 450).getDocuments(source: .server)
+            guard Auth.auth().currentUser?.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            guard !snapshot.isEmpty else { return }
+            let batch = database.batch()
+            for document in snapshot.documents { batch.deleteDocument(document.reference) }
+            try await batch.commit()
+        }
+    }
+
     func deleteFriendships(for userID: String) async throws {
         // Lotes acotados, también para cuentas con muchas relaciones.
         while true {

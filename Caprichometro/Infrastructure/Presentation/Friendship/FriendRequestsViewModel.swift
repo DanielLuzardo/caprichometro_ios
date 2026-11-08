@@ -256,11 +256,14 @@ final class FriendRequestsViewModel {
 
         do {
             try await removeFriendUseCase.execute(userID: userID, friendID: friend.id)
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return false }
             friends.removeAll { $0.id == friend.id }
             return true
         } catch FriendshipRepositoryError.cannotRemoveFriendship {
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return false }
             errorMessage = "La relación ha cambiado. Actualiza la lista de amigos."
         } catch {
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return false }
             errorMessage = "No se pudo eliminar la amistad. Inténtalo de nuevo."
         }
 
@@ -281,10 +284,12 @@ final class FriendRequestsViewModel {
 
         do {
             try await blockUserUseCase.execute(blockerID: blockerID, blockedUserID: user.id)
+            guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }
             friends.removeAll { $0.id == user.id }
             requests.removeAll { $0.sender.id == user.id }
             return true
         } catch {
+            guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }
             errorMessage = "No se pudo bloquear al usuario. Inténtalo de nuevo."
             return false
         }
