@@ -1,4 +1,17 @@
+enum CastVoteError: Int, Error {
+    case missingUserID = 1
+    case invalidCaprice
+    case invalidOption
+    case ownCaprice
+    case pollClosed
+    case notFriends
+    case userBlocked
+    case invalidVoteData
+}
+
 @MainActor
 protocol VoteRepository: AnyObject {
+    func castVote(_ vote: Vote) async throws -> Vote
+    func getUserVote(capriceID: String, voterID: String) async throws -> Vote?
     func getVotes(capriceID: String) async throws -> [Vote]
 }

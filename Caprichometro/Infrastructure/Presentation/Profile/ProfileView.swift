@@ -451,6 +451,8 @@ private final class PreviewMemoryRepository: CapriceRepository {
 
 @MainActor
 private final class PreviewProfileVoteRepository: VoteRepository {
+    func castVote(_ vote: Vote) async throws -> Vote { vote }
+    func getUserVote(capriceID: String, voterID: String) async throws -> Vote? { nil }
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }
 

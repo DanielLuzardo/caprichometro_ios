@@ -10,6 +10,16 @@ import FirebaseFirestore
 
 @MainActor
 enum CapriceComposition {
+    static func makeActivePollViewModel(caprice: Caprice) -> ActivePollViewModel {
+        let repository = FirestoreVoteRepository()
+        return ActivePollViewModel(
+            caprice: caprice,
+            repository: repository,
+            castVoteUseCase: CastVoteUseCase(repository: repository),
+            currentUserIDProvider: { Auth.auth().currentUser?.uid }
+        )
+    }
+
     static func makeViewModel() -> CreateCapriceViewModel {
         let auth = Auth.auth()
         let database = Firestore.firestore()

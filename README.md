@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. La escucha en tiempo real y los resultados siguen pendientes.
+
 - Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento; la cabecera carga «Hice caso» al entrar al perfil.
 - Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
 - Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra caprichos propios con todos sus votos, bloqueos salientes, amistades, perfil, reserva del username y cuenta de Auth.
@@ -36,7 +38,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones se muestran como texto: emitir votos y la pantalla de resultados siguen pendientes, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
+El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. La escucha de votos en tiempo real, las barras y la pantalla de resultados siguen pendientes, junto con recuperación automática de la pantalla activa al reiniciar la app. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos ya abren el capricho concreto; las pantallas de resultados siguen pendientes.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -130,6 +132,16 @@ Caprichometro/
 5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
 6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; en cero muestra «Votación cerrada» sin generar resultados.
 
+### Guardar un voto — primer paso de votación
+
+1. `ActivePollView` conserva la pregunta, foto y cuenta atrás; sus dos opciones llaman a `ActivePollViewModel`. Antes de habilitarlas consulta el voto propio con `getUserVote`, usando el UID de sesión. Si ya existe, marca su opción y desactiva ambas. Los errores de lectura ofrecen reintento y no se interpretan como ausencia de voto.
+2. `CastVoteUseCase` rechaza UID/ID vacíos, autor votando su capricho, opciones distintas de 1/2 y plazos vencidos. Utiliza `VoteRepository.castVote` y devuelve el voto confirmado por el repositorio.
+3. `FirestoreVoteRepository` usa una transacción sobre `caprices/{capriceID}/votes/{UID}`. Lee el capricho actual, el voto previo, la amistad aceptada y ambos bloqueos antes de escribir. Comprueba de nuevo la sesión y la hora antes de la escritura. Un voto existente se devuelve sin cambiar su opción; el ID fijo por sí solo no garantiza esa conservación.
+4. El documento conserva el formato Android: `option` entero 1/2, `voterId` y `timestamp` numérico en milisegundos. Las lecturas puntuales y Estadísticas siguen siendo compatibles. Android `057fad1` usa `set` en la misma ruta; el guardado iOS añade la transacción sin cambiar esos campos.
+5. La vista muestra progreso y solo marca el voto al recibir confirmación. Desactiva duplicados y opciones al cerrar el plazo. Descarta respuestas canceladas o de otra cuenta; las previews existentes usan un repositorio ficticio y no inicializan Firebase. No se añaden dependencias ni cambios de reglas. Las comprobaciones de elegibilidad son del cliente; no se ha desplegado una política nueva de servidor.
+
+No se incluyen aún barras/porcentajes en vivo, listeners, pantalla de resultados ni distintivos de veredicto en recuerdos.
+
 ### Foto opcional
 
 1. El botón «Elegir foto» o «Cambiar foto» ofrece «Hacer foto» y «Elegir de la galería». `PhotosPicker` mantiene la selección desde la fototeca.
@@ -154,7 +166,7 @@ La presentación sigue el perfil Android: fondo `#0D0D0D`, acento `#B8E636`, má
 6. La sección Recuerdos usa `LazyVGrid` de tres columnas y `ProfileMemoryCard`. Las fotos se recortan dentro de la tarjeta; sin foto muestra un fondo e icono por tipo, pregunta y opciones. `TimelineView` recalcula Activa/Cerrada cada minuto sin consultar Firestore.
 7. `NavigationLink(value:)` y `navigationDestination(for:)` abren `ActivePollView` con el capricho seleccionado, incluidas sus fotos y su fecha original. Los cerrados se ven en el mismo detalle, con `00:00`; los resultados reales siguen pendientes.
 
-Siguen pendientes los distintivos de veredicto en los recuerdos, emitir votos y la pantalla de resultados. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
+Siguen pendientes los distintivos de veredicto en los recuerdos, la escucha de votos en tiempo real y la pantalla de resultados. No se añade otra escucha de amistades, un campo de recuerdo ni una colección nueva; los recuerdos son los caprichos existentes.
 
 ### Estadísticas del perfil
 
@@ -167,7 +179,7 @@ Siguen pendientes los distintivos de veredicto en los recuerdos, emitir votos y 
 Con dudas cerradas sin votos, el porcentaje es `0 %`; sin dudas cerradas, la cabecera conserva `—`. Los votos existentes en Firebase, incluidos los creados desde Android, pueden dar un porcentaje distinto de cero aunque iOS todavía no permita votar. Un fallo de lectura se muestra como error y no se convierte en cero.
 6. Las cargas tienen progreso/error/reintento, control de versión, UID de sesión, propietario visitado y cancelación al salir. Si falla un refresco se conserva el resultado anterior, con su mensaje de error; un fallo inicial no se representa como 0 %. «Ver todas» sigue siendo texto visual, como Android.
 
-Este bloque solo lee votos existentes, también emitidos desde Android. No añade emisión, escucha de votos en tiempo real, resultados del poll, nuevas colecciones, índices o reglas. Las opciones de `ActivePollView` siguen siendo informativas.
+Estadísticas solo lee votos existentes, emitidos desde Android o iOS. Su flujo no añade escrituras ni listeners. La emisión puntual desde `ActivePollView` se describe en el apartado de votación; la escucha en tiempo real y los resultados del poll siguen pendientes.
 
 ### Biografía en Firestore
 
@@ -275,6 +287,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 8 de noviembre de 2026 compiló el guardado de votos con SDK 27.2 para iOS Simulator arm64, sin simulador ni Canvas. Un ejecutable temporal superó 40 comprobaciones con repositorios ficticios sobre validaciones, UID, recuperación, confirmación de guardado, error/reintento, duplicados, voto de otro dispositivo, plazo, cancelación y cambios de cuenta. Otro ejecutable mantuvo las 42 comprobaciones de Estadísticas tras ampliar el puerto. No se ejecutaron suites XCTest ni se escribieron datos reales en Firebase. Transacción, permisos, concurrencia real y prueba completa iOS/Android quedan pendientes con cuentas de prueba en iPhone.
 
 - El 8 de noviembre de 2026 compiló la carga automática de «Hice caso» con SDK 27.2 para iOS Simulator arm64, sin simulador ni Canvas. Un ejecutable temporal superó 42 comprobaciones con repositorios ficticios, incluidas carga inicial, cabecera disponible sin abrir Estadísticas, votos/no votos, ausencia de dudas cerradas, reutilización de consultas en marcha, caché/refresco, errores, perfil visitante, cancelación y cambios de sesión. No hubo acceso a Firebase real ni ejecución de suites XCTest. Queda comprobar en iPhone la cabecera al entrar y la lectura real de votos existentes.
 
