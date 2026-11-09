@@ -9,6 +9,8 @@ struct CapriceImageView: View {
 
     private let source: Source
     private let contentMode: ContentMode
+    private let zoomScale: Binding<CGFloat>?
+    private let onCloseZoom: (() -> Void)?
     @State private var image: UIImage?
     @State private var hasFailed = false
     @State private var loadedSource: Source?
@@ -16,21 +18,30 @@ struct CapriceImageView: View {
     init(data: Data) {
         source = .data(data)
         contentMode = .fit
+        zoomScale = nil
+        onCloseZoom = nil
     }
 
-    init(imageURL: String, contentMode: ContentMode = .fit) {
+    init(imageURL: String, contentMode: ContentMode = .fit,
+         zoomScale: Binding<CGFloat>? = nil, onCloseZoom: (() -> Void)? = nil) {
         source = .location(imageURL)
         self.contentMode = contentMode
+        self.zoomScale = zoomScale
+        self.onCloseZoom = onCloseZoom
     }
 
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: contentMode)
-                    .frame(maxWidth: .infinity, maxHeight: contentMode == .fill ? .infinity : 240)
-                    .accessibilityLabel("Foto del capricho")
+                if let zoomScale {
+                    ZoomableImageView(image: image, zoomScale: zoomScale, onClose: onCloseZoom ?? {})
+                } else {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .frame(maxWidth: .infinity, maxHeight: contentMode == .fill ? .infinity : 240)
+                        .accessibilityLabel("Foto del capricho")
+                }
             } else if hasFailed {
                 if contentMode == .fill {
                     Image(systemName: "exclamationmark.triangle")
@@ -52,7 +63,7 @@ struct CapriceImageView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: contentMode == .fill ? 0 : 120)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: zoomScale == nil ? 12 : 0))
         .task(id: source) {
             await loadImage()
         }

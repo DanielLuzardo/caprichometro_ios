@@ -7,6 +7,7 @@ struct ResultView: View {
     let hasAccess: Bool
     let canOpenAuthorProfile: Bool
     let onOpenAuthorProfile: () -> Void
+    let onOpenPhoto: () -> Void
     let onClose: () -> Void
     let onRetry: () -> Void
 
@@ -144,10 +145,14 @@ struct ResultView: View {
     private var questionCard: some View {
         VStack(spacing: 12) {
             if !caprice.imageURL.isEmpty {
-                CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
-                    .frame(height: 200)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                Button(action: onOpenPhoto) {
+                    CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                        .frame(height: 200)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ampliar foto del capricho")
             }
             Text(caprice.type)
                 .font(.system(size: 12, weight: .bold))

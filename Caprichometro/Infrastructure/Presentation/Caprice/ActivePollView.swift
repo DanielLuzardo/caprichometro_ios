@@ -8,6 +8,7 @@ struct ActivePollView: View {
     let onReturnHome: (() -> Void)?
     @State private var viewModel: ActivePollViewModel
     @State private var showsResult: Bool
+    @State private var showsPhoto = false
     @Environment(\.dismiss) private var dismiss
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
@@ -71,7 +72,7 @@ struct ActivePollView: View {
     }
 
     var body: some View {
-        Group {
+        ZStack {
             if showsResult {
                 ResultView(
                     caprice: caprice,
@@ -80,12 +81,16 @@ struct ActivePollView: View {
                     hasAccess: canAccessVotes,
                     canOpenAuthorProfile: !viewModel.isAuthor && canAccessVotes,
                     onOpenAuthorProfile: { selectedAuthorID = caprice.userID },
+                    onOpenPhoto: { showsPhoto = true },
                     onClose: closeResult,
                     onRetry: { observationRetryVersion += 1 }
                 )
             } else {
                 pollContent
             }
+        }
+        .fullScreenCover(isPresented: $showsPhoto) {
+            FullScreenImageViewer(imageURL: caprice.imageURL)
         }
         .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
         .navigationBarTitleDisplayMode(.inline)
@@ -135,7 +140,13 @@ struct ActivePollView: View {
                 }
 
                 if !caprice.imageURL.isEmpty {
-                    Section("Foto") { CapriceImageView(imageURL: caprice.imageURL) }
+                    Section("Foto") {
+                        Button { showsPhoto = true } label: {
+                            CapriceImageView(imageURL: caprice.imageURL)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ampliar foto del capricho")
+                    }
                 }
 
                 Section("Opciones") {
