@@ -20,7 +20,8 @@ final class ActivePollViewModel {
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
     private let currentUserIDProvider: @MainActor () -> String?
-    @ObservationIgnored private var loadedUserID: String?
+    // pollState depende de este UID: sus cambios deben actualizar la vista.
+    private var loadedUserID: String?
     @ObservationIgnored private var loadVersion = 0
     @ObservationIgnored private var observationVersion = 0
     @ObservationIgnored private var observedUserID: String?
@@ -48,11 +49,26 @@ final class ActivePollViewModel {
         return calculateVerdictUseCase.execute(caprice: caprice, votes: votes)
     }
 
+    func pollState(at date: Date) -> PollState? {
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else { return nil }
+        let remaining = max(0, caprice.expirationTimestamp - Int64(date.timeIntervalSince1970 * 1_000))
+        let summary = loadedUserID == userID && hasLoadedVotes ? voteSummary : nil
+        if remaining == 0 {
+            return .expired(verdict: summary == nil ? nil : verdict)
+        }
+        if userID == caprice.userID {
+            return .author(remainingMillis: remaining, summary: summary)
+        }
+        guard loadedUserID == userID, hasLoadedVote else { return nil }
+        if let userVote {
+            return .voted(selectedOption: userVote.option, remainingMillis: remaining, summary: summary)
+        }
+        return .active(remainingMillis: remaining)
+    }
+
     func canShowPercentages(at date: Date) -> Bool {
-        guard let userID = currentUserIDProvider(), !userID.isEmpty,
-              loadedUserID == userID else { return false }
-        return isAuthor || userVote != nil
-            || Int64(date.timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp
+        guard let userID = currentUserIDProvider(), loadedUserID == userID else { return false }
+        return pollState(at: date)?.allowsPercentages == true
     }
 
     func observeVotes() async {
@@ -134,10 +150,7 @@ final class ActivePollViewModel {
     deinit { observationTask?.cancel() }
 
     func canVote(at date: Date) -> Bool {
-        guard let userID = currentUserIDProvider(), !userID.isEmpty else { return false }
-        return loadedUserID == userID && hasLoadedVote && userVote == nil
-            && !isLoadingVote && !isCastingVote && userID != caprice.userID
-            && Int64(date.timeIntervalSince1970 * 1_000) < caprice.expirationTimestamp
+        pollState(at: date)?.allowsVoting == true && !isLoadingVote && !isCastingVote
     }
 
     func loadVote() async {

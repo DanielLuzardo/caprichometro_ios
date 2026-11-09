@@ -15,6 +15,7 @@ struct ResultView: View {
     private let secondary = Color(red: 170 / 255, green: 170 / 255, blue: 170 / 255)
 
     var body: some View {
+        let verdict = viewModel.pollState(at: Date())?.verdict
         VStack(spacing: 0) {
             header
             ScrollView {
@@ -34,7 +35,7 @@ struct ResultView: View {
                             .padding(.vertical, 6)
                             .background(Color(white: 0.1), in: Capsule())
 
-                        if let verdict = viewModel.verdict {
+                        if let verdict {
                             VStack(spacing: 8) {
                                 Text(headline(for: verdict))
                                     .font(.system(size: 30, weight: .bold))
@@ -50,7 +51,7 @@ struct ResultView: View {
 
                         questionCard
 
-                        if let verdict = viewModel.verdict {
+                        if let verdict {
                             VStack(spacing: 12) {
                                 resultOption(caprice.answer1, number: 1, verdict: verdict)
                                 resultOption(caprice.answer2, number: 2, verdict: verdict)
@@ -73,7 +74,7 @@ struct ResultView: View {
                         if let message = viewModel.votesErrorMessage {
                             VStack(spacing: 10) {
                                 Text(message).font(.subheadline).foregroundStyle(.red)
-                                if viewModel.verdict != nil {
+                                if verdict != nil {
                                     Text("Se muestra el último recuento recibido.")
                                         .font(.caption).foregroundStyle(secondary)
                                 }

@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Estados de votación con `PollState`, siguiendo Android: activa, votada, autor y cerrada. El ViewModel resuelve la fase desde sesión, voto, datos confirmados y fecha; las vistas la utilizan para opciones, porcentajes, cuenta atrás y resultados.
+
 - Veredictos en Recuerdos propios y de amigos: reloj si siguen activos, círculo verde con check si gana la primera opción y rojo con cruz si gana la segunda. Empate o ausencia de votos no muestran marca de ganador. Reutilizan la lectura de Estadísticas, con carga y reintento.
 
 - Pantalla «El veredicto», siguiendo Android: pregunta, foto opcional, ganador con trofeo, empate o ausencia de votos y desglose real. Se abre al terminar los cinco minutos y directamente al entrar en un capricho cerrado; permite volver y abrir el perfil del autor amigo.
@@ -167,7 +169,17 @@ Las previews usan flujos ficticios. No se cambian dependencias, reglas ni contra
 5. `ResultView` reproduce el fondo oscuro y lima de Android: cabecera «El veredicto», inicial del autor, etiqueta cerrada, pregunta/foto y opciones con barras, cantidades y porcentajes. Destaca al ganador con «🏆 GANADOR»; empate y cero votos tienen mensajes propios. Título/avatar abren el perfil del autor amigo conservando las comprobaciones de amistad.
 6. La flecha y «Volver con mis amigos» cierran el detalle. Desde Crear limpian `createdCaprice` y seleccionan Inicio mediante el callback de `LoggedInView`; desde feed/recuerdos vuelven a la pantalla anterior y desde un aviso cierran su presentación. `ActivePollView` controla su barra de navegación para no duplicar la cabecera.
 
-No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de Recuerdos se calculan mediante el flujo de perfil descrito debajo. El visor de fotos con zoom y el patrón completo `PollState` siguen pendientes. La navegación y el diseño se comprobarán en iPhone.
+No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de Recuerdos se calculan mediante el flujo de perfil descrito debajo. El visor de fotos con zoom sigue pendiente. `PollState` se incorpora en el apartado siguiente.
+
+### Estados de votación (`PollState`)
+
+`Domain/Voting/PollState.swift` define un enum de valor con cuatro casos, como Android: `active(remainingMillis:)`, `voted(selectedOption:remainingMillis:summary:)`, `author(remainingMillis:summary:)` y `expired(verdict:)`. Sus propiedades exponen tiempo, selección, resumen, veredicto y permisos de presentación; no importa Firebase ni SwiftUI.
+
+`ActivePollViewModel.pollState(at:)` resuelve primero el vencimiento, después autor, voto propio y finalmente activa. Sin sesión devuelve `nil`; mientras falta comprobar el voto propio no asigna activa/votada. Un resumen o veredicto `nil` indica que aún no hay datos confirmados, para no inventar cero votos. El estado se deriva de los datos existentes y del reloj recibido; no se añade otro temporizador o listener.
+
+`canVote` delega la fase en `allowsVoting` y mantiene el bloqueo durante carga/guardado. `ActivePollView` usa el estado para el mensaje, la selección, los porcentajes y la cuenta atrás; el contador total sigue disponible antes de votar, como Android. `ResultView` recibe el veredicto desde `expired`. Las cargas, errores, reintentos, controles de acceso y transición de 1,2 segundos se conservan por separado. No cambia el esquema de Firestore.
+
+`loadedUserID` es observable porque `pollState(at:)` depende de él. Excluirlo con `@ObservationIgnored` impedía que `ResultView` se invalidara al recibir el primer snapshot de un capricho ya cerrado: el modelo calculaba el ganador pero la vista seguía cargando. Se reprodujo con `withObservationTracking` (0 invalidaciones antes, 1 después) y se añadió ese caso a la regresión.
 
 ### Foto opcional
 
@@ -317,6 +329,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 9 de noviembre de 2026 compiló `PollState` para iOS Simulator arm64 con SDK 27.2, sin abrir simulador/Canvas. Pasaron 76 comprobaciones temporales con flujos ficticios: las 46 de votos/veredicto existentes y 30 de estados/observación, fecha exacta de cierre, selección, carga sin cifras ficticias, sesión, errores y ausencia de listeners adicionales. No se ejecutaron suites XCTest ni se accedió a Firebase real; las suites de votación dentro del repo siguen siendo una tarea independiente.
 
 - El 8 de noviembre de 2026 compilaron los veredictos de Recuerdos con SDK 27.2 para iOS Simulator arm64, sin simulador/Canvas. Un ejecutable temporal superó 69 comprobaciones de recuerdos/Estadísticas con repositorios ficticios: las 42 anteriores más 27 sobre resultados por ID, mayorías, empate, cero votos, perfil visitante, carga compartida, errores/reintento, cierre, límite 50, cancelación y respuestas antiguas. No se ejecutaron suites XCTest ni se accedió a Firebase real. Pendiente revisar en iPhone los círculos sobre tarjetas con/sin foto, la transición tras cierre, el cambio de pestaña y la apertura de resultados.
 

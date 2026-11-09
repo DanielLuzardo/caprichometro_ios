@@ -54,9 +54,12 @@ struct ActivePollView: View {
         )
     }
 
-    private var activeMessage: String {
-        if viewModel.isAuthor { return "Tus amigos están votando en directo." }
-        return viewModel.userVote == nil ? "Elige una de las dos opciones." : "¡Ya has votado! Esperando a los demás."
+    private func activeMessage(for state: PollState?) -> String {
+        switch state {
+        case .author: "Tus amigos están votando en directo."
+        case .voted: "¡Ya has votado! Esperando a los demás."
+        default: "Elige una de las dos opciones."
+        }
     }
 
     private var publicationDate: Date {
@@ -116,6 +119,7 @@ struct ActivePollView: View {
 
     private var pollContent: some View {
         TimelineView(.periodic(from: publicationDate, by: 1)) { context in
+            let state = viewModel.pollState(at: context.date)
             Form {
                 Section("Pregunta") {
                     if let authorUsername {
@@ -135,8 +139,8 @@ struct ActivePollView: View {
                 }
 
                 Section("Opciones") {
-                    option(caprice.answer1, number: 1, at: context.date)
-                    option(caprice.answer2, number: 2, at: context.date)
+                    option(caprice.answer1, number: 1, state: state, at: context.date)
+                    option(caprice.answer2, number: 2, state: state, at: context.date)
 
                     if viewModel.isLoadingVote {
                         ProgressView("Comprobando tu voto…")
@@ -155,11 +159,12 @@ struct ActivePollView: View {
                                 .disabled(viewModel.isLoadingVote || viewModel.isCastingVote)
                         }
                     }
-                    if canAccessVotes { liveVoteStatus(at: context.date) }
+                    if canAccessVotes { liveVoteStatus(state: state) }
                 }
 
                 Section("Estado") {
-                    let seconds = remainingSeconds(at: context.date)
+                    let seconds = state.map { Int((Double($0.remainingMillis) / 1_000).rounded(.up)) }
+                        ?? remainingSeconds(at: context.date)
                     VStack(spacing: 12) {
                         Text(seconds > 0 ? "Votación en curso" : "Votación cerrada")
                             .font(.headline)
@@ -167,7 +172,7 @@ struct ActivePollView: View {
                             .font(.system(size: 48, weight: .bold, design: .rounded))
                             .monospacedDigit()
                         Text(seconds > 0
-                            ? activeMessage
+                            ? activeMessage(for: state)
                             : "Cerró el \(expirationDate.formatted(date: .abbreviated, time: .shortened)).")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -199,15 +204,14 @@ struct ActivePollView: View {
         }
     }
 
-    private func option(_ title: String, number: Int, at date: Date) -> some View {
-        let showPercentage = canAccessVotes && viewModel.canShowPercentages(at: date) && viewModel.hasLoadedVotes
-        let summary = viewModel.voteSummary
+    private func option(_ title: String, number: Int, state: PollState?, at date: Date) -> some View {
+        let summary = canAccessVotes && state?.allowsPercentages == true ? state?.summary : nil
         return PollOptionCard(
             label: number == 1 ? "A" : "B",
             text: title,
-            percentage: showPercentage ? summary.percentage(for: number) : nil,
-            voteCount: showPercentage ? summary.count(for: number) : nil,
-            isSelected: viewModel.userVote?.option == number,
+            percentage: summary?.percentage(for: number),
+            voteCount: summary?.count(for: number),
+            isSelected: (state?.selectedOption ?? viewModel.userVote?.option) == number,
             isWinner: false,
             canVote: requestedOption == nil && viewModel.canVote(at: date) && canAccessVotes,
             action: { requestedOption = number }
@@ -217,7 +221,7 @@ struct ActivePollView: View {
         .listRowSeparator(.hidden)
     }
 
-    private func liveVoteStatus(at date: Date) -> some View {
+    private func liveVoteStatus(state: PollState?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if viewModel.isLoadingVotes && !viewModel.hasLoadedVotes {
                 ProgressView("Conectando los votos…")
@@ -226,7 +230,7 @@ struct ActivePollView: View {
                 Text(total == 0 ? "Todavía no hay votos de amigos"
                     : total == 1 ? "1 amigo ha opinado" : "\(total) amigos han opinado")
                     .font(.subheadline.bold())
-                Text(viewModel.canShowPercentages(at: date)
+                Text(state?.allowsPercentages == true
                     ? "Los votos se actualizan en directo."
                     : "Vota para ver los porcentajes de tus amigos.")
                     .font(.caption)
