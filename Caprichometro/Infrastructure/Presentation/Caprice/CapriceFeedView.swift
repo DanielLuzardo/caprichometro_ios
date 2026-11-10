@@ -16,6 +16,15 @@ struct CapriceFeedView: View {
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
 
+    private struct FeedLoadID: Hashable {
+        let userID: String?
+        let friendIDs: [String]
+    }
+
+    private var feedLoadID: FeedLoadID {
+        FeedLoadID(userID: viewModel.currentUserID, friendIDs: friendships.friends.map(\.id).sorted())
+    }
+
     private struct PollRoute: Hashable {
         let caprice: Caprice
         let authorUsername: String
@@ -169,8 +178,8 @@ struct CapriceFeedView: View {
                 self.selectedFriendID = nil
             }
         }
-        .task {
-            await viewModel.load()
+        .task(id: feedLoadID) {
+            await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
         }
         .refreshable {
             await viewModel.load()

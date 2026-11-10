@@ -15,6 +15,12 @@ final class CapriceFeedViewModel {
     private(set) var items: [CapriceFeedItem] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private(set) var hasLoadedFeed = false
+    var currentUserID: String? { currentUserIDProvider() }
+
+    @ObservationIgnored private var loadedUserID: String?
+    @ObservationIgnored private var loadedFriendIDs: [String] = []
+    @ObservationIgnored private var requestedFriendIDs: [String] = []
 
     private let getFriendsCapricesUseCase: GetFriendsCapricesUseCase
     private let currentUserIDProvider: @MainActor () -> String?
@@ -30,17 +36,40 @@ final class CapriceFeedViewModel {
         self.currentUserIDProvider = currentUserIDProvider
     }
 
+    func loadIfNeeded(friendIDs: [String] = []) async {
+        let friendIDs = Array(Set(friendIDs)).sorted()
+        requestedFriendIDs = friendIDs
+        if hasLoadedFeed, loadedUserID == currentUserIDProvider(), loadedFriendIDs == friendIDs {
+            return
+        }
+        // No conservar tarjetas de amistades eliminadas mientras llega la nueva carga.
+        if loadedUserID != currentUserIDProvider() || loadedFriendIDs != friendIDs {
+            items = []
+            hasLoadedFeed = false
+        }
+        await load()
+    }
+
+    // El refresco manual y Reintentar siempre vuelven a consultar.
     func load() async {
         loadVersion += 1
         let currentVersion = loadVersion
 
-        guard let userID = currentUserIDProvider() else {
+        let friendIDs = requestedFriendIDs
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else {
+            loadedUserID = nil
+            loadedFriendIDs = []
+            hasLoadedFeed = false
             items = []
             isLoading = false
             errorMessage = "Inicia sesión para ver los caprichos."
             return
         }
 
+        if loadedUserID != userID {
+            items = []
+            hasLoadedFeed = false
+        }
         isLoading = true
         errorMessage = nil
 
@@ -64,6 +93,9 @@ final class CapriceFeedViewModel {
             }
 
             items = loadedItems
+            loadedUserID = userID
+            loadedFriendIDs = friendIDs
+            hasLoadedFeed = true
         } catch is CancellationError {
             // Una carga cancelada no se muestra como error.
         } catch {

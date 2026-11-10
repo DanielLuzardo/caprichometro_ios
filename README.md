@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Carga optimizada como Android: consulta simple por `userId` y orden local, hasta cuatro consultas de caprichos concurrentes, caché de perfiles del feed durante 60 segundos y reutilización al volver a Inicio. El refresco manual vuelve a consultar y los cambios de cuenta/amigos invalidan el feed.
+
 - Tests permanentes de votación dentro de `CaprichometroTests`: 18 de casos de uso/cálculo y 15 del ViewModel. Cubren los siete escenarios de Android y las regresiones de estados, escucha y veredictos cerrados de iOS; usan datos en memoria y un reloj fijo.
 
 - Visor de fotos a pantalla completa desde el feed, votación y resultados: pellizco de 1× a 4,5×, arrastre, doble toque para ampliar a 2,5× o restablecer, botón de cierre y diseño oscuro como Android.
@@ -50,7 +52,7 @@
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; al cerrar muestra el veredicto. Sigue pendiente recuperar automáticamente la pantalla activa al reiniciar sin pulsar un aviso. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos abren el capricho concreto, directamente en resultados si ya ha cerrado.
+El feed se consulta al cargar por primera vez, actualizar manualmente o cambiar los amigos/cuenta. Volver a Inicio reutiliza la última carga correcta, incluso si estaba vacía. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; al cerrar muestra el veredicto. Sigue pendiente recuperar automáticamente la pantalla activa al reiniciar sin pulsar un aviso. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos abren el capricho concreto, directamente en resultados si ya ha cerrado.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -290,6 +292,20 @@ La tarea de la vista reutiliza `FriendRequestsViewModel.removeFriend` o `blockUs
 
 Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen tiene su propio botón para abrir el visor con zoom; pregunta y opciones conservan la apertura del poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
 
+### Optimización de las lecturas de caprichos
+
+`FirestoreCapriceRepository.getCaprices` consulta solo `userId`, decodifica los resultados, ordena por `timestamp` descendente y después aplica el límite. Como Android `develop` `2b5dc13`, esa lectura puntual no necesita el índice compuesto de usuario/fecha. Devuelve los más recientes para feed, Recuerdos y recuperación del último aviso; las escuchas de avisos mantienen su consulta anterior.
+
+**Coste del enfoque:** se leen todos los documentos del propietario antes de recortar a 20, 50 o 1. No reduce las lecturas de esa consulta; con historiales grandes habrá que valorar una consulta indexada/paginada. No se ha medido una mejora de tiempo contra Firebase real.
+
+`GetFriendsCapricesUseCase` combina las consultas con `withThrowingTaskGroup`, hasta cuatro en vuelo. Al terminar una inicia la siguiente; después ordena todos los resultados y conserva los 20 más recientes. Las cancelaciones se propagan y los errores continúan mostrándose, sin convertir un fallo de permisos/red en un feed vacío. Los modelos inmutables `Caprice`, `UserProfile` y `CapriceFeedItem` son `Sendable`.
+
+`CachedUserProfileRepository` envuelve el repositorio Firestore solo en la composición del feed: guarda perfiles por UID en memoria durante 60 segundos y descarta la caché al cambiar de cuenta. No guarda perfiles ausentes ni fallos. Las escrituras delegadas actualizan o invalidan la entrada; una respuesta antigua no rellena la caché después de una invalidación. Las comprobaciones de amistad/bloqueo siguen consultando su repositorio.
+
+`CapriceFeedViewModel.loadIfNeeded` conserva la última carga correcta por cuenta y lista de amigos; `load` fuerza un refresco. La tarea de `CapriceFeedView` depende de esas identidades. Un cambio de amistades elimina las tarjetas anteriores antes de consultar; una carga fallida/cancelada puede reintentarse. No se cambia el diseño de la pantalla ni se añade una escucha de caprichos al feed. La recuperación de avisos ya consultaba amigos concurrentemente y se conserva.
+
+Se añaden 19 tests permanentes: `GetFriendsCapricesUseCaseTests` (5), `CapriceFeedViewModelTests` (7) y `CachedUserProfileRepositoryTests` (7), con dobles en `CapriceLoadingTestDoubles.swift`.
+
 ### Notificaciones locales
 
 1. Tras guardar, el ViewModel llama a `ScheduleCapriceNotificationsUseCase` con el capricho completo.
@@ -353,6 +369,8 @@ Los tests son programas pequeños que ejecutan una situación conocida y comprue
 Los tres archivos pertenecen a `CaprichometroTests` por la carpeta sincronizada del proyecto; no añaden dependencias ni cambian el target de la app. Para ejecutarlos en Xcode, abre `Caprichometro.xcodeproj`, selecciona el esquema `Caprichometro` y un destino de pruebas, y pulsa **Product > Test (`⌘U`)**. En el navegador de tests (`⌘6`) puedes ejecutar una suite o un caso por separado.
 
 ## Verificación de los últimos cambios
+
+- El 10 de noviembre de 2026 compiló la optimización con `build-for-testing`, esquema `Caprichometro`, SDK 27.2, arm64 y destino genérico iOS Simulator, sin firma ni arranque de simulador/Canvas. Los mismos fuentes de producción/test se ejecutaron en un runner SwiftPM temporal para macOS: **69 XCTest superados, 0 fallos** (19 nuevos y 50 anteriores), más el ejemplo inicial de Swift Testing. Las pruebas verifican concurrencia máxima, orden/límite global, cancelación, errores, caché, cambios de sesión/amigos y refresco. La consulta real del SDK se revisó en código; no se accedió a Firebase ni se midió latencia real.
 
 - El 10 de noviembre de 2026 se añadieron 33 tests permanentes de votación. `build-for-testing` del esquema `Caprichometro` compiló el target real `CaprichometroTests` para iOS Simulator arm64, SDK 27.2. Un runner temporal SwiftPM en macOS ejecutó sin modificar los mismos archivos de tests y el código puro de dominio/aplicación más los ViewModels: **50 XCTest superados, 0 fallos** (33 nuevos y 17 existentes). El ejemplo inicial de Swift Testing también pasó. No se arrancó simulador/Canvas ni se accedió a Firebase. El runner queda fuera del repo; los tests sí se versionan dentro del proyecto.
 

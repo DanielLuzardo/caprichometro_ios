@@ -6,7 +6,7 @@
 //
 
 
-struct CapriceFeedItem: Identifiable {
+struct CapriceFeedItem: Identifiable, Sendable {
     let caprice: Caprice
     let author: UserProfile
 

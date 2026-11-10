@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct UserProfile: Equatable, Identifiable {
+struct UserProfile: Equatable, Identifiable, Sendable {
     let id: String
     let username: String
     let createdAt: Date

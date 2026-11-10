@@ -5,7 +5,7 @@
 //  Created by Danii on 24/10/2026.
 //
 
-struct Caprice: Identifiable, Hashable {
+struct Caprice: Identifiable, Hashable, Sendable {
     let id: String
     let userID: String
     let type: String

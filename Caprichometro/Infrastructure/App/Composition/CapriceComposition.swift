@@ -102,7 +102,10 @@ enum CapriceComposition {
 
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
             friendshipRepository: FirestoreFriendshipRepository(),
-            userProfileRepository: FirestoreUserProfileRepository()
+            userProfileRepository: CachedUserProfileRepository(
+                repository: FirestoreUserProfileRepository(),
+                currentUserIDProvider: { auth.currentUser?.uid }
+            )
         )
 
         let getFriendsCapricesUseCase = GetFriendsCapricesUseCase(

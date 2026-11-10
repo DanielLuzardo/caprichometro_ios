@@ -81,14 +81,16 @@ final class FirestoreCapriceRepository: CapriceRepository {
         userID: String,
         limit: Int
     ) async throws -> [Caprice] {
+        guard limit > 0 else { return [] }
+        try Task.checkCancellation()
+        // Como Android: consulta simple, sin índice compuesto de usuario + fecha.
         let snapshot = try await database
             .collection("caprices")
             .whereField("userId", isEqualTo: userID)
-            .order(by: "timestamp", descending: true)
-            .limit(to: limit)
             .getDocuments(source: readSource)
+        try Task.checkCancellation()
 
-        return snapshot.documents.map { document in
+        let caprices = snapshot.documents.map { document in
             let data = document.data()
 
             return Caprice(
@@ -102,5 +104,10 @@ final class FirestoreCapriceRepository: CapriceRepository {
                 imageURL: data["imageUrl"] as? String ?? ""
             )
         }
+        // El límite se aplica después de ordenar, para conservar los más recientes.
+        return Array(caprices.sorted {
+            if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
+            return $0.id < $1.id
+        }.prefix(limit))
     }
 }
