@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Tests permanentes de votación dentro de `CaprichometroTests`: 18 de casos de uso/cálculo y 15 del ViewModel. Cubren los siete escenarios de Android y las regresiones de estados, escucha y veredictos cerrados de iOS; usan datos en memoria y un reloj fijo.
+
 - Visor de fotos a pantalla completa desde el feed, votación y resultados: pellizco de 1× a 4,5×, arrastre, doble toque para ampliar a 2,5× o restablecer, botón de cierre y diseño oscuro como Android.
 
 - Estados de votación con `PollState`, siguiendo Android: activa, votada, autor y cerrada. El ViewModel resuelve la fase desde sesión, voto, datos confirmados y fecha; las vistas la utilizan para opciones, porcentajes, cuenta atrás y resultados.
@@ -340,13 +342,25 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Firebase Authentication con correo y contraseña activado. Para Google Sign-In, también se necesita habilitar Google y configurar su esquema URL.
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
+## 🧪 Tests de votación
+
+Los tests son programas pequeños que ejecutan una situación conocida y comprueban el resultado esperado. Por ejemplo: el autor intenta votar y recibe `ownCaprice`; dos opciones con un voto cada una producen un empate. No requieren crear usuarios ni votos reales en Firebase.
+
+- `CaprichometroTests/VotingUseCasesTests.swift`: 18 tests sobre guardado válido, autor, sesión, opciones, plazo exacto de cinco minutos, errores, snapshots, mayorías, porcentajes, empate y ausencia de votos.
+- `CaprichometroTests/ActivePollViewModelTests.swift`: 15 tests sobre carga/restauración, cuatro estados de `PollState`, visibilidad de porcentajes, reintento, doble pulsación, actualizaciones, cancelación, cambio de cuenta y la regresión que dejaba cargando veredictos antiguos.
+- `CaprichometroTests/VotingTestDoubles.swift`: repositorio y sesión ficticios, votos de ejemplo y hora fija. Sustituyen las dependencias externas mediante los protocolos del dominio; no prueban el SDK ni los permisos reales de Firestore.
+
+Los tres archivos pertenecen a `CaprichometroTests` por la carpeta sincronizada del proyecto; no añaden dependencias ni cambian el target de la app. Para ejecutarlos en Xcode, abre `Caprichometro.xcodeproj`, selecciona el esquema `Caprichometro` y un destino de pruebas, y pulsa **Product > Test (`⌘U`)**. En el navegador de tests (`⌘6`) puedes ejecutar una suite o un caso por separado.
+
 ## Verificación de los últimos cambios
+
+- El 10 de noviembre de 2026 se añadieron 33 tests permanentes de votación. `build-for-testing` del esquema `Caprichometro` compiló el target real `CaprichometroTests` para iOS Simulator arm64, SDK 27.2. Un runner temporal SwiftPM en macOS ejecutó sin modificar los mismos archivos de tests y el código puro de dominio/aplicación más los ViewModels: **50 XCTest superados, 0 fallos** (33 nuevos y 17 existentes). El ejemplo inicial de Swift Testing también pasó. No se arrancó simulador/Canvas ni se accedió a Firebase. El runner queda fuera del repo; los tests sí se versionan dentro del proyecto.
 
 - El 10 de noviembre de 2026 compiló el acceso al visor desde el feed con SDK 27.2 para iOS Simulator arm64. Se revisaron las tres rutas independientes (perfil, foto y capricho), los botones hermanos y el presentador único fuera de las filas. Se reutiliza el visor existente y no cambian consultas, campos o dependencias. No se abrió simulador/Canvas ni se ejecutaron interacciones, suites XCTest o Firebase real.
 
 - El 9 de noviembre de 2026 compiló el visor de fotos para iOS Simulator arm64 con SDK 27.2, sin abrir simulador/Canvas. Se revisaron los dos accesos, la presentación única, los límites de escala, la conservación de la misma imagen durante actualizaciones y la cancelación de callbacks al desmontar. No se ejecutaron gestos en dispositivo, suites XCTest ni operaciones en Firebase; esta revisión no se presenta como una prueba de interacción.
 
-- El 9 de noviembre de 2026 compiló `PollState` para iOS Simulator arm64 con SDK 27.2, sin abrir simulador/Canvas. Pasaron 76 comprobaciones temporales con flujos ficticios: las 46 de votos/veredicto existentes y 30 de estados/observación, fecha exacta de cierre, selección, carga sin cifras ficticias, sesión, errores y ausencia de listeners adicionales. No se ejecutaron suites XCTest ni se accedió a Firebase real; las suites de votación dentro del repo siguen siendo una tarea independiente.
+- El 9 de noviembre de 2026 compiló `PollState` para iOS Simulator arm64 con SDK 27.2, sin abrir simulador/Canvas. Pasaron 76 comprobaciones temporales con flujos ficticios: las 46 de votos/veredicto existentes y 30 de estados/observación, fecha exacta de cierre, selección, carga sin cifras ficticias, sesión, errores y ausencia de listeners adicionales. No se ejecutaron suites XCTest ni se accedió a Firebase real; las suites permanentes se incorporan el 10 de noviembre de 2026, como se describe arriba.
 
 - El 8 de noviembre de 2026 compilaron los veredictos de Recuerdos con SDK 27.2 para iOS Simulator arm64, sin simulador/Canvas. Un ejecutable temporal superó 69 comprobaciones de recuerdos/Estadísticas con repositorios ficticios: las 42 anteriores más 27 sobre resultados por ID, mayorías, empate, cero votos, perfil visitante, carga compartida, errores/reintento, cierre, límite 50, cancelación y respuestas antiguas. No se ejecutaron suites XCTest ni se accedió a Firebase real. Pendiente revisar en iPhone los círculos sobre tarjetas con/sin foto, la transición tras cierre, el cambio de pestaña y la apertura de resultados.
 
