@@ -4,7 +4,7 @@
 
 ## ✨ Últimas funciones implementadas
 
-- Visor de fotos a pantalla completa desde votación y resultados: pellizco de 1× a 4,5×, arrastre, doble toque para ampliar a 2,5× o restablecer, botón de cierre y diseño oscuro como Android. El acceso desde el feed se conectará después.
+- Visor de fotos a pantalla completa desde el feed, votación y resultados: pellizco de 1× a 4,5×, arrastre, doble toque para ampliar a 2,5× o restablecer, botón de cierre y diseño oscuro como Android.
 
 - Estados de votación con `PollState`, siguiendo Android: activa, votada, autor y cerrada. El ViewModel resuelve la fase desde sesión, voto, datos confirmados y fecha; las vistas la utilizan para opciones, porcentajes, cuenta atrás y resultados.
 
@@ -171,7 +171,7 @@ Las previews usan flujos ficticios. No se cambian dependencias, reglas ni contra
 5. `ResultView` reproduce el fondo oscuro y lima de Android: cabecera «El veredicto», inicial del autor, etiqueta cerrada, pregunta/foto y opciones con barras, cantidades y porcentajes. Destaca al ganador con «🏆 GANADOR»; empate y cero votos tienen mensajes propios. Título/avatar abren el perfil del autor amigo conservando las comprobaciones de amistad.
 6. La flecha y «Volver con mis amigos» cierran el detalle. Desde Crear limpian `createdCaprice` y seleccionan Inicio mediante el callback de `LoggedInView`; desde feed/recuerdos vuelven a la pantalla anterior y desde un aviso cierran su presentación. `ActivePollView` controla su barra de navegación para no duplicar la cabecera.
 
-No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de Recuerdos se calculan mediante el flujo de perfil descrito debajo. El visor de fotos ya está conectado en votación y resultados; su acceso desde el feed sigue pendiente. `PollState` se describe en el apartado siguiente.
+No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue recibiendo confirmaciones de la misma subcolección de votos después del cierre. Los distintivos de Recuerdos se calculan mediante el flujo de perfil descrito debajo. El visor de fotos está conectado en el feed, la votación y los resultados. `PollState` se describe en el apartado siguiente.
 
 ### Estados de votación (`PollState`)
 
@@ -194,7 +194,7 @@ No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue r
 7. El poll muestra la foto junto a la pregunta y la cuenta atrás. Quitarla o terminar de publicar limpia la selección. La carga cancelada no vuelve a colocar una foto eliminada.
 8. Las tarjetas del feed muestran la foto opcional bajo la pregunta mediante `CapriceImageView`. Los caprichos sin foto mantienen su tarjeta de texto.
 
-### Ampliar fotos en votación y resultados
+### Ampliar fotos en feed, votación y resultados
 
 1. `ActivePollView` convierte la foto en un botón y mantiene `showsPhoto`. Un único `.fullScreenCover` abre `FullScreenImageViewer`; `ResultView` solicita la misma apertura mediante `onOpenPhoto`. El contenedor del capricho es un `ZStack` estable, compartido por poll/resultados y la presentación de la foto.
 2. `FullScreenImageViewer` reproduce el fondo negro al 94 %, foto ajustada completa, cierre circular y ayuda inferior de Android. Se cierra con el botón, el gesto de escape accesible o un toque simple cuando está sin ampliar.
@@ -202,7 +202,7 @@ No se guardan resultados ni porcentajes nuevos en Firestore; la pantalla sigue r
 4. `ZoomableImageView` adapta un `UIScrollView` con `UIImageView`. UIKit maneja pellizco/paneo de 1× a 4,5×; un doble toque amplía a 2,5× sobre el punto pulsado o restaura. Ajusta y centra la imagen al cambiar el tamaño disponible. Una actualización de SwiftUI con la misma imagen no reinicia el zoom.
 5. El coordinador comunica la escala a SwiftUI para mostrar la ayuda; difiere esa actualización fuera del layout y deja de publicar al cerrar. La foto conserva su lector cancelable y no consulta Firestore. El temporizador mantiene la fecha original de cierre.
 
-La creación, el feed y los recuerdos mantienen su presentación actual. El componente queda reutilizable para conectar después el acceso desde Inicio. No se añaden paquetes, permisos, campos ni reglas.
+`CapriceFeedView` conserva una `PhotoRoute` con el ID y la imagen de la publicación pulsada. La foto tiene un botón independiente y abre el mismo visor mediante una sola `.fullScreenCover(item:)` fuera de las filas. El nickname abre el perfil; tipo, pregunta, opciones y tiempo abren el capricho. Los botones son hermanos con estilo plano, sin acciones anidadas. Creación y recuerdos mantienen su presentación actual. No se añaden paquetes, permisos, campos ni reglas.
 
 ### Perfil propio
 
@@ -283,10 +283,10 @@ La tarea de la vista reutiliza `FriendRequestsViewModel.removeFriend` o `blockUs
 1. El caso de uso obtiene amigos aceptados y no bloqueados mediante el cargador existente.
 2. Consulta hasta 20 caprichos por amigo, ordenados por `timestamp` descendente, combina las listas y conserva los 20 más recientes en total.
 3. Inicio muestra el autor, tipo, pregunta, opciones y antigüedad de publicación. Ofrece carga, lista vacía, error con reintento y actualización manual. Cada tarjeta muestra los minutos restantes o cuánto hace que cerró la votación.
-4. Pulsar el `@nickname` abre `FriendProfileView` con el UID del autor. El tipo y el contenido de la tarjeta abren el capricho mediante una ruta que conserva el modelo y el nombre del autor, aunque se refresque el feed. Son botones hermanos con estilo plano para separar ambos toques. El detalle conserva pregunta, opciones, foto y fecha de cierre originales.
+4. Pulsar el `@nickname` abre `FriendProfileView` con el UID del autor. Tipo, pregunta, opciones y tiempo abren el capricho mediante una ruta que conserva el modelo y el nombre del autor, aunque se refresque el feed. La foto abre el visor de zoom mediante otra ruta que conserva su ID e imagen. Los botones de perfil, foto y contenido son hermanos con estilo plano. El detalle conserva pregunta, opciones, foto y fecha de cierre originales.
 5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
 
-Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen forma parte del enlace al poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
+Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen tiene su propio botón para abrir el visor con zoom; pregunta y opciones conservan la apertura del poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
 
 ### Notificaciones locales
 
@@ -341,6 +341,8 @@ Android e iOS ya comprueban los bloqueos en sus clientes. Ambos permiten listar 
 - Cloud Firestore habilitado y reglas que permitan las operaciones requeridas por usuarios autenticados.
 
 ## Verificación de los últimos cambios
+
+- El 10 de noviembre de 2026 compiló el acceso al visor desde el feed con SDK 27.2 para iOS Simulator arm64. Se revisaron las tres rutas independientes (perfil, foto y capricho), los botones hermanos y el presentador único fuera de las filas. Se reutiliza el visor existente y no cambian consultas, campos o dependencias. No se abrió simulador/Canvas ni se ejecutaron interacciones, suites XCTest o Firebase real.
 
 - El 9 de noviembre de 2026 compiló el visor de fotos para iOS Simulator arm64 con SDK 27.2, sin abrir simulador/Canvas. Se revisaron los dos accesos, la presentación única, los límites de escala, la conservación de la misma imagen durante actualizaciones y la cancelación de callbacks al desmontar. No se ejecutaron gestos en dispositivo, suites XCTest ni operaciones en Firebase; esta revisión no se presenta como una prueba de interacción.
 

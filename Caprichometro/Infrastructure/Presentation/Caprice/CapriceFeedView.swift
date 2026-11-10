@@ -14,10 +14,16 @@ struct CapriceFeedView: View {
     @Environment(FriendRequestsViewModel.self) private var friendships
     @State private var selectedFriendID: String?
     @State private var selectedPoll: PollRoute?
+    @State private var selectedPhoto: PhotoRoute?
 
     private struct PollRoute: Hashable {
         let caprice: Caprice
         let authorUsername: String
+    }
+
+    private struct PhotoRoute: Identifiable {
+        let id: String
+        let imageURL: String
     }
 
 
@@ -77,15 +83,29 @@ struct CapriceFeedView: View {
                     Button {
                         openPoll(item)
                     } label: {
+                        Text(item.caprice.question)
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abrir capricho")
+
+                    if !item.caprice.imageURL.isEmpty {
+                        Button {
+                            selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
+                        } label: {
+                            CapriceImageView(imageURL: item.caprice.imageURL)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ampliar foto del capricho")
+                    }
+
+                    Button {
+                        openPoll(item)
+                    } label: {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(item.caprice.question)
-                                .font(.title3)
-                                .fontWeight(.semibold)
-
-                            if !item.caprice.imageURL.isEmpty {
-                                CapriceImageView(imageURL: item.caprice.imageURL)
-                            }
-
                             Text("A · \(item.caprice.answer1)")
                             Text("B · \(item.caprice.answer2)")
 
@@ -134,6 +154,9 @@ struct CapriceFeedView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Inicio")
+        .fullScreenCover(item: $selectedPhoto) { photo in
+            FullScreenImageViewer(imageURL: photo.imageURL)
+        }
         .navigationDestination(item: $selectedFriendID) { userID in
             FriendProfileView(userID: userID)
                 .id(userID)
