@@ -10,6 +10,13 @@ import FirebaseFirestore
 
 @MainActor
 enum UserProfileComposition {
+    static func makeFriendInvitationViewModel() -> FriendInvitationViewModel {
+        return FriendInvitationViewModel(
+            getProfileUseCase: GetUserProfileUseCase(repository: FirestoreUserProfileRepository()),
+            currentUserIDProvider: { Auth.auth().currentUser?.uid }
+        )
+    }
+
     static func makeProfileViewModel(targetUserID: String? = nil) -> ProfileViewModel {
         let repository = FirestoreUserProfileRepository()
         let auth = Auth.auth()

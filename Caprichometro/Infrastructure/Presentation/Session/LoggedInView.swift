@@ -5,11 +5,14 @@ struct LoggedInView: View {
 
     private enum MainTab: Hashable { case home, create, profile }
     @State private var selectedTab = MainTab.home
+    @State private var showsFriendsSearch = false
 
     init(onSignOut: @escaping () -> Void = {}) {
         self.onSignOut = onSignOut
     }
 
+    @Environment(FriendInvitationRouter.self)
+    private var invitationRouter: FriendInvitationRouter?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel: FriendRequestsViewModel?
@@ -49,6 +52,9 @@ struct LoggedInView: View {
         TabView(selection: $selectedTab) {
             NavigationStack {
                 CapriceFeedView(viewModel: feedViewModel)
+                    .navigationDestination(isPresented: $showsFriendsSearch) {
+                        SearchUserView(viewModel: searchViewModel)
+                    }
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             FriendsToolbarButton(
@@ -90,6 +96,22 @@ struct LoggedInView: View {
             }
             .tag(MainTab.profile)
         }
+        .onOpenURL { url in
+            guard url.scheme == "caprichometro", url.host == "invite" else { return }
+            invitationRouter?.open(url)
+            if let username = FriendInvitationLink.username(from: url) {
+                openFriendsSearch(username: username)
+            }
+        }
+        .onChange(of: invitationRouter?.pendingSearchUsername, initial: true) { _, username in
+            guard let username else { return }
+            openFriendsSearch(username: username)
+        }
+        .onChange(of: showsFriendsSearch) { _, isPresented in
+            if !isPresented, let username = invitationRouter?.pendingSearchUsername {
+                invitationRouter?.clearSearch(username: username)
+            }
+        }
         .preferredColorScheme(.dark)
         .safeAreaInset(edge: .top) {
             if let message = notificationsViewModel.errorMessage {
@@ -114,6 +136,14 @@ struct LoggedInView: View {
                 )
             }
         }
+    }
+
+    private func openFriendsSearch(username: String) {
+        guard selectedTab != .home || !showsFriendsSearch || searchViewModel.username != username else { return }
+        searchViewModel.username = username
+        selectedTab = .home
+        showsFriendsSearch = true
+        Task { await searchViewModel.search() }
     }
 }
 

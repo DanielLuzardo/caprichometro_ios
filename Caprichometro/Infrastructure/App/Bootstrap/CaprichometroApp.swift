@@ -13,14 +13,18 @@ import GoogleSignIn
 struct CaprichometroApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    @State private var invitationRouter = FriendInvitationRouter()
     @State private var authViewModel = AuthComposition.makeViewModel()
 
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: authViewModel)
                 .environment(appDelegate.notificationRouter)
+                .environment(invitationRouter)
                 .onOpenURL { url in
-                    _ = GIDSignIn.sharedInstance.handle(url)
+                    if !invitationRouter.open(url) {
+                        _ = GIDSignIn.sharedInstance.handle(url)
+                    }
                 }
         }
     }

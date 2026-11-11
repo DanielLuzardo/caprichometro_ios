@@ -10,6 +10,7 @@ import SwiftUI
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
     @State private var selectedFriendID: String?
+    @State private var invitationViewModel = UserProfileComposition.makeFriendInvitationViewModel()
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel
@@ -136,6 +137,36 @@ struct SearchUserView: View {
                     }
                 }
             }
+
+            Section {
+                Button {
+                    Task { await invitationViewModel.prepareInvitation() }
+                } label: {
+                    HStack {
+                        Spacer()
+                        if invitationViewModel.isProcessing {
+                            ProgressView()
+                        } else {
+                            Label("Invitar a un amigo", systemImage: "square.and.arrow.up")
+                                .font(.headline)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                }
+                .disabled(invitationViewModel.isProcessing)
+                .foregroundStyle(.black)
+                .listRowBackground(Color.white)
+
+                if let message = invitationViewModel.errorMessage {
+                    Text(message).foregroundStyle(.red)
+                }
+            } footer: {
+                Text("El enlace abre el buscador con tu usuario para que tu amigo pueda enviarte una solicitud.")
+            }
+        }
+        .sheet(item: $invitationViewModel.share) { share in
+            FriendInvitationShareSheet(share: share)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

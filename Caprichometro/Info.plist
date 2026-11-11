@@ -12,6 +12,14 @@
 				<string>com.googleusercontent.apps.1053108072125-led548tnqb3l1gr2peslv5e8fpqetpip</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>caprichometro</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Caprichómetro usa la cámara para añadir una foto a tu capricho.</string>

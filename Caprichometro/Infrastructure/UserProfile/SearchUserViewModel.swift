@@ -12,6 +12,7 @@ import Observation
 @Observable
 final class SearchUserViewModel {
     var username = ""
+    @ObservationIgnored private var searchVersion = 0
 
     private(set) var isSearching = false
     private(set) var result: UserProfile?
@@ -45,7 +46,10 @@ final class SearchUserViewModel {
     }
 
     func search() async {
-        guard canSearch else { return }
+        let query = username
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        searchVersion += 1
+        let version = searchVersion
         hasSentFriendRequest = false
         requestAlreadyExists = false
         isFriendRequestBlocked = false
@@ -55,17 +59,21 @@ final class SearchUserViewModel {
         hasSearched = false
         errorMessage = nil
         isSearching = true
-        defer { isSearching = false }
+        defer { if version == searchVersion { isSearching = false } }
 
         do {
-            result = try await searchUserByUsernameUseCase.execute(
-                username: username
-            )
+            let profile = try await searchUserByUsernameUseCase.execute(username: query)
+            guard !Task.isCancelled, version == searchVersion, username == query else { return }
+            result = profile
             hasSearched = true
+        } catch is CancellationError {
+            return
         } catch SearchUserByUsernameError.invalidUsername {
+            guard !Task.isCancelled, version == searchVersion, username == query else { return }
             errorMessage =
                 "Usa de 3 a 20 letras, números o guiones bajos."
         } catch {
+            guard !Task.isCancelled, version == searchVersion, username == query else { return }
             errorMessage = "No se pudo buscar el usuario. Inténtalo de nuevo."
         }
     }

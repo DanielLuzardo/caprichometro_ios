@@ -4,3 +4,9 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 **/GoogleService-Info.plist
+
+# Firebase tooling artifacts
+Firebase/node_modules/
+Firebase/.firebase/
+Firebase/*debug*.log
+Firebase/*-debug.log
