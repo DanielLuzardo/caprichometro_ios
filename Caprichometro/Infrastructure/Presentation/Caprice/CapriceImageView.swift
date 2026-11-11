@@ -15,9 +15,9 @@ struct CapriceImageView: View {
     @State private var hasFailed = false
     @State private var loadedSource: Source?
 
-    init(data: Data) {
+    init(data: Data, contentMode: ContentMode = .fit) {
         source = .data(data)
-        contentMode = .fit
+        self.contentMode = contentMode
         zoomScale = nil
         onCloseZoom = nil
     }
