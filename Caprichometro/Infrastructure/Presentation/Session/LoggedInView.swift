@@ -58,6 +58,7 @@ struct LoggedInView: View {
                         .toolbar(.visible, for: .navigationBar)
                 }
             }
+            .toolbar(.hidden, for: .tabBar)
             .tabItem {
                 Label("Inicio", systemImage: "house")
             }
@@ -73,6 +74,7 @@ struct LoggedInView: View {
                         }
                     }
             }
+            .toolbar(.hidden, for: .tabBar)
             .tabItem {
                 Label("Crear", systemImage: "camera")
             }
@@ -86,10 +88,14 @@ struct LoggedInView: View {
                     onSignOut: onSignOut
                 )
             }
+            .toolbar(.hidden, for: .tabBar)
             .tabItem {
                 Label("Perfil", systemImage: "person")
             }
             .tag(MainTab.profile)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomNavigationBar
         }
         .preferredColorScheme(.dark)
         .safeAreaInset(edge: .top) {
@@ -115,6 +121,50 @@ struct LoggedInView: View {
                 )
             }
         }
+    }
+
+    private var bottomNavigationBar: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Color(white: 0.13))
+                .frame(height: 1)
+                .padding(.horizontal, 28)
+
+            HStack(spacing: 0) {
+                tabButton("Inicio", icon: "house", selectedIcon: "house.fill", tab: .home)
+                tabButton("Crear", icon: "camera", selectedIcon: "camera.fill", tab: .create)
+                tabButton("Perfil", icon: "person", selectedIcon: "person.fill", tab: .profile)
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 44)
+        }
+        .background(Color(white: 0.035).ignoresSafeArea(edges: .bottom))
+    }
+
+    private func tabButton(
+        _ title: String,
+        icon: String,
+        selectedIcon: String,
+        tab: MainTab
+    ) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            selectedTab = tab
+        } label: {
+            Image(systemName: isSelected ? selectedIcon : icon)
+                .symbolVariant(.none)
+                .font(.system(size: 24, weight: .regular))
+                .foregroundStyle(
+                    isSelected
+                        ? Color(red: 0.79, green: 0.96, blue: 0.40)
+                        : Color(red: 124.0 / 255, green: 124.0 / 255, blue: 128.0 / 255)
+                )
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
