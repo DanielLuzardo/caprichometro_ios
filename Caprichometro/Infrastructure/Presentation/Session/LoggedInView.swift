@@ -5,6 +5,7 @@ struct LoggedInView: View {
 
     private enum MainTab: Hashable { case home, create, profile }
     @State private var selectedTab = MainTab.home
+    @State private var showsFeedFriendsSearch = false
 
     init(onSignOut: @escaping () -> Void = {}) {
         self.onSignOut = onSignOut
@@ -48,14 +49,14 @@ struct LoggedInView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                CapriceFeedView(viewModel: feedViewModel)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            FriendsToolbarButton(
-                                searchViewModel: searchViewModel
-                            )
-                        }
-                    }
+                CapriceFeedView(
+                    viewModel: feedViewModel,
+                    onSearchFriends: { showsFeedFriendsSearch = true }
+                )
+                .navigationDestination(isPresented: $showsFeedFriendsSearch) {
+                    SearchUserView(viewModel: searchViewModel)
+                        .toolbar(.visible, for: .navigationBar)
+                }
             }
             .tabItem {
                 Label("Inicio", systemImage: "house")

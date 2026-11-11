@@ -11,6 +11,7 @@ import SwiftUI
 
 struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
+    let onSearchFriends: () -> Void
     @Environment(FriendRequestsViewModel.self) private var friendships
     @State private var selectedFriendID: String?
     @State private var selectedPoll: PollRoute?
@@ -36,133 +37,60 @@ struct CapriceFeedView: View {
     }
 
 
+    private enum Style {
+        static let background = color(0x0D0D0D)
+        static let card = color(0x18181A)
+        static let border = color(0x28282C)
+        static let option = color(0x222225)
+        static let lime = color(0xD4FF00)
+        static let secondary = color(0x9E9EA4)
+        static let closedBadge = color(0x2A2A2E)
+        static let photoBackground = color(0x121214)
+
+        private static func color(_ hex: UInt32) -> Color {
+            Color(
+                red: Double((hex >> 16) & 0xFF) / 255,
+                green: Double((hex >> 8) & 0xFF) / 255,
+                blue: Double(hex & 0xFF) / 255
+            )
+        }
+    }
+
     var body: some View {
-        List {
-            if let errorMessage = viewModel.errorMessage {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-
-                    Button("Reintentar") {
-                        Task {
-                            await viewModel.load()
-                        }
-                    }
-                    .disabled(viewModel.isLoading)
-                }
-            }
-
-            if viewModel.isLoading && viewModel.items.isEmpty {
-                ProgressView("Cargando caprichos…")
-            } else if viewModel.items.isEmpty
-                        && viewModel.errorMessage == nil {
-                ContentUnavailableView(
-                    "Todavía no hay caprichos",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text(
-                        "Aquí aparecerán los caprichos de tus amigos."
-                    )
-                )
-            }
-
-            ForEach(viewModel.items) { item in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Button {
-                            selectedFriendID = item.author.id
-                        } label: {
-                            Text("@\(item.author.username)")
-                                .font(.headline)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Ver perfil de @\(item.author.username)")
-
-                        Button {
-                            openPoll(item)
-                        } label: {
-                            Text(item.caprice.type)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    Button {
-                        openPoll(item)
-                    } label: {
-                        Text(item.caprice.question)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Abrir capricho")
-
-                    if !item.caprice.imageURL.isEmpty {
-                        Button {
-                            selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
-                        } label: {
-                            CapriceImageView(imageURL: item.caprice.imageURL)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Ampliar foto del capricho")
-                    }
-
-                    Button {
-                        openPoll(item)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("A · \(item.caprice.answer1)")
-                            Text("B · \(item.caprice.answer2)")
-
-                            let publicationDate = Date(
-                                timeIntervalSince1970:
-                                    Double(item.caprice.timestamp) / 1_000
+        GeometryReader { geometry in
+            ScrollView {
+                LazyVStack(spacing: 14) {
+                    if viewModel.items.isEmpty {
+                        emptyFeedContent
+                            .frame(
+                                maxWidth: .infinity,
+                                minHeight: max(0, geometry.size.height - 16)
                             )
-                            let expirationDate = Date(
-                                timeIntervalSince1970:
-                                    Double(item.caprice.expirationTimestamp) / 1_000
-                            )
-
-                            TimelineView(
-                                .periodic(from: publicationDate, by: 60)
-                            ) { context in
-                                HStack {
-                                    Text(
-                                        timeAgo(
-                                            from: publicationDate,
-                                            to: context.date
-                                        )
-                                    )
-
-                                    Spacer()
-
-                                    Text(
-                                        pollStatus(
-                                            closingAt: expirationDate,
-                                            now: context.date
-                                        )
-                                    )
-                                }
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            }
+                    } else {
+                        if let errorMessage = viewModel.errorMessage {
+                            errorBanner(errorMessage)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+
+                        ForEach(viewModel.items) { item in
+                            feedCard(item)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Abrir capricho")
                 }
-                .foregroundStyle(.primary)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
+            .scrollBounceBehavior(.always, axes: .vertical)
+            .refreshable {
+                await viewModel.load()
+            }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Inicio")
+        .background(Style.background.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .tint(Style.lime)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            feedHeader
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(item: $selectedPhoto) { photo in
             FullScreenImageViewer(imageURL: photo.imageURL)
         }
@@ -181,10 +109,374 @@ struct CapriceFeedView: View {
         .task(id: feedLoadID) {
             await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
         }
-        .refreshable {
+    }
+
+    private var feedHeader: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Inicio")
+                        .font(.system(size: 26, weight: .heavy))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Las dudas recientes de tus amigos")
+                        .font(.footnote)
+                        .foregroundStyle(Style.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button {
+                    refreshFeed()
+                } label: {
+                    Group {
+                        if viewModel.isLoading {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 20))
+                        }
+                    }
+                    .foregroundStyle(Style.lime)
+                    .frame(width: 40, height: 40)
+                    .background(Style.card, in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(Style.border, lineWidth: 1)
+                    }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.isLoading)
+                .accessibilityLabel("Actualizar feed")
+
+                friendsButton
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+
+            if viewModel.isLoading && !viewModel.items.isEmpty {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .tint(Style.lime)
+                    .frame(height: 2)
+            }
+        }
+        .background(Style.background)
+    }
+
+    private var friendsButton: some View {
+        let count = friendships.requests.count
+        return Button(action: onSearchFriends) {
+            Image(systemName: "person.2")
+                .font(.system(size: 18))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(Style.card, in: Circle())
+                .overlay {
+                    Circle().strokeBorder(Style.border, lineWidth: 1)
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.caption2.bold())
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(.red, in: Capsule())
+                            .fixedSize()
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Buscar amigos")
+        .accessibilityValue(
+            count == 1 ? "1 solicitud pendiente" : "\(count) solicitudes pendientes"
+        )
+    }
+
+    @ViewBuilder
+    private var emptyFeedContent: some View {
+        if viewModel.isLoading {
+            VStack(spacing: 14) {
+                ProgressView()
+                    .tint(Style.lime)
+                Text("Cargando dudas de tus amigos…")
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+            }
+        } else if let errorMessage = viewModel.errorMessage {
+            VStack(spacing: 12) {
+                Text("No se pudo cargar el feed")
+                    .font(.headline)
+                Text(errorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+                    .multilineTextAlignment(.center)
+                refreshButton("Reintentar", filled: true)
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal, 16)
+        } else {
+            VStack(spacing: 0) {
+                Text("👀")
+                    .font(.system(size: 30))
+                    .frame(width: 68, height: 68)
+                    .background(Style.card, in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(Style.border, lineWidth: 1)
+                    }
+                    .accessibilityHidden(true)
+
+                Text("Nada por aquí todavía")
+                    .font(.title3.bold())
+                    .padding(.top, 18)
+                Text("Cuando tus amigos publiquen una compra o un plan, aparecerán aquí las 20 dudas más recientes.")
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+
+                HStack(spacing: 12) {
+                    refreshButton("Actualizar", filled: false)
+                    Button("Buscar amigos", action: onSearchFriends)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Style.lime, in: RoundedRectangle(cornerRadius: 12))
+                        .buttonStyle(.plain)
+                }
+                .padding(.top, 22)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func refreshButton(_ title: String, filled: Bool) -> some View {
+        Button {
+            refreshFeed()
+        } label: {
+            Text(title)
+                .font(.subheadline.bold())
+                .foregroundStyle(filled ? .black : .white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(
+                    filled ? Style.lime : .clear,
+                    in: RoundedRectangle(cornerRadius: 12)
+                )
+                .overlay {
+                    if !filled {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(Style.border, lineWidth: 1)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isLoading)
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.red)
+            refreshButton("Reintentar", filled: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Style.card, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(Style.border, lineWidth: 1)
+        }
+    }
+
+    private func feedCard(_ item: CapriceFeedItem) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            let publicationDate = Date(
+                timeIntervalSince1970: Double(item.caprice.timestamp) / 1_000
+            )
+            TimelineView(.periodic(from: publicationDate, by: 60)) { context in
+                cardHeader(item, now: context.date)
+            }
+            .padding(.bottom, 2)
+
+            Button {
+                openPoll(item)
+            } label: {
+                Text(item.caprice.question)
+                    .font(.system(size: 18, weight: .bold))
+                    .lineSpacing(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abrir capricho")
+
+            if !item.caprice.imageURL.isEmpty {
+                photoButton(item)
+            }
+
+            Button {
+                openPoll(item)
+            } label: {
+                VStack(spacing: 8) {
+                    optionPill("A", text: item.caprice.answer1)
+                    optionPill("B", text: item.caprice.answer2)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abrir capricho")
+        }
+        .padding(16)
+        .background {
+            // The background opens the poll without nesting the photo/profile buttons.
+            Button {
+                openPoll(item)
+            } label: {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Style.card)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(Style.border, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func cardHeader(_ item: CapriceFeedItem, now: Date) -> some View {
+        let caprice = item.caprice
+        let publicationDate = Date(timeIntervalSince1970: Double(caprice.timestamp) / 1_000)
+        let closingDate = Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000)
+        let isActive = closingDate > now
+        let emoji = caprice.type.localizedCaseInsensitiveContains("compra") ? "🛍️" : "🎉"
+
+        return HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    selectedFriendID = item.author.id
+                } label: {
+                    Text(item.author.username.first.map { String($0).uppercased() } ?? "?")
+                        .font(.body.weight(.heavy))
+                        .foregroundStyle(.black)
+                        .frame(width: 38, height: 38)
+                        .background(Style.lime, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ver perfil de @\(item.author.username)")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Button {
+                        selectedFriendID = item.author.id
+                    } label: {
+                        Text("@\(item.author.username)")
+                            .font(.subheadline.bold())
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ver perfil de @\(item.author.username)")
+
+                    Button {
+                        openPoll(item)
+                    } label: {
+                        Text("\(emoji) \(caprice.type) • \(timeAgo(from: publicationDate, to: now))")
+                            .font(.caption)
+                            .foregroundStyle(Style.secondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abrir capricho")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                openPoll(item)
+            } label: {
+                Text(pollStatus(closingAt: closingDate, now: now))
+                    .font(.caption2.bold())
+                    .foregroundStyle(isActive ? Style.lime : Style.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        isActive ? Style.lime.opacity(0.16) : Style.closedBadge,
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule().strokeBorder(isActive ? Style.lime : Style.border, lineWidth: 1)
+                    }
+                    .fixedSize()
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abrir capricho")
+        }
+    }
+
+    private func photoButton(_ item: CapriceFeedItem) -> some View {
+        Button {
+            selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
+        } label: {
+            CapriceImageView(imageURL: item.caprice.imageURL, contentMode: .fill)
+                .frame(height: 200)
+                .background(Style.photoBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.white)
+                        .padding(6)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .padding(8)
+                        .accessibilityHidden(true)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ampliar foto del capricho")
+    }
+
+    private func optionPill(_ label: String, text: String) -> some View {
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.caption2.bold())
+                .foregroundStyle(Style.lime)
+                .frame(width: 22, height: 22)
+                .background(Style.border, in: Circle())
+
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Style.option, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Style.border, lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func refreshFeed() {
+        Task {
             await viewModel.load()
         }
     }
+
     private func openPoll(_ item: CapriceFeedItem) {
         selectedPoll = PollRoute(caprice: item.caprice, authorUsername: item.author.username)
     }
