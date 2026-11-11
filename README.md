@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Creación con Chain of Responsibility y `Caprice.Builder`, siguiendo los patrones de Android. La pantalla y el guardado reutilizan las reglas de dominio: pregunta de seis caracteres, respuestas no vacías y diferentes. El Builder conserva foto, fecha original e ID devuelto por Firestore; 15 tests nuevos verifican estos recorridos.
+
 - Carga optimizada como Android: consulta simple por `userId` y orden local, hasta cuatro consultas de caprichos concurrentes, caché de perfiles del feed durante 60 segundos y reutilización al volver a Inicio. El refresco manual vuelve a consultar y los cambios de cuenta/amigos invalidan el feed.
 
 - Tests permanentes de votación dentro de `CaprichometroTests`: 18 de casos de uso/cálculo y 15 del ViewModel. Cubren los siete escenarios de Android y las regresiones de estados, escucha y veredictos cerrados de iOS; usan datos en memoria y un reloj fijo.
@@ -70,7 +72,8 @@ Caprichometro/
 │   ├── Friendship/
 │   │   └── LoadIncomingFriendRequestsUseCase.swift
 │   ├── Notification/
-│   └── UserProfile/
+│   ├── UserProfile/
+│   └── Validation/
 ├── Application/
 │   ├── Authentication/
 │   ├── Caprice/
@@ -94,6 +97,7 @@ Caprichometro/
 - `AuthRepository`, `CapriceRepository`, `UserProfileRepository`, `FriendshipRepository`, `ImageStorageRepository` y `CapriceNotificationRepository` definen los puertos que necesita la aplicación.
 - `CapriceFeedItem` une un capricho con el perfil de su autor. `Caprice` calcula `expirationTimestamp` a partir de su fecha de publicación.
 - `UsernameRules` normaliza y valida los nombres de usuario.
+- `Domain/Validation` contiene `Validator`, `BaseValidator`, `CapriceDraft`, los errores y la cadena de validadores de creación. `Caprice.Builder` utiliza esa misma cadena antes de entregar un modelo nuevo.
 
 ### Aplicación (`Application`)
 
@@ -140,11 +144,21 @@ Caprichometro/
 ### Creación de caprichos
 
 1. `CreateCapriceView` recoge el tipo, la pregunta y las dos opciones.
-2. `CreateCapriceViewModel` exige una pregunta de al menos seis caracteres tras recortar espacios, dos opciones no vacías y diferentes y una sesión activa.
-3. `SaveCapriceUseCase` construye el modelo con la fecha de publicación en milisegundos.
+2. `CreateCapriceViewModel.canSave` consulta la cadena de dominio: pregunta no vacía, al menos seis caracteres, opciones no vacías y diferentes. La sesión y el progreso de foto/guardado siguen controlados en el ViewModel.
+3. `SaveCapriceUseCase` reúne los campos mediante `Caprice.Builder`; `build()` normaliza, valida y construye el modelo con la fecha de publicación en milisegundos.
 4. `FirestoreCapriceRepository` guarda el documento y devuelve su ID automático.
-5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
+5. El caso de uso añade ese ID mediante el mismo Builder, conservando fecha y foto. El ViewModel asigna el modelo a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
 6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; al vencer desactiva el voto, muestra el cierre unos 1,2 segundos y pasa al veredicto. No reinicia el plazo al volver a abrir.
+
+### Chain of Responsibility y Builder
+
+**La cadena** divide las validaciones en objetos pequeños enlazados: `NotBlankQuestionValidator` → `MinQuestionLengthValidator` → `NotBlankOptionsValidator` → `DifferentOptionsValidator`. Cada uno comprueba su regla y llama al siguiente solo si pasa. Un error detiene el recorrido y devuelve un `CapriceValidationError` concreto. `CapriceDraft` recorta espacios exteriores y centraliza la comparación de opciones sin distinguir mayúsculas; no se persiste.
+
+**El Builder** reúne los datos con `setUserID`, `setType`, `setQuestion`, `setOptions`, `setImageURL` y `setTimestamp`/`setID` cuando correspondan. Cada setter devuelve el mismo Builder para encadenar llamadas. `build()` ejecuta la cadena y entrega un `Caprice` inmutable. Al añadir el ID del documento no cambia el plazo de cinco minutos ni modifica el valor previamente construido.
+
+`CreateCapriceViewModel` usa la cadena para habilitar Guardar y conserva el aviso independiente de respuestas iguales. `SaveCapriceUseCase` usa el Builder, por lo que una llamada directa también rechaza una pregunta corta u opciones inválidas antes de escribir. Mantiene su firma pública. El inicializador de `Caprice` sigue disponible para lecturas y datos existentes; el ID previo al guardado sigue vacío y Firestore genera el definitivo. No se añaden reglas de negocio, campos ni cambios visuales.
+
+Tests permanentes: `CapriceValidatorsTests` (8), `CapriceBuilderTests` (4) y tres nuevos en `SaveCapriceUseCaseTests` (ahora 4). Cubren orden y corte de la cadena, umbral de seis caracteres, normalización, errores, metadata, ID/fecha/foto y ausencia de escritura con entradas inválidas.
 
 ### Guardar un voto — primer paso de votación
 
@@ -369,6 +383,8 @@ Los tests son programas pequeños que ejecutan una situación conocida y comprue
 Los tres archivos pertenecen a `CaprichometroTests` por la carpeta sincronizada del proyecto; no añaden dependencias ni cambian el target de la app. Para ejecutarlos en Xcode, abre `Caprichometro.xcodeproj`, selecciona el esquema `Caprichometro` y un destino de pruebas, y pulsa **Product > Test (`⌘U`)**. En el navegador de tests (`⌘6`) puedes ejecutar una suite o un caso por separado.
 
 ## Verificación de los últimos cambios
+
+- El 10 de noviembre de 2026 se incorporaron Chain of Responsibility y Builder, sobre `8cade8b`, contrastados con Android `develop` `2b5dc13`. El esquema `Caprichometro` y el target real de tests compilan con `build-for-testing`, SDK 27.2, arm64 y destino genérico iOS Simulator, sin firma ni arranque de simulador/Canvas. Los mismos fuentes puros y tests ejecutados en un runner SwiftPM temporal macOS superan **84 XCTest, 0 fallos** (15 nuevos y 69 anteriores), más el ejemplo inicial de Swift Testing. La integración del formulario se compiló y revisó; no se ejecutó la interfaz ni se accedió a Firebase real.
 
 - El 10 de noviembre de 2026 compiló la optimización con `build-for-testing`, esquema `Caprichometro`, SDK 27.2, arm64 y destino genérico iOS Simulator, sin firma ni arranque de simulador/Canvas. Los mismos fuentes de producción/test se ejecutaron en un runner SwiftPM temporal para macOS: **69 XCTest superados, 0 fallos** (19 nuevos y 50 anteriores), más el ejemplo inicial de Swift Testing. Las pruebas verifican concurrencia máxima, orden/límite global, cancelación, errores, caché, cambios de sesión/amigos y refresco. La consulta real del SDK se revisó en código; no se accedió a Firebase ni se midió latencia real.
 

@@ -27,6 +27,7 @@ final class CreateCapriceViewModel {
     private(set) var successMessage: String?
     private(set) var errorMessage: String?
 
+    private let validator = CapriceValidators.makeChain()
     private let saveCapriceUseCase: SaveCapriceUseCase
     private let uploadCapriceImageUseCase: UploadCapriceImageUseCase
     private let scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase
@@ -44,24 +45,20 @@ final class CreateCapriceViewModel {
         self.currentUserIDProvider = currentUserIDProvider
     }
 
-    private func trimmed(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var draft: CapriceDraft {
+        CapriceDraft(question: question, answer1: answer1, answer2: answer2)
     }
-    var hasDuplicateAnswers: Bool {
-        let firstAnswer = trimmed(answer1)
-        let secondAnswer = trimmed(answer2)
 
-        return !firstAnswer.isEmpty
-            && !secondAnswer.isEmpty
-            && firstAnswer.caseInsensitiveCompare(secondAnswer) == .orderedSame
-    }
+    var hasDuplicateAnswers: Bool { draft.hasDuplicateAnswers }
+
     var canSave: Bool {
-        trimmed(question).count >= 6
-            && !trimmed(answer1).isEmpty
-            && !trimmed(answer2).isEmpty
-            && !hasDuplicateAnswers
-            && !isSaving
-            && !isPreparingImage
+        guard !isSaving, !isPreparingImage else { return false }
+        do {
+            try validator.validate(draft)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func prepareImage(
@@ -116,6 +113,7 @@ final class CreateCapriceViewModel {
             return
         }
 
+        let draft = draft
         isSaving = true
         defer { isSaving = false }
 
@@ -129,9 +127,9 @@ final class CreateCapriceViewModel {
 
             let caprice = try await saveCapriceUseCase.execute(
                 type: type,
-                question: trimmed(question),
-                answer1: trimmed(answer1),
-                answer2: trimmed(answer2),
+                question: draft.question,
+                answer1: draft.answer1,
+                answer2: draft.answer2,
                 userID: userID,
                 imageURL: imageURL
             )

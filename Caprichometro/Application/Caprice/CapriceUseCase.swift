@@ -23,28 +23,14 @@ struct SaveCapriceUseCase {
         userID: String,
         imageURL: String = ""
     ) async throws -> Caprice {
-        let caprice = Caprice(
-            id: "",
-            userID: userID,
-            type: type,
-            question: question,
-            answer1: answer1,
-            answer2: answer2,
-            timestamp: Int64(Date().timeIntervalSince1970 * 1_000),
-            imageURL: imageURL
-        )
-
+        let builder = Caprice.Builder()
+            .setUserID(userID)
+            .setType(type)
+            .setQuestion(question)
+            .setOptions(answer1, answer2)
+            .setImageURL(imageURL)
+        let caprice = try builder.build()
         let documentID = try await repository.save(caprice)
-
-        return Caprice(
-            id: documentID,
-            userID: caprice.userID,
-            type: caprice.type,
-            question: caprice.question,
-            answer1: caprice.answer1,
-            answer2: caprice.answer2,
-            timestamp: caprice.timestamp,
-            imageURL: caprice.imageURL
-        )
+        return try builder.setID(documentID).build()
     }
 }

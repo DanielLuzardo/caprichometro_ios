@@ -5,6 +5,8 @@
 //  Created by Danii on 24/10/2026.
 //
 
+import Foundation
+
 struct Caprice: Identifiable, Hashable, Sendable {
     let id: String
     let userID: String
@@ -37,5 +39,72 @@ struct Caprice: Identifiable, Hashable, Sendable {
 
     var expirationTimestamp: Int64 {
         timestamp + 5 * 60 * 1_000
+    }
+}
+
+
+extension Caprice {
+    final class Builder {
+        private var id = ""
+        private var userID = ""
+        private var type = "Compra"
+        private var question = ""
+        private var answer1 = ""
+        private var answer2 = ""
+        private var imageURL = ""
+        private var timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+
+        @discardableResult
+        func setID(_ id: String) -> Builder {
+            self.id = id
+            return self
+        }
+
+        @discardableResult
+        func setUserID(_ userID: String) -> Builder {
+            self.userID = userID
+            return self
+        }
+
+        @discardableResult
+        func setType(_ type: String) -> Builder {
+            self.type = type
+            return self
+        }
+
+        @discardableResult
+        func setQuestion(_ question: String) -> Builder {
+            self.question = question
+            return self
+        }
+
+        @discardableResult
+        func setOptions(_ answer1: String, _ answer2: String) -> Builder {
+            self.answer1 = answer1
+            self.answer2 = answer2
+            return self
+        }
+
+        @discardableResult
+        func setImageURL(_ imageURL: String) -> Builder {
+            self.imageURL = imageURL
+            return self
+        }
+
+        @discardableResult
+        func setTimestamp(_ timestamp: Int64) -> Builder {
+            self.timestamp = timestamp
+            return self
+        }
+
+        func build() throws -> Caprice {
+            let draft = CapriceDraft(question: question, answer1: answer1, answer2: answer2)
+            try CapriceValidators.makeChain().validate(draft)
+            return Caprice(
+                id: id, userID: userID, type: type,
+                question: draft.question, answer1: draft.answer1, answer2: draft.answer2,
+                timestamp: timestamp, imageURL: imageURL
+            )
+        }
     }
 }
