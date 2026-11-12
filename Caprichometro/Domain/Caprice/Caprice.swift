@@ -16,6 +16,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let answer2: String
     let timestamp: Int64
     let imageURL: String
+    let visibleToUserIDs: [String]
 
     init(
         id: String,
@@ -25,7 +26,8 @@ struct Caprice: Identifiable, Hashable, Sendable {
         answer1: String,
         answer2: String,
         timestamp: Int64,
-        imageURL: String = ""
+        imageURL: String = "",
+        visibleToUserIDs: [String] = []
     ) {
         self.id = id
         self.userID = userID
@@ -35,10 +37,18 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.answer2 = answer2
         self.timestamp = timestamp
         self.imageURL = imageURL
+        self.visibleToUserIDs = visibleToUserIDs
     }
 
     var expirationTimestamp: Int64 {
         timestamp + 5 * 60 * 1_000
+    }
+
+    func isVisible(to viewerUserID: String) -> Bool {
+        guard !viewerUserID.isEmpty else { return false }
+        guard viewerUserID != userID else { return true }
+        // Una lista ausente o vacía conserva la visibilidad de los documentos antiguos.
+        return visibleToUserIDs.isEmpty || visibleToUserIDs.contains(viewerUserID)
     }
 }
 
@@ -52,6 +62,7 @@ extension Caprice {
         private var answer1 = ""
         private var answer2 = ""
         private var imageURL = ""
+        private var visibleToUserIDs: [String] = []
         private var timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
 
         @discardableResult
@@ -92,6 +103,12 @@ extension Caprice {
         }
 
         @discardableResult
+        func setVisibleToUserIDs(_ visibleToUserIDs: [String]) -> Builder {
+            self.visibleToUserIDs = visibleToUserIDs
+            return self
+        }
+
+        @discardableResult
         func setTimestamp(_ timestamp: Int64) -> Builder {
             self.timestamp = timestamp
             return self
@@ -103,7 +120,9 @@ extension Caprice {
             return Caprice(
                 id: id, userID: userID, type: type,
                 question: draft.question, answer1: draft.answer1, answer2: draft.answer2,
-                timestamp: timestamp, imageURL: imageURL
+                timestamp: timestamp,
+                imageURL: imageURL,
+                visibleToUserIDs: visibleToUserIDs
             )
         }
     }

@@ -43,6 +43,10 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                             else {
                                 return nil
                             }
+                            let rawVisibleToUserIDs = data["visibleToUserIds"]
+                            let visibleToUserIDs = rawVisibleToUserIDs == nil
+                                ? []
+                                : (rawVisibleToUserIDs as? [String] ?? [authorID])
 
                             return Caprice(
                                 id: document.documentID,
@@ -52,7 +56,8 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                                 answer1: answer1,
                                 answer2: answer2,
                                 timestamp: createdAt,
-                                imageURL: data["imageUrl"] as? String ?? ""
+                                imageURL: data["imageUrl"] as? String ?? "",
+                                visibleToUserIDs: visibleToUserIDs
                             )
                         }
 

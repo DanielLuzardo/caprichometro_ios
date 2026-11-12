@@ -232,7 +232,9 @@ final class ProfileViewModel {
             let loadedCaprices = try await getCapricesUseCase.execute(userID: userID, limit: 50)
             try Task.checkCancellation()
             guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
-            caprices = loadedCaprices
+            caprices = isOwnProfile
+                ? loadedCaprices
+                : loadedCaprices.filter { $0.isVisible(to: sessionUserID) }
         } catch is CancellationError {
             // La cancelación conserva los recuerdos ya visibles.
         } catch {

@@ -43,7 +43,9 @@ struct ActivePollView: View {
     }
 
     private var canAccessVotes: Bool {
-        viewModel.isAuthor || friendships?.friends.contains { $0.id == caprice.userID } == true
+        guard let userID = viewModel.currentUserID,
+              caprice.isVisible(to: userID) else { return false }
+        return viewModel.isAuthor || friendships?.friends.contains { $0.id == caprice.userID } == true
     }
 
     private var observationID: ObservationID {
@@ -73,7 +75,9 @@ struct ActivePollView: View {
 
     var body: some View {
         ZStack {
-            if showsResult {
+            if !canAccessVotes {
+                unavailableContent
+            } else if showsResult {
                 ResultView(
                     caprice: caprice,
                     authorUsername: authorUsername,
@@ -102,7 +106,7 @@ struct ActivePollView: View {
             if let selectedAuthorID, !friendIDs.contains(selectedAuthorID) { self.selectedAuthorID = nil }
         }
         .task(id: loadRetryVersion) {
-            if !showsResult { await viewModel.loadVote() }
+            if !showsResult, canAccessVotes { await viewModel.loadVote() }
         }
         .task(id: ClosingID(capriceID: caprice.id, isInBackground: scenePhase == .background)) {
             await showResultWhenClosed()
@@ -194,6 +198,20 @@ struct ActivePollView: View {
                 }
             }
         }
+    }
+
+    private var unavailableContent: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "lock.fill")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text("Este capricho no está disponible para ti.")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+        .background(Color.black.ignoresSafeArea())
     }
 
     private func closeResult() {

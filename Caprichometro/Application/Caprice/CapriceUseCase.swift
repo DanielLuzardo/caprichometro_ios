@@ -21,14 +21,23 @@ struct SaveCapriceUseCase {
         answer1: String,
         answer2: String,
         userID: String,
-        imageURL: String = ""
+        imageURL: String = "",
+        visibleToUserIDs selectedUserIDs: [String]? = nil
     ) async throws -> Caprice {
+        let visibilityList: [String]
+        if let selectedUserIDs {
+            visibilityList = Array(Set([userID] + selectedUserIDs.filter { !$0.isEmpty })).sorted()
+        } else {
+            // Nil preserves the old behavior for existing callers and legacy data.
+            visibilityList = []
+        }
         let builder = Caprice.Builder()
             .setUserID(userID)
             .setType(type)
             .setQuestion(question)
             .setOptions(answer1, answer2)
             .setImageURL(imageURL)
+            .setVisibleToUserIDs(visibilityList)
         let caprice = try builder.build()
         let documentID = try await repository.save(caprice)
         return try builder.setID(documentID).build()

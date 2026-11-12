@@ -15,7 +15,13 @@ struct CreateCapriceView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPhotoSourcePresented = false
     @State private var pendingPhotoSource: PhotoSource?
+    @State private var isAudiencePickerPresented = false
+    @State private var selectsAllFriends = true
+    @State private var customSelectedFriendIDs = Set<String>()
     @FocusState private var focusedField: FormField?
+
+    @Environment(FriendRequestsViewModel.self)
+    private var friendRequestsViewModel: FriendRequestsViewModel?
 
     private enum PhotoSource { case camera, gallery }
     private enum FormField: Hashable { case question, answer1, answer2 }
@@ -38,6 +44,55 @@ struct CreateCapriceView: View {
     private struct CapturedPhoto {
         let id = UUID()
         let image: UIImage
+    }
+
+    private var availableFriends: [UserProfile] {
+        friendRequestsViewModel?.friends ?? []
+    }
+
+    private var availableFriendIDs: [String] {
+        availableFriends.map(\.id)
+    }
+
+    private var isLoadingFriends: Bool {
+        friendRequestsViewModel?.isLoading == true
+    }
+
+    private var hasAudienceLoadError: Bool {
+        availableFriends.isEmpty && friendRequestsViewModel?.errorMessage != nil
+    }
+
+    private var canPublish: Bool {
+        viewModel.canSave && !isLoadingFriends && !hasAudienceLoadError
+    }
+
+    private var selectedFriendIDs: Set<String> {
+        selectsAllFriends ? Set(availableFriendIDs) : customSelectedFriendIDs
+    }
+
+    private var audienceTitle: String {
+        if isLoadingFriends { return "Cargando amigos…" }
+        if hasAudienceLoadError { return "No se pudieron cargar los amigos" }
+        guard !availableFriends.isEmpty else { return "Solo tú" }
+        if selectsAllFriends { return "Todos tus amigos" }
+        return "\(selectedFriendIDs.count) de \(availableFriends.count) amigos"
+    }
+
+    private var audienceDescription: String {
+        if isLoadingFriends { return "Espera a que termine la carga para elegir la audiencia." }
+        if hasAudienceLoadError { return "Reintenta la carga antes de publicar." }
+        if selectedFriendIDs.isEmpty { return "Ningún amigo podrá verla." }
+        if selectsAllFriends { return "Tus amigos podrán verla y votar." }
+        return "Solo las personas que elijas podrán verla y votar."
+    }
+
+    private var publishTitle: String {
+        if isLoadingFriends { return "Cargando amigos…" }
+        if hasAudienceLoadError { return "Reintenta la carga de amigos" }
+        let count = selectedFriendIDs.count
+        if count == 0 { return "Publicar solo para mí" }
+        if count == 1 { return "Lanzar a 1 amigo" }
+        return "Lanzar a \(count) amigos"
     }
 
     init(viewModel: CreateCapriceViewModel, onReturnHome: (() -> Void)? = nil) {
@@ -80,6 +135,8 @@ struct CreateCapriceView: View {
 
                 photoSection
 
+                audienceSelector
+
                 VStack(spacing: 12) {
                     informationCard(
                         icon: "clock",
@@ -88,8 +145,14 @@ struct CreateCapriceView: View {
                     )
                     informationCard(
                         icon: "person.2.fill",
-                        title: "Visible solo para tus amigos",
-                        message: "Tus amigos recibirán la votación en tiempo real."
+                        title: isLoadingFriends
+                            ? "Cargando amigos…"
+                            : hasAudienceLoadError
+                                ? "Audiencia no disponible"
+                                : selectedFriendIDs.isEmpty
+                                    ? "Capricho privado"
+                                    : "Audiencia seleccionada",
+                        message: audienceDescription
                     )
                 }
 
@@ -180,6 +243,15 @@ struct CreateCapriceView: View {
             if id != nil {
                 selectedPhoto = nil
                 capturedPhoto = nil
+                selectsAllFriends = true
+                customSelectedFriendIDs.removeAll()
+            }
+        }
+        .onChange(of: availableFriendIDs) { _, friendIDs in
+            customSelectedFriendIDs.formIntersection(Set(friendIDs))
+            if customSelectedFriendIDs.count == friendIDs.count {
+                selectsAllFriends = true
+                customSelectedFriendIDs.removeAll()
             }
         }
         .onChange(of: viewModel.imageErrorMessage) { _, message in
@@ -234,6 +306,141 @@ struct CreateCapriceView: View {
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
             .font(.subheadline.bold())
+    }
+
+    private var audienceSelector: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("¿Quién puede verlo?")
+
+            Button {
+                isAudiencePickerPresented = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.2.fill")
+                        .font(.title3)
+                        .foregroundStyle(Palette.lime)
+                        .frame(width: 26)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(audienceTitle)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text(audienceDescription)
+                            .font(.caption)
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Palette.muted)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Palette.border, lineWidth: 1)
+                }
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $isAudiencePickerPresented) {
+                audiencePickerSheet
+            }
+        }
+    }
+
+    private var audiencePickerSheet: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button(selectsAllFriends ? "Ninguno" : "Todos") {
+                        setAllFriendsSelected(!selectsAllFriends)
+                    }
+                    .foregroundStyle(Palette.lime)
+                }
+
+                if isLoadingFriends {
+                    Section("Amigos") {
+                        ProgressView("Cargando amigos…")
+                            .tint(Palette.lime)
+                            .listRowBackground(Palette.surface)
+                    }
+                } else if hasAudienceLoadError {
+                    Section("Amigos") {
+                        Text("No se pudo cargar tu lista de amigos. Reintenta antes de publicar.")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.muted)
+                            .listRowBackground(Palette.surface)
+                        Button("Reintentar") {
+                            friendRequestsViewModel?.restartObserving()
+                        }
+                        .foregroundStyle(Palette.lime)
+                        .listRowBackground(Palette.surface)
+                    }
+                } else if availableFriends.isEmpty {
+                    Section {
+                        Text("Aún no tienes amigos aceptados. Por ahora, solo tú podrás ver este capricho.")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.muted)
+                            .padding(.vertical, 8)
+                    } header: {
+                        Text("Amigos")
+                    }
+                } else {
+                    Section("Amigos") {
+                        ForEach(availableFriends, id: \.id) { friend in
+                            let isSelected = selectedFriendIDs.contains(friend.id)
+                            Button {
+                                toggleFriend(friend.id)
+                            } label: {
+                                HStack {
+                                    Text("@\(friend.username)")
+                                        .foregroundStyle(.white)
+                                    Spacer()
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(isSelected ? Palette.lime : Palette.muted)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .listRowBackground(Palette.surface)
+                            .accessibilityLabel("@\(friend.username)")
+                            .accessibilityValue(isSelected ? "Seleccionado" : "No seleccionado")
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.background)
+            .navigationTitle("Elegir amigos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Listo") { isAudiencePickerPresented = false }
+                        .foregroundStyle(Palette.lime)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.background)
+        .preferredColorScheme(.dark)
+    }
+
+    private func setAllFriendsSelected(_ selected: Bool) {
+        selectsAllFriends = selected
+        customSelectedFriendIDs.removeAll()
+    }
+
+    private func toggleFriend(_ friendID: String) {
+        var updatedIDs = selectedFriendIDs
+        if updatedIDs.contains(friendID) {
+            updatedIDs.remove(friendID)
+        } else {
+            updatedIDs.insert(friendID)
+        }
+
+        let allFriendIDs = Set(availableFriendIDs)
+        selectsAllFriends = updatedIDs == allFriendIDs
+        customSelectedFriendIDs = selectsAllFriends ? [] : updatedIDs
     }
 
     private func inputField(
@@ -378,7 +585,7 @@ struct CreateCapriceView: View {
         Button {
             focusedField = nil
             Task {
-                await viewModel.save()
+                await viewModel.save(visibleToUserIDs: Array(selectedFriendIDs))
             }
         } label: {
             HStack(spacing: 8) {
@@ -386,22 +593,26 @@ struct CreateCapriceView: View {
                     ProgressView()
                         .tint(Palette.muted)
                     Text("Publicando…")
+                } else if isLoadingFriends {
+                    ProgressView()
+                        .tint(Palette.muted)
+                    Text(publishTitle)
                 } else {
-                    Text("Lanzar a mis amigos")
+                    Text(publishTitle)
                     Image(systemName: "arrow.right")
                         .accessibilityHidden(true)
                 }
             }
             .font(.body.bold())
-            .foregroundStyle(viewModel.canSave ? .black : Palette.muted)
+            .foregroundStyle(canPublish ? .black : Palette.muted)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(
-                viewModel.canSave ? Palette.lime : Palette.disabled,
+                canPublish ? Palette.lime : Palette.disabled,
                 in: RoundedRectangle(cornerRadius: 14)
             )
         }
         .buttonStyle(.plain)
-        .disabled(!viewModel.canSave)
+        .disabled(!canPublish)
     }
 
     private var photoSourceSheet: some View {

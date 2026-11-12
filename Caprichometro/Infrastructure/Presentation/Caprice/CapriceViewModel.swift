@@ -102,7 +102,7 @@ final class CreateCapriceViewModel {
         isPreparingImage = false
     }
 
-    func save() async {
+    func save(visibleToUserIDs: [String]? = nil) async {
         guard canSave else { return }
 
         successMessage = nil
@@ -131,7 +131,8 @@ final class CreateCapriceViewModel {
                 answer1: draft.answer1,
                 answer2: draft.answer2,
                 userID: userID,
-                imageURL: imageURL
+                imageURL: imageURL,
+                visibleToUserIDs: visibleToUserIDs
             )
 
             createdCaprice = caprice

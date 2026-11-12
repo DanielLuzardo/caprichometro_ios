@@ -28,6 +28,10 @@ final class FirestoreCapriceDetailsRepository: CapriceDetailsRepository {
         else {
             throw CapriceDetailsError.invalidData
         }
+        let rawVisibleToUserIDs = data["visibleToUserIds"]
+        let visibleToUserIDs = rawVisibleToUserIDs == nil
+            ? []
+            : (rawVisibleToUserIDs as? [String] ?? [userID])
 
         return Caprice(
             id: document.documentID,
@@ -37,7 +41,8 @@ final class FirestoreCapriceDetailsRepository: CapriceDetailsRepository {
             answer1: answer1,
             answer2: answer2,
             timestamp: timestamp,
-            imageURL: data["imageUrl"] as? String ?? ""
+            imageURL: data["imageUrl"] as? String ?? "",
+            visibleToUserIDs: visibleToUserIDs
         )
     }
 }

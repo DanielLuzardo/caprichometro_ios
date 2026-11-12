@@ -70,9 +70,9 @@ final class FriendCapriceNotificationsViewModel {
                         do {
                             let latest = try await self.getCapricesUseCase.execute(
                                 userID: friend.id,
-                                limit: 1
+                                limit: 20
                             )
-                            if let caprice = latest.first {
+                            if let caprice = latest.first(where: { $0.isVisible(to: userID) }) {
                                 try await self.notify(
                                     caprice,
                                     from: friend,
@@ -129,7 +129,8 @@ final class FriendCapriceNotificationsViewModel {
         try Task.checkCancellation()
         guard observationVersion == version,
               currentUserIDProvider() == userID,
-              caprice.userID == friend.id else {
+              caprice.userID == friend.id,
+              caprice.isVisible(to: userID) else {
             return
         }
 

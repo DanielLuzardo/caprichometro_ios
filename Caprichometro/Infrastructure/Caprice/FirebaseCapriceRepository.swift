@@ -25,7 +25,8 @@ final class FirestoreCapriceRepository: CapriceRepository {
             "question": caprice.question,
             "answer1": caprice.answer1,
             "answer2": caprice.answer2,
-            "timestamp": caprice.timestamp
+            "timestamp": caprice.timestamp,
+            "visibleToUserIds": caprice.visibleToUserIDs
         ]
 
         if !caprice.imageURL.isEmpty {
@@ -92,6 +93,10 @@ final class FirestoreCapriceRepository: CapriceRepository {
 
         let caprices = snapshot.documents.map { document in
             let data = document.data()
+            let rawVisibleToUserIDs = data["visibleToUserIds"]
+            let visibleToUserIDs = rawVisibleToUserIDs == nil
+                ? []
+                : (rawVisibleToUserIDs as? [String] ?? [data["userId"] as? String ?? ""])
 
             return Caprice(
                 id: document.documentID,
@@ -101,7 +106,8 @@ final class FirestoreCapriceRepository: CapriceRepository {
                 answer1: data["answer1"] as? String ?? "",
                 answer2: data["answer2"] as? String ?? "",
                 timestamp: data["timestamp"] as? Int64 ?? 0,
-                imageURL: data["imageUrl"] as? String ?? ""
+                imageURL: data["imageUrl"] as? String ?? "",
+                visibleToUserIDs: visibleToUserIDs
             )
         }
         // El límite se aplica después de ordenar, para conservar los más recientes.

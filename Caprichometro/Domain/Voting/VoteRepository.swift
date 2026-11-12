@@ -7,6 +7,7 @@ enum CastVoteError: Int, Error {
     case notFriends
     case userBlocked
     case invalidVoteData
+    case capriceNotVisible
 }
 
 @MainActor

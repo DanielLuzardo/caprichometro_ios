@@ -19,6 +19,7 @@ struct CastVoteUseCase {
         guard !voterID.isEmpty else { throw CastVoteError.missingUserID }
         guard !caprice.id.isEmpty, !caprice.userID.isEmpty else { throw CastVoteError.invalidCaprice }
         guard voterID != caprice.userID else { throw CastVoteError.ownCaprice }
+        guard caprice.isVisible(to: voterID) else { throw CastVoteError.capriceNotVisible }
         guard option == 1 || option == 2 else { throw CastVoteError.invalidOption }
         let now = currentTimestamp()
         guard now < caprice.expirationTimestamp else { throw CastVoteError.pollClosed }

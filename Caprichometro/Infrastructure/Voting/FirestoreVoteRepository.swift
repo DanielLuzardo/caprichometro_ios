@@ -24,6 +24,13 @@ final class FirestoreVoteRepository: VoteRepository {
                           let authorID = data["userId"] as? String, !authorID.isEmpty,
                           let timestamp = data["timestamp"] as? Int64 else { throw CastVoteError.invalidCaprice }
                     guard authorID != vote.voterID else { throw CastVoteError.ownCaprice }
+                    let rawVisibleToUserIDs = data["visibleToUserIds"]
+                    let visibleToUserIDs = rawVisibleToUserIDs == nil
+                        ? []
+                        : (rawVisibleToUserIDs as? [String] ?? [authorID])
+                    guard visibleToUserIDs.isEmpty || visibleToUserIDs.contains(vote.voterID) else {
+                        throw CastVoteError.capriceNotVisible
+                    }
 
                     let previousVote = try transaction.getDocument(voteReference)
                     if previousVote.exists {

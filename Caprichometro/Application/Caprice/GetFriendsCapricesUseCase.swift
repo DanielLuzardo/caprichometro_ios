@@ -41,7 +41,9 @@ struct GetFriendsCapricesUseCase {
                     try Task.checkCancellation()
                     let caprices = try await getCaprices.execute(userID: friend.id, limit: limit)
                     try Task.checkCancellation()
-                    return caprices.map { CapriceFeedItem(caprice: $0, author: friend) }
+                    return caprices
+                        .filter { $0.isVisible(to: userID) }
+                        .map { CapriceFeedItem(caprice: $0, author: friend) }
                 }
             }
 

@@ -51,6 +51,7 @@ final class ActivePollViewModel {
 
     func pollState(at date: Date) -> PollState? {
         guard let userID = currentUserIDProvider(), !userID.isEmpty else { return nil }
+        guard caprice.isVisible(to: userID) else { return nil }
         let remaining = max(0, caprice.expirationTimestamp - Int64(date.timeIntervalSince1970 * 1_000))
         let summary = loadedUserID == userID && hasLoadedVotes ? voteSummary : nil
         if remaining == 0 {
@@ -222,6 +223,7 @@ final class ActivePollViewModel {
         case .notFriends: return "Solo puedes votar en los caprichos de tus amigos."
         case .userBlocked: return "No se puede votar entre usuarios bloqueados."
         case .invalidVoteData: return "No se pudo leer tu voto guardado. Inténtalo de nuevo."
+        case .capriceNotVisible: return "Este capricho no está disponible para ti."
         }
     }
 
