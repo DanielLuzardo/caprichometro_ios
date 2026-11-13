@@ -69,15 +69,28 @@ struct ProfileMemoryCard: View {
                                 .font(.system(size: 12))
                                 .frame(width: 26, height: 26)
                                 .background(ProfileStyle.color(0x2E3D18), in: Circle())
-                        } else if let verdict, case let .winner(option) = verdict {
-                            Image(systemName: option == 1 ? "checkmark" : "xmark")
+                        } else if caprice.finalDecision == nil {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.black)
+                                .frame(width: 26, height: 26)
+                                .background(ProfileStyle.color(0xD4FF00), in: Circle())
+                        } else if let verdict, case let .winner(winningOption) = verdict {
+                            let followedWinner = caprice.finalDecision == winningOption
+                            Image(systemName: followedWinner ? "checkmark" : "xmark")
                                 .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(option == 1 ? ProfileStyle.color(0x1A2E05) : .white)
+                                .foregroundStyle(followedWinner ? ProfileStyle.color(0x1A2E05) : .white)
                                 .frame(width: 26, height: 26)
                                 .background(
-                                    ProfileStyle.color(option == 1 ? 0x9EE03A : 0xE5484D),
+                                    ProfileStyle.color(followedWinner ? 0x9EE03A : 0xE5484D),
                                     in: Circle()
                                 )
+                        } else {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(ProfileStyle.color(0x1A2E05))
+                                .frame(width: 26, height: 26)
+                                .background(ProfileStyle.color(0x9EE03A), in: Circle())
                         }
                         Spacer(minLength: 0)
                     }
@@ -94,14 +107,22 @@ struct ProfileMemoryCard: View {
 
     private var accessibilityStatus: String {
         if isActive { return "Votación activa." }
-        guard let verdict else { return "Votación cerrada. Resultado no disponible." }
+        guard caprice.finalDecision != nil else {
+            return "Votación cerrada. Decisión final pendiente."
+        }
+        guard let verdict else {
+            return "Votación cerrada. Decisión final guardada; resultado no disponible."
+        }
         switch verdict {
         case let .winner(option):
-            return "Votación cerrada. Ganó la \(option == 1 ? "primera" : "segunda") opción."
+            let followedWinner = caprice.finalDecision == option
+            return followedWinner
+                ? "Votación cerrada. Ganó la opción que eligió el autor."
+                : "Votación cerrada. El autor eligió una opción distinta a la ganadora."
         case .tie:
-            return "Votación cerrada. Empate."
+            return "Votación cerrada. Empate y decisión final guardada."
         case .noVotes:
-            return "Votación cerrada. Sin votos."
+            return "Votación cerrada. Sin votos y decisión final guardada."
         }
     }
 }

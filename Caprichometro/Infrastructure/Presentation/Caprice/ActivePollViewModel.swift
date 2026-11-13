@@ -14,11 +14,16 @@ final class ActivePollViewModel {
     private(set) var isLoadingVotes = false
     private(set) var isObservingVotes = false
     private(set) var votesErrorMessage: String?
+    private(set) var finalDecision: Int?
+    private(set) var finalDecisionAt: Int64?
+    private(set) var isSavingFinalDecision = false
+    private(set) var finalDecisionErrorMessage: String?
     private let caprice: Caprice
     private let calculateVerdictUseCase = CalculateVerdictUseCase()
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
+    private let confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase?
     private let currentUserIDProvider: @MainActor () -> String?
     // pollState depende de este UID: sus cambios deben actualizar la vista.
     private var loadedUserID: String?
@@ -32,13 +37,17 @@ final class ActivePollViewModel {
         repository: any VoteRepository,
         castVoteUseCase: CastVoteUseCase,
         observeVotesUseCase: ObserveVotesUseCase,
+        confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.caprice = caprice
         self.repository = repository
         self.castVoteUseCase = castVoteUseCase
         self.observeVotesUseCase = observeVotesUseCase
+        self.confirmFinalDecisionUseCase = confirmFinalDecisionUseCase
         self.currentUserIDProvider = currentUserIDProvider
+        self.finalDecision = caprice.finalDecision
+        self.finalDecisionAt = caprice.finalDecisionAt
     }
 
     var isAuthor: Bool { currentUserIDProvider() == caprice.userID }
@@ -209,6 +218,56 @@ final class ActivePollViewModel {
                 errorMessage = message(for: error)
                 log(error)
             }
+        }
+    }
+
+    func confirmFinalDecision(option: Int) async {
+        guard !isSavingFinalDecision, finalDecision != option else { return }
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else {
+            finalDecisionErrorMessage = "Inicia sesión para guardar tu decisión."
+            return
+        }
+        guard let confirmFinalDecisionUseCase else {
+            finalDecisionErrorMessage = "No se pudo guardar la decisión. Inténtalo de nuevo."
+            return
+        }
+
+        isSavingFinalDecision = true
+        finalDecisionErrorMessage = nil
+        defer { isSavingFinalDecision = false }
+
+        do {
+            let decidedAt = try await confirmFinalDecisionUseCase.execute(
+                caprice: caprice,
+                authorID: userID,
+                option: option,
+                totalVotes: voteSummary.totalCount
+            )
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
+            finalDecision = option
+            finalDecisionAt = decidedAt
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
+            if let decisionError = error as? ConfirmFinalDecisionError {
+                switch decisionError {
+                case .notAuthor:
+                    finalDecisionErrorMessage = "Solo el autor puede guardar esta decisión."
+                case .invalidCaprice:
+                    finalDecisionErrorMessage = "Este capricho ya no está disponible."
+                case .invalidOption:
+                    finalDecisionErrorMessage = "Selecciona una de las dos opciones."
+                case .pollStillOpen:
+                    finalDecisionErrorMessage = "Espera a que se cierre la votación."
+                case .noVotes:
+                    finalDecisionErrorMessage = "Necesitas al menos un voto para decidir."
+                }
+            } else {
+                finalDecisionErrorMessage = "No se pudo guardar la decisión. Inténtalo de nuevo."
+            }
+            let error = error as NSError
+            print("[FinalDecision] \(error.domain) (\(error.code)): \(error.localizedDescription)")
         }
     }
 

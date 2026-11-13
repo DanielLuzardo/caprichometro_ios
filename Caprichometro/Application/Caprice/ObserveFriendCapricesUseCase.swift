@@ -12,4 +12,11 @@ struct ObserveFriendCapricesUseCase {
     ) -> AsyncThrowingStream<[Caprice], Error> {
         repository.observeNewCaprices(userID: friendID, since: timestamp)
     }
+
+    func observeFinalDecisions(
+        friendID: String,
+        since timestamp: Int64
+    ) -> AsyncThrowingStream<[Caprice], Error> {
+        repository.observeFinalDecisions(userID: friendID, since: timestamp)
+    }
 }

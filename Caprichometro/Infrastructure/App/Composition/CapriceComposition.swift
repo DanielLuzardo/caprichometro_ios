@@ -17,6 +17,9 @@ enum CapriceComposition {
             repository: repository,
             castVoteUseCase: CastVoteUseCase(repository: repository),
             observeVotesUseCase: ObserveVotesUseCase(repository: repository),
+            confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase(
+                repository: FirestoreCapriceRepository(database: Firestore.firestore())
+            ),
             currentUserIDProvider: { Auth.auth().currentUser?.uid }
         )
     }

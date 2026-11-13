@@ -64,6 +64,19 @@ struct ResultView: View {
                                     : "\(verdict.summary.totalCount) amigos han opinado")
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(secondary)
+
+                            if viewModel.isAuthor {
+                                if verdict.summary.totalCount > 0 {
+                                    finalDecisionSelector
+                                } else {
+                                    Text("Sin votos no puedes confirmar una decisión final.")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(secondary)
+                                        .multilineTextAlignment(.center)
+                                }
+                            } else if let finalDecision = viewModel.finalDecision {
+                                finalDecisionSummary(finalDecision)
+                            }
                         }
 
                         if viewModel.isCastingVote {
@@ -71,6 +84,12 @@ struct ResultView: View {
                         }
                         if let message = viewModel.errorMessage {
                             Text(message).font(.subheadline).foregroundStyle(.red)
+                        }
+                        if let message = viewModel.finalDecisionErrorMessage {
+                            Text(message)
+                                .font(.subheadline)
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
                         }
                         if let message = viewModel.votesErrorMessage {
                             VStack(spacing: 10) {
@@ -163,6 +182,80 @@ struct ResultView: View {
                 .multilineTextAlignment(.center)
         }
         .foregroundStyle(.white)
+    }
+
+    private var finalDecisionSelector: some View {
+        VStack(spacing: 12) {
+            Text(viewModel.finalDecision == nil ? "¿Qué decidiste al final?" : "Tu decisión final")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+
+            finalDecisionButton(caprice.answer1, option: 1)
+            finalDecisionButton(caprice.answer2, option: 2)
+
+            if viewModel.isSavingFinalDecision {
+                ProgressView("Guardando tu decisión…").tint(lime)
+            } else {
+                Text(viewModel.finalDecision == nil
+                    ? "Tus amigos recibirán un aviso."
+                    : "Si la cambias, tus amigos recibirán un nuevo aviso.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func finalDecisionButton(_ title: String, option: Int) -> some View {
+        let isSelected = viewModel.finalDecision == option
+        return Button {
+            Task { await viewModel.confirmFinalDecision(option: option) }
+        } label: {
+            HStack(spacing: 12) {
+                Text(option == 1 ? "A" : "B")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(isSelected ? .black : lime)
+                    .frame(width: 30, height: 30)
+                    .background(isSelected ? lime : Color(white: 0.16), in: Circle())
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(lime)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? lime.opacity(0.12) : Color(white: 0.11),
+                in: RoundedRectangle(cornerRadius: 13)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .stroke(isSelected ? lime : Color.white.opacity(0.08), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isSavingFinalDecision || isSelected)
+    }
+
+    private func finalDecisionSummary(_ option: Int) -> some View {
+        Label(
+            "El autor decidió finalmente: «\(option == 1 ? caprice.answer1 : caprice.answer2)»",
+            systemImage: "checkmark.seal.fill"
+        )
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(lime)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(14)
+        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func resultOption(_ text: String, number: Int, verdict: VerdictResult) -> some View {

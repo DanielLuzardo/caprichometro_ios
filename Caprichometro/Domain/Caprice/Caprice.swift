@@ -17,6 +17,8 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let timestamp: Int64
     let imageURL: String
     let visibleToUserIDs: [String]
+    let finalDecision: Int?
+    let finalDecisionAt: Int64?
 
     init(
         id: String,
@@ -27,7 +29,9 @@ struct Caprice: Identifiable, Hashable, Sendable {
         answer2: String,
         timestamp: Int64,
         imageURL: String = "",
-        visibleToUserIDs: [String] = []
+        visibleToUserIDs: [String] = [],
+        finalDecision: Int? = nil,
+        finalDecisionAt: Int64? = nil
     ) {
         self.id = id
         self.userID = userID
@@ -38,6 +42,8 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.timestamp = timestamp
         self.imageURL = imageURL
         self.visibleToUserIDs = visibleToUserIDs
+        self.finalDecision = finalDecision
+        self.finalDecisionAt = finalDecisionAt
     }
 
     var expirationTimestamp: Int64 {

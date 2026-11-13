@@ -9,7 +9,7 @@ import FirebaseFirestore
 import FirebaseAuth
 
 @MainActor
-final class FirestoreCapriceRepository: CapriceRepository {
+final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionRepository {
     private let database: Firestore
     private let readSource: FirestoreSource
 
@@ -38,6 +38,22 @@ final class FirestoreCapriceRepository: CapriceRepository {
             .addDocument(data: data)
 
         return document.documentID
+    }
+
+    func setFinalDecision(
+        capriceID: String,
+        authorID: String,
+        option: Int,
+        decidedAt: Int64
+    ) async throws {
+        guard Auth.auth().currentUser?.uid == authorID else {
+            throw AuthenticationError.invalidCredentials
+        }
+
+        try await database.collection("caprices").document(capriceID).updateData([
+            "finalDecision": option,
+            "finalDecisionAt": decidedAt
+        ])
     }
 
     func deleteCaprices(for userID: String) async throws {
@@ -107,7 +123,9 @@ final class FirestoreCapriceRepository: CapriceRepository {
                 answer2: data["answer2"] as? String ?? "",
                 timestamp: data["timestamp"] as? Int64 ?? 0,
                 imageURL: data["imageUrl"] as? String ?? "",
-                visibleToUserIDs: visibleToUserIDs
+                visibleToUserIDs: visibleToUserIDs,
+                finalDecision: data["finalDecision"] as? Int,
+                finalDecisionAt: data["finalDecisionAt"] as? Int64
             )
         }
         // El límite se aplica después de ordenar, para conservar los más recientes.

@@ -4,4 +4,9 @@ protocol CapriceObservationRepository: AnyObject {
         userID: String,
         since timestamp: Int64
     ) -> AsyncThrowingStream<[Caprice], Error>
+
+    func observeFinalDecisions(
+        userID: String,
+        since timestamp: Int64
+    ) -> AsyncThrowingStream<[Caprice], Error>
 }

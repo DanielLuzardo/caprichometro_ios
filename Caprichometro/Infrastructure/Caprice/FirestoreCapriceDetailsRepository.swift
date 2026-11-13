@@ -42,7 +42,9 @@ final class FirestoreCapriceDetailsRepository: CapriceDetailsRepository {
             answer2: answer2,
             timestamp: timestamp,
             imageURL: data["imageUrl"] as? String ?? "",
-            visibleToUserIDs: visibleToUserIDs
+            visibleToUserIDs: visibleToUserIDs,
+            finalDecision: data["finalDecision"] as? Int,
+            finalDecisionAt: data["finalDecisionAt"] as? Int64
         )
     }
 }
