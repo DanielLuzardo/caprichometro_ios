@@ -70,6 +70,35 @@ final class AuthViewModelTests: XCTestCase {
         )
     }
 
+    func testRegistrationDoesNotEnterSessionUntilProfileIsSaved() async {
+        let repository = TestAuthRepository()
+        let useCases = AuthUseCases(repository: repository)
+        let profileRepository = TestUserProfileRepository()
+        var wasLoggedInBeforeProfileSave = false
+        let registerUseCase = RegisterUserUseCase(
+            authUseCases: useCases,
+            userProfileRepository: profileRepository
+        )
+        let viewModel = AuthViewModel(
+            useCases: useCases,
+            registerUserUseCase: registerUseCase
+        )
+        profileRepository.onProfileSave = {
+            wasLoggedInBeforeProfileSave = viewModel.isLoggedIn
+        }
+        viewModel.username = "dani"
+        viewModel.birthday = Date(timeIntervalSince1970: 0)
+        viewModel.email = "dani@example.com"
+        viewModel.password = "123456"
+        viewModel.startObservingSession()
+
+        await viewModel.register()
+
+        XCTAssertFalse(wasLoggedInBeforeProfileSave)
+        XCTAssertTrue(viewModel.isLoggedIn)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     private func makeViewModel(repository: TestAuthRepository) -> AuthViewModel {
         let useCases = AuthUseCases(repository: repository)
         let registerUserUseCase = RegisterUserUseCase(

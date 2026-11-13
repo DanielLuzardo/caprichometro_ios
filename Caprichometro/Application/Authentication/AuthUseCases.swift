@@ -5,6 +5,10 @@ import Foundation
 struct AuthUseCases {
     private let repository: any AuthRepository
 
+    var currentUserID: String? {
+        repository.currentUserID
+    }
+
     init(repository: any AuthRepository) {
         self.repository = repository
     }
@@ -18,6 +22,10 @@ struct AuthUseCases {
             email: email.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password
         )
+    }
+
+    func deleteAccount(userID: String) async throws {
+        try await repository.deleteAccount(userID: userID)
     }
 
     func signIn(provider: SocialProvider) async throws {

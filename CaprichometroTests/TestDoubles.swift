@@ -9,9 +9,17 @@ enum TestFailure: Error {
 final class TestAuthRepository: AuthRepository {
     var currentUserID: String? = "test-user-id"
     func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
-    func deleteAccount(userID: String) async throws { currentUserID = nil }
+    func deleteAccount(userID: String) async throws {
+        deleteAccountCallCount += 1
+        if let deleteAccountError {
+            throw deleteAccountError
+        }
+        currentUserID = nil
+        sessionObserver?(false)
+    }
     var signInError: Error?
     var registerError: Error?
+    var deleteAccountError: Error?
     var providerSignInError: Error?
     var signOutError: Error?
     var observeSessionError: Error?
@@ -19,6 +27,8 @@ final class TestAuthRepository: AuthRepository {
 
     private(set) var signInCallCount = 0
     private(set) var registerCallCount = 0
+    private(set) var deleteAccountCallCount = 0
+    private(set) var signOutCallCount = 0
     private(set) var providerSignInCallCount = 0
     private(set) var didRequestGoogleSignIn = false
     private(set) var lastSignInEmail: String?
@@ -47,6 +57,8 @@ final class TestAuthRepository: AuthRepository {
             throw registerError
         }
 
+        currentUserID = registeredUserID
+        sessionObserver?(true)
         return registeredUserID
     }
 
@@ -62,9 +74,12 @@ final class TestAuthRepository: AuthRepository {
     }
 
     func signOut() throws {
+        signOutCallCount += 1
         if let signOutError {
             throw signOutError
         }
+        currentUserID = nil
+        sessionObserver?(false)
     }
 
     func observeSession(
@@ -92,12 +107,15 @@ final class TestUserProfileRepository: UserProfileRepository {
     var profileLookupError: Error?
     var usernameSearchResult: UserProfile?
     var userIDSearchResult: UserProfile?
+    var onUsernameAvailabilityCheck: (() -> Void)?
+    var onProfileSave: (() -> Void)?
 
     private(set) var checkedUsernames: [String] = []
     private(set) var savedProfiles: [UserProfile] = []
 
     func isUsernameAvailable(_ username: String) async throws -> Bool {
         checkedUsernames.append(username)
+        onUsernameAvailabilityCheck?()
 
         if let usernameAvailabilityError {
             throw usernameAvailabilityError
@@ -115,6 +133,7 @@ final class TestUserProfileRepository: UserProfileRepository {
     }
 
     func save(_ profile: UserProfile) async throws {
+        onProfileSave?()
         if let profileSaveError {
             throw profileSaveError
         }
