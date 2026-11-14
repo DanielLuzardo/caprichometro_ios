@@ -392,7 +392,13 @@ struct CreateCapriceView: View {
                             Button {
                                 toggleFriend(friend.id)
                             } label: {
-                                HStack {
+                                HStack(spacing: 12) {
+                                    UserAvatarView(
+                                        userID: friend.id,
+                                        username: friend.username,
+                                        photoURL: "",
+                                        size: 40
+                                    )
                                     Text("@\(friend.username)")
                                         .foregroundStyle(.white)
                                     Spacer()
