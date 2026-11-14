@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FriendProfileOptionsView: View {
+    let userID: String
     let username: String
     let photoURL: String
     let isDisabled: Bool
@@ -10,7 +11,12 @@ struct FriendProfileOptionsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                UserAvatarView(username: username, photoURL: photoURL, size: 40)
+                UserAvatarView(
+                    userID: userID,
+                    username: username,
+                    photoURL: photoURL,
+                    size: 40
+                )
                 Text("@\(username)")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)

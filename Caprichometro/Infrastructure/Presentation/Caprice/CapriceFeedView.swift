@@ -59,6 +59,7 @@ struct CapriceFeedView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 UserAvatarView(
+                                    userID: item.author.id,
                                     username: item.author.username,
                                     photoURL: item.author.photoURL,
                                     size: 36

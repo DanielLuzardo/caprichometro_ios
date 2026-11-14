@@ -319,6 +319,7 @@ struct ProfileView: View {
                     showsProfilePhotoOptions = true
                 } label: {
                     UserAvatarView(
+                        userID: profile.id,
                         username: profile.username,
                         photoURL: profile.photoURL,
                         size: 104
@@ -347,6 +348,7 @@ struct ProfileView: View {
                 .accessibilityLabel(profile.photoURL.isEmpty ? "Añadir foto de perfil" : "Cambiar foto de perfil")
             } else {
                 UserAvatarView(
+                    userID: profile.id,
                     username: profile.username,
                     photoURL: profile.photoURL,
                     size: 104
@@ -634,5 +636,6 @@ private final class PreviewProfileVoteRepository: VoteRepository {
             )
         )
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }

@@ -82,6 +82,7 @@ struct SearchUserView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     UserAvatarView(
+                                        userID: friend.id,
                                         username: friend.username,
                                         photoURL: friend.photoURL,
                                         size: 44
@@ -206,6 +207,7 @@ struct SearchUserView: View {
     private func searchResult(_ result: UserProfile) -> some View {
         HStack(spacing: 12) {
             UserAvatarView(
+                userID: result.id,
                 username: result.username,
                 photoURL: result.photoURL,
                 size: 44
@@ -262,6 +264,7 @@ struct SearchUserView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 UserAvatarView(
+                    userID: request.sender.id,
                     username: request.sender.username,
                     photoURL: request.sender.photoURL,
                     size: 44

@@ -2,14 +2,20 @@ import SwiftUI
 import UIKit
 
 struct UserAvatarView: View {
+    let userID: String
     let username: String
     let photoURL: String
     let size: CGFloat
 
+    @Environment(UserAvatarStore.self) private var avatarStore
     @State private var image: UIImage?
 
     private var initial: String {
         username.first.map(String.init)?.uppercased() ?? "?"
+    }
+
+    private var currentPhotoURL: String {
+        avatarStore.photoURL(for: userID) ?? photoURL
     }
 
     var body: some View {
@@ -33,17 +39,23 @@ struct UserAvatarView: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityLabel("Foto de perfil de @\(username)")
-        .task(id: photoURL) {
-            await loadPhoto()
+        .task(id: userID) {
+            guard !userID.isEmpty else { return }
+            for await _ in avatarStore.updates(for: userID) {
+                if Task.isCancelled { break }
+            }
+        }
+        .task(id: currentPhotoURL) {
+            await loadPhoto(from: currentPhotoURL)
         }
     }
 
-    private func loadPhoto() async {
+    private func loadPhoto(from photoURL: String) async {
         image = nil
         guard !photoURL.isEmpty else { return }
 
         do {
-            let imageData = try await loadImageData()
+            let imageData = try await loadImageData(from: photoURL)
             let decodedImage = try await CapriceImageProcessor.decodeImage(imageData)
             guard !Task.isCancelled else { return }
             image = decodedImage
@@ -53,7 +65,7 @@ struct UserAvatarView: View {
         }
     }
 
-    private func loadImageData() async throws -> Data {
+    private func loadImageData(from photoURL: String) async throws -> Data {
         let webPDataPrefix = "data:image/webp;base64,"
         if photoURL.hasPrefix(webPDataPrefix) {
             let encodedData = photoURL.dropFirst(webPDataPrefix.count)

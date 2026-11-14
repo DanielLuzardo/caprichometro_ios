@@ -47,6 +47,7 @@ struct ActivePollView: View {
                     } label: {
                         HStack(spacing: 8) {
                             UserAvatarView(
+                                userID: caprice.userID,
                                 username: authorUsername,
                                 photoURL: authorPhotoURL
                                     ?? friendships?.friends.first(where: { $0.id == caprice.userID })?.photoURL
@@ -166,6 +167,7 @@ struct ActivePollView: View {
             )
         )
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -188,6 +190,7 @@ struct ActivePollView: View {
             authorUsername: "amigo"
         )
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -219,5 +222,6 @@ struct ActivePollView: View {
             )
         )
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }

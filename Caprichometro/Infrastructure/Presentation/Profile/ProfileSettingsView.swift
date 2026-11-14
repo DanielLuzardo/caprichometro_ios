@@ -198,6 +198,7 @@ struct ProfileSettingsView: View {
     private func blockedUserRow(_ user: UserProfile) -> some View {
         HStack(spacing: 12) {
             UserAvatarView(
+                userID: user.id,
                 username: user.username,
                 photoURL: user.photoURL,
                 size: 36

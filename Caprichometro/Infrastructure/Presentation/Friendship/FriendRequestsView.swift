@@ -28,6 +28,7 @@ struct FriendRequestsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             UserAvatarView(
+                                userID: request.sender.id,
                                 username: request.sender.username,
                                 photoURL: request.sender.photoURL,
                                 size: 44
