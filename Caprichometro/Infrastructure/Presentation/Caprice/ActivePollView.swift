@@ -304,6 +304,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -316,6 +317,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, authorUsername: "amigo", viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -335,6 +337,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 #endif

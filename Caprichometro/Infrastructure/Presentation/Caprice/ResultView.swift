@@ -120,12 +120,14 @@ struct ResultView: View {
                 headerTitle
             }
             Button(action: onOpenAuthorProfile) {
-                Text(String((authorUsername ?? caprice.userID).prefix(1)).uppercased())
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 32, height: 32)
-                    .background(lime, in: Circle())
-                    .frame(width: 44, height: 44)
+                UserAvatarView(
+                    userID: caprice.userID,
+                    username: authorUsername ?? caprice.userID,
+                    photoURL: "",
+                    size: 32
+                )
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
             }
             .disabled(!canOpenAuthorProfile)
             .accessibilityLabel("Perfil del autor")
