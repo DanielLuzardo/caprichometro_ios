@@ -32,10 +32,13 @@ enum CapriceImageProcessor {
         return imageData
     }
 
-    nonisolated static func compressToWebP(_ imageData: Data) async throws -> Data {
+    nonisolated static func compressToWebP(
+        _ imageData: Data,
+        maxPixelSize: Int = 800
+    ) async throws -> Data {
         let compressedData = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
-                let image = try thumbnail(from: imageData)
+                let image = try thumbnail(from: imageData, maxPixelSize: maxPixelSize)
 
                 guard let compressedData = SDImageWebPCoder.shared.encodedData(
                     with: image,
@@ -64,7 +67,10 @@ enum CapriceImageProcessor {
         return image
     }
 
-    nonisolated private static func thumbnail(from imageData: Data) throws -> UIImage {
+    nonisolated private static func thumbnail(
+        from imageData: Data,
+        maxPixelSize: Int = 800
+    ) throws -> UIImage {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
 
         guard let source = CGImageSourceCreateWithData(
@@ -77,7 +83,7 @@ enum CapriceImageProcessor {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 800,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceShouldCacheImmediately: true
         ]
 

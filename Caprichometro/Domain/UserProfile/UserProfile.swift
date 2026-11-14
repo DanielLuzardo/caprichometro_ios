@@ -12,11 +12,19 @@ struct UserProfile: Equatable, Identifiable {
     let username: String
     let createdAt: Date
     let bio: String
+    let photoURL: String
 
-    init(id: String, username: String, createdAt: Date, bio: String = "") {
+    init(
+        id: String,
+        username: String,
+        createdAt: Date,
+        bio: String = "",
+        photoURL: String = ""
+    ) {
         self.id = id
         self.username = username
         self.createdAt = createdAt
         self.bio = bio
+        self.photoURL = photoURL
     }
 }

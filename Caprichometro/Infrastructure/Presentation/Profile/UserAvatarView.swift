@@ -1,0 +1,82 @@
+import SwiftUI
+import UIKit
+
+struct UserAvatarView: View {
+    let username: String
+    let photoURL: String
+    let size: CGFloat
+
+    @State private var image: UIImage?
+
+    private var initial: String {
+        username.first.map(String.init)?.uppercased() ?? "?"
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(ProfileStyle.avatarColor(for: username))
+
+            Text(initial)
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundStyle(ProfileStyle.color(0x1A1A1A))
+
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityLabel("Foto de perfil de @\(username)")
+        .task(id: photoURL) {
+            await loadPhoto()
+        }
+    }
+
+    private func loadPhoto() async {
+        image = nil
+        guard !photoURL.isEmpty else { return }
+
+        do {
+            let imageData = try await loadImageData()
+            let decodedImage = try await CapriceImageProcessor.decodeImage(imageData)
+            guard !Task.isCancelled else { return }
+            image = decodedImage
+        } catch {
+            guard !Task.isCancelled else { return }
+            image = nil
+        }
+    }
+
+    private func loadImageData() async throws -> Data {
+        let webPDataPrefix = "data:image/webp;base64,"
+        if photoURL.hasPrefix(webPDataPrefix) {
+            let encodedData = photoURL.dropFirst(webPDataPrefix.count)
+            guard let data = Data(base64Encoded: String(encodedData)) else {
+                throw CapriceImageError.invalidImage
+            }
+            return data
+        }
+        if photoURL.hasPrefix("data:") {
+            throw CapriceImageError.invalidImage
+        }
+
+        guard let url = URL(string: photoURL),
+              url.scheme?.lowercased() == "https",
+              url.host != nil else {
+            throw CapriceImageError.invalidImage
+        }
+
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode) else {
+            throw CapriceImageError.invalidImage
+        }
+        return data
+    }
+}

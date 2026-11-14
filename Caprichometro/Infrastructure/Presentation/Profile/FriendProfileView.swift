@@ -108,6 +108,7 @@ struct FriendProfileView: View {
             if let friend {
                 FriendProfileOptionsView(
                     username: friend.username,
+                    photoURL: friend.photoURL,
                     isDisabled: friendships.isProcessingFriendship || isPerformingAction,
                     onRemoveFriend: { select(.remove) },
                     onBlockUser: { select(.block) }

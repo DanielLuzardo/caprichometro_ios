@@ -18,6 +18,7 @@ struct CapriceFeedView: View {
     private struct PollRoute: Hashable {
         let caprice: Caprice
         let authorUsername: String
+        let authorPhotoURL: String
     }
 
 
@@ -56,8 +57,15 @@ struct CapriceFeedView: View {
                         Button {
                             selectedFriendID = item.author.id
                         } label: {
-                            Text("@\(item.author.username)")
-                                .font(.headline)
+                            HStack(spacing: 8) {
+                                UserAvatarView(
+                                    username: item.author.username,
+                                    photoURL: item.author.photoURL,
+                                    size: 36
+                                )
+                                Text("@\(item.author.username)")
+                                    .font(.headline)
+                            }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Ver perfil de @\(item.author.username)")
@@ -139,7 +147,11 @@ struct CapriceFeedView: View {
                 .id(userID)
         }
         .navigationDestination(item: $selectedPoll) { route in
-            ActivePollView(caprice: route.caprice, authorUsername: route.authorUsername)
+            ActivePollView(
+                caprice: route.caprice,
+                authorUsername: route.authorUsername,
+                authorPhotoURL: route.authorPhotoURL
+            )
         }
         .onChange(of: friendships.friends.map { $0.id }) { _, friendIDs in
             if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
@@ -154,7 +166,11 @@ struct CapriceFeedView: View {
         }
     }
     private func openPoll(_ item: CapriceFeedItem) {
-        selectedPoll = PollRoute(caprice: item.caprice, authorUsername: item.author.username)
+        selectedPoll = PollRoute(
+            caprice: item.caprice,
+            authorUsername: item.author.username,
+            authorPhotoURL: item.author.photoURL
+        )
     }
 
     private func pollStatus(closingAt date: Date, now: Date) -> String {

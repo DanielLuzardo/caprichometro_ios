@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct ProfileView: View {
     let viewModel: ProfileViewModel
@@ -14,10 +16,24 @@ struct ProfileView: View {
     @State private var showsSettings = false
     @State private var showsFriends = false
     @State private var pendingSettingsAction: SettingsAction?
+    @State private var showsProfilePhotoOptions = false
+    @State private var selectedProfilePhoto: PhotosPickerItem?
+    @State private var isGalleryPresented = false
+    @State private var isCameraPresented = false
+    @State private var isRequestingCameraAccess = false
+    @State private var capturedProfilePhoto: CapturedProfilePhoto?
+    @State private var cameraError: CapriceCameraPicker.AccessError?
+    @State private var photoPreparationErrorMessage: String?
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     private enum ProfileSection { case memories, statistics }
+
+    private struct CapturedProfilePhoto {
+        let id = UUID()
+        let image: UIImage
+    }
 
     private enum SettingsAction {
         case editProfile
@@ -181,6 +197,92 @@ struct ProfileView: View {
                 return await viewModel.saveBiography(updatedBiography)
             }
         }
+        .photosPicker(
+            isPresented: $isGalleryPresented,
+            selection: $selectedProfilePhoto,
+            matching: .images,
+            preferredItemEncoding: .current
+        )
+        .fullScreenCover(isPresented: $isCameraPresented) {
+            CapriceCameraPicker(
+                onCapture: { image in
+                    selectedProfilePhoto = nil
+                    capturedProfilePhoto = CapturedProfilePhoto(image: image)
+                    isCameraPresented = false
+                },
+                onCancel: {
+                    isCameraPresented = false
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .confirmationDialog(
+            "Foto de perfil",
+            isPresented: $showsProfilePhotoOptions,
+            titleVisibility: .visible
+        ) {
+            Button("Elegir de la galería") {
+                selectedProfilePhoto = nil
+                isGalleryPresented = true
+            }
+            Button("Hacer una foto") {
+                Task { await openProfileCamera() }
+            }
+            if let profile = viewModel.profile, !profile.photoURL.isEmpty {
+                Button("Eliminar foto", role: .destructive) {
+                    Task { await viewModel.saveProfilePhoto(nil) }
+                }
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
+        .alert(
+            "Cámara",
+            isPresented: Binding(
+                get: { cameraError != nil },
+                set: { if !$0 { cameraError = nil } }
+            ),
+            presenting: cameraError
+        ) { error in
+            if error == .permissionDenied {
+                Button("Abrir Ajustes") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+            }
+            Button("Aceptar", role: .cancel) {}
+        } message: { error in
+            Text(error.localizedDescription)
+        }
+        .task(id: capturedProfilePhoto?.id) {
+            guard let capturedProfilePhoto else { return }
+            await prepareAndSaveProfilePhoto {
+                let originalData = try await CapriceImageProcessor.cameraImageData(
+                    from: capturedProfilePhoto.image
+                )
+                return try await CapriceImageProcessor.compressToWebP(
+                    originalData,
+                    maxPixelSize: 300
+                )
+            }
+            if !Task.isCancelled, self.capturedProfilePhoto?.id == capturedProfilePhoto.id {
+                self.capturedProfilePhoto = nil
+            }
+        }
+        .task(id: selectedProfilePhoto) {
+            guard let selectedProfilePhoto else { return }
+            capturedProfilePhoto = nil
+            await prepareAndSaveProfilePhoto {
+                guard let originalData = try await selectedProfilePhoto.loadTransferable(type: Data.self) else {
+                    throw CapriceImageError.invalidImage
+                }
+                return try await CapriceImageProcessor.compressToWebP(
+                    originalData,
+                    maxPixelSize: 300
+                )
+            }
+            if !Task.isCancelled { self.selectedProfilePhoto = nil }
+        }
         .onChange(of: viewModel.profile?.id) { _, _ in
             selectedSection = .memories
             showsBiographyEditor = false
@@ -195,7 +297,8 @@ struct ProfileView: View {
         .navigationDestination(for: Caprice.self) { caprice in
             ActivePollView(
                 caprice: caprice,
-                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username,
+                authorPhotoURL: viewModel.profile?.photoURL
             )
                 .toolbar(.visible, for: .navigationBar)
         }
@@ -204,6 +307,83 @@ struct ProfileView: View {
         }
         .refreshable {
             await viewModel.load()
+        }
+    }
+
+    private func profileAvatar(_ profile: UserProfile) -> some View {
+        Group {
+            if viewModel.isOwnProfile {
+                Button {
+                    viewModel.clearProfilePhotoError()
+                    photoPreparationErrorMessage = nil
+                    showsProfilePhotoOptions = true
+                } label: {
+                    UserAvatarView(
+                        username: profile.username,
+                        photoURL: profile.photoURL,
+                        size: 104
+                    )
+                    .overlay(alignment: .bottomTrailing) {
+                        Group {
+                            if viewModel.isSavingProfilePhoto || isRequestingCameraAccess {
+                                ProgressView()
+                                    .tint(.black)
+                                    .frame(width: 28, height: 28)
+                                    .background(ProfileStyle.lime, in: Circle())
+                            } else {
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.black)
+                                    .frame(width: 28, height: 28)
+                                    .background(ProfileStyle.lime, in: Circle())
+                            }
+                        }
+                        .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
+                        .offset(x: -2, y: -2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.isSavingProfilePhoto || isRequestingCameraAccess)
+                .accessibilityLabel(profile.photoURL.isEmpty ? "Añadir foto de perfil" : "Cambiar foto de perfil")
+            } else {
+                UserAvatarView(
+                    username: profile.username,
+                    photoURL: profile.photoURL,
+                    size: 104
+                )
+            }
+        }
+    }
+
+    private func openProfileCamera() async {
+        guard !isRequestingCameraAccess, !viewModel.isSavingProfilePhoto else { return }
+        isRequestingCameraAccess = true
+        defer { isRequestingCameraAccess = false }
+
+        do {
+            try await CapriceCameraPicker.requestAccess()
+            guard !Task.isCancelled else { return }
+            isCameraPresented = true
+        } catch let error as CapriceCameraPicker.AccessError {
+            cameraError = error
+        } catch {
+            cameraError = .unavailable
+        }
+    }
+
+    private func prepareAndSaveProfilePhoto(
+        _ prepare: () async throws -> Data
+    ) async {
+        photoPreparationErrorMessage = nil
+        do {
+            let imageData = try await prepare()
+            guard !Task.isCancelled else { return }
+            _ = await viewModel.saveProfilePhoto(imageData)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            photoPreparationErrorMessage = "No se pudo preparar la foto. Prueba con otra imagen."
         }
     }
 
@@ -231,29 +411,15 @@ struct ProfileView: View {
 
     private func profileHeader(_ profile: UserProfile) -> some View {
         VStack(spacing: 0) {
-            Text(String(profile.username.prefix(1)).uppercased())
-                .font(.system(size: 38, weight: .bold))
-                .foregroundStyle(ProfileStyle.color(0x1A1A1A))
-                .frame(width: 104, height: 104)
-                .background(ProfileStyle.avatarColor(for: profile.username), in: Circle())
-                .accessibilityHidden(true)
-                .overlay(alignment: .bottomTrailing) {
-                    if viewModel.isOwnProfile {
-                        Button {
-                            editBiography()
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(.black)
-                                .frame(width: 28, height: 28)
-                                .background(ProfileStyle.lime, in: Circle())
-                                .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: -2, y: -2)
-                        .accessibilityLabel("Editar perfil")
-                    }
-                }
+            profileAvatar(profile)
+
+            if let message = viewModel.profilePhotoErrorMessage ?? photoPreparationErrorMessage {
+                Text(message)
+                    .font(.system(size: 13))
+                    .foregroundStyle(ProfileStyle.color(0xE5484D))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+            }
 
             Text(profile.username.prefix(1).uppercased() + profile.username.dropFirst())
                 .font(.system(size: 22, weight: .bold))
@@ -411,6 +577,7 @@ struct ProfileView: View {
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
@@ -461,6 +628,7 @@ private final class PreviewProfileVoteRepository: VoteRepository {
                 getUserProfileUseCase: GetUserProfileUseCase(repository: PreviewProfileRepository()),
                 getCapricesUseCase: GetCapricesUseCase(repository: PreviewMemoryRepository()),
                 updateBiographyUseCase: UpdateUserBiographyUseCase(repository: PreviewProfileRepository()),
+                updateUserPhotoUseCase: UpdateUserPhotoUseCase(repository: PreviewProfileRepository()),
                 getStatisticsUseCase: GetProfileStatisticsUseCase(voteRepository: PreviewProfileVoteRepository()),
                 currentUserIDProvider: { "preview-user" }
             )

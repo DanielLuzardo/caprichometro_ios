@@ -197,6 +197,11 @@ struct ProfileSettingsView: View {
 
     private func blockedUserRow(_ user: UserProfile) -> some View {
         HStack(spacing: 12) {
+            UserAvatarView(
+                username: user.username,
+                photoURL: user.photoURL,
+                size: 36
+            )
             Text("@\(user.username)")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)

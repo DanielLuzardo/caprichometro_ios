@@ -22,7 +22,8 @@ struct NotificationCapriceView: View {
                 if let details = viewModel.details {
                     ActivePollView(
                         caprice: details.caprice,
-                        authorUsername: details.authorUsername
+                        authorUsername: details.authorUsername,
+                        authorPhotoURL: details.authorPhotoURL
                     )
                 } else if viewModel.isLoading {
                     ProgressView("Cargando capricho…")

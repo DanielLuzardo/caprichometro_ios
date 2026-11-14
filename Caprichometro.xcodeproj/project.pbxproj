@@ -11,6 +11,7 @@
 		33554D74308C045800FD809A /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D73308C045800FD809A /* FirebaseAnalytics */; };
 		33554D76308C045800FD809A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D75308C045800FD809A /* FirebaseAuth */; };
 		33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D77308C045800FD809A /* FirebaseFirestore */; };
+		DDC78911892836FD5733B529 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */; };
 		EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */ = {isa = PBXBuildFile; productRef = 6507873633B74C767720FEB6 /* SDWebImageWebPCoder */; };
 /* End PBXBuildFile section */
 
@@ -65,6 +66,7 @@
 				33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */,
 				0A06CC657F68EFE6EE380A44 /* GoogleSignIn in Frameworks */,
 				EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */,
+				DDC78911892836FD5733B529 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -121,6 +123,7 @@
 				33554D77308C045800FD809A /* FirebaseFirestore */,
 				B44C65449BA2804CED466A4D /* GoogleSignIn */,
 				6507873633B74C767720FEB6 /* SDWebImageWebPCoder */,
+				DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */,
 			);
 			productName = Caprichometro;
 			productReference = 33554D5F308BED7300FD809A /* Caprichometro.app */;
@@ -557,6 +560,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0B4E0B010F66D9799F78A4A4 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
+		};
+		DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

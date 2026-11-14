@@ -5,15 +5,18 @@ import UIKit
 struct ActivePollView: View {
     let caprice: Caprice
     let authorUsername: String?
+    let authorPhotoURL: String?
     @State private var selectedAuthorID: String?
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     init(
         caprice: Caprice,
-        authorUsername: String? = nil
+        authorUsername: String? = nil,
+        authorPhotoURL: String? = nil
     ) {
         self.caprice = caprice
         self.authorUsername = authorUsername
+        self.authorPhotoURL = authorPhotoURL
     }
 
     private var activeMessage: String {
@@ -42,8 +45,17 @@ struct ActivePollView: View {
                     Button {
                         selectedAuthorID = caprice.userID
                     } label: {
-                        Text("@\(authorUsername)")
-                            .font(.headline)
+                        HStack(spacing: 8) {
+                            UserAvatarView(
+                                username: authorUsername,
+                                photoURL: authorPhotoURL
+                                    ?? friendships?.friends.first(where: { $0.id == caprice.userID })?.photoURL
+                                    ?? "",
+                                size: 36
+                            )
+                            Text("@\(authorUsername)")
+                                .font(.headline)
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Ver perfil de @\(authorUsername)")

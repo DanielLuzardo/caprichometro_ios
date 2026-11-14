@@ -85,6 +85,7 @@ final class TestAuthRepository: AuthRepository {
 @MainActor
 final class TestUserProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     var usernameIsAvailable = true
     var usernameAvailabilityError: Error?

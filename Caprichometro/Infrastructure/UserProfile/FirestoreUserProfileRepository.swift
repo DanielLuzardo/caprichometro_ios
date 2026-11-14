@@ -34,6 +34,7 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             "createdAt": profile.createdAt
         ]
         if !profile.bio.isEmpty { newProfileData["bio"] = profile.bio }
+        if !profile.photoURL.isEmpty { newProfileData["photoUrl"] = profile.photoURL }
         let profileData = newProfileData
 
         do {
@@ -129,7 +130,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             id: userID,
             username: storedUsername,
             createdAt: createdAt.dateValue(),
-            bio: profileData["bio"] as? String ?? ""
+            bio: profileData["bio"] as? String ?? "",
+            photoURL: profileData["photoUrl"] as? String ?? ""
         )
     }
     func updateBiography(_ biography: String, for userID: String) async throws {
@@ -139,6 +141,14 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         // updateData no recrea un perfil eliminado ni modifica username/createdAt.
         try await database.collection("users").document(userID)
             .updateData(["bio": biography])
+    }
+
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        try await database.collection("users").document(userID)
+            .updateData(["photoUrl": photoURL])
     }
 
     func deleteProfile(for userID: String) async throws {
@@ -189,7 +199,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             id: snapshot.documentID,
             username: username,
             createdAt: createdAt.dateValue(),
-            bio: data["bio"] as? String ?? ""
+            bio: data["bio"] as? String ?? "",
+            photoURL: data["photoUrl"] as? String ?? ""
         )
     }
 }

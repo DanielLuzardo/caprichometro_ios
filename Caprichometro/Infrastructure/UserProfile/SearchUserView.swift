@@ -81,12 +81,11 @@ struct SearchUserView: View {
                                 selectedFriendID = friend.id
                             } label: {
                                 HStack(spacing: 12) {
-                                    Text(String(friend.username.prefix(1)).uppercased())
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(ProfileStyle.color(0x1A1A1A))
-                                        .frame(width: 44, height: 44)
-                                        .background(ProfileStyle.avatarColor(for: friend.username), in: Circle())
-                                        .accessibilityHidden(true)
+                                    UserAvatarView(
+                                        username: friend.username,
+                                        photoURL: friend.photoURL,
+                                        size: 44
+                                    )
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(friend.username.prefix(1).uppercased() + friend.username.dropFirst())
                                             .font(.system(size: 16, weight: .bold))
@@ -206,9 +205,11 @@ struct SearchUserView: View {
     @ViewBuilder
     private func searchResult(_ result: UserProfile) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 42))
-                .foregroundStyle(.secondary)
+            UserAvatarView(
+                username: result.username,
+                photoURL: result.photoURL,
+                size: 44
+            )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("@\(result.username)")
@@ -260,9 +261,11 @@ struct SearchUserView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 42))
-                    .foregroundStyle(.secondary)
+                UserAvatarView(
+                    username: request.sender.username,
+                    photoURL: request.sender.photoURL,
+                    size: 44
+                )
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("@\(request.sender.username)")

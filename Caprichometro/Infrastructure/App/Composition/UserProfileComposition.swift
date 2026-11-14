@@ -20,6 +20,7 @@ enum UserProfileComposition {
                 repository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),
             updateBiographyUseCase: UpdateUserBiographyUseCase(repository: repository),
+            updateUserPhotoUseCase: UpdateUserPhotoUseCase(repository: repository),
             getStatisticsUseCase: GetProfileStatisticsUseCase(voteRepository: FirestoreVoteRepository()),
             targetUserID: targetUserID,
             currentUserIDProvider: { auth.currentUser?.uid }
