@@ -8,6 +8,7 @@ struct ResultView: View {
     let canOpenAuthorProfile: Bool
     let onOpenAuthorProfile: () -> Void
     let onOpenPhoto: () -> Void
+    let approximateLocationDescription: String?
     let onClose: () -> Void
     let onRetry: () -> Void
 
@@ -180,6 +181,12 @@ struct ResultView: View {
             Text(caprice.question)
                 .font(.system(size: 22, weight: .semibold))
                 .multilineTextAlignment(.center)
+            if let approximateLocationDescription {
+                Label(approximateLocationDescription, systemImage: "mappin.and.ellipse")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .foregroundStyle(.white)
     }

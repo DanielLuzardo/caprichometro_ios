@@ -32,6 +32,9 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         if !caprice.imageURL.isEmpty {
             data["imageUrl"] = caprice.imageURL
         }
+        if let nearbyCell = caprice.nearbyCell {
+            data["nearbyCell"] = nearbyCell
+        }
 
         let document = try await database
             .collection("caprices")
@@ -124,6 +127,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
                 timestamp: data["timestamp"] as? Int64 ?? 0,
                 imageURL: data["imageUrl"] as? String ?? "",
                 visibleToUserIDs: visibleToUserIDs,
+                nearbyCell: data["nearbyCell"] as? String,
                 finalDecision: data["finalDecision"] as? Int,
                 finalDecisionAt: data["finalDecisionAt"] as? Int64
             )

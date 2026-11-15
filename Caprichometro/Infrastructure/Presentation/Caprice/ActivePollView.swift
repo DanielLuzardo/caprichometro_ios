@@ -7,6 +7,7 @@ struct ActivePollView: View {
     let authorUsername: String?
     let onReturnHome: (() -> Void)?
     @State private var viewModel: ActivePollViewModel
+    @State private var placeNameViewModel: ApproximatePlaceNameViewModel
     @State private var showsResult: Bool
     @State private var showsPhoto = false
     @Environment(\.dismiss) private var dismiss
@@ -28,6 +29,7 @@ struct ActivePollView: View {
         self.onReturnHome = onReturnHome
         _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
+        _placeNameViewModel = State(initialValue: CapriceComposition.makeApproximatePlaceNameViewModel())
     }
 
     private struct ObservationID: Equatable {
@@ -45,7 +47,9 @@ struct ActivePollView: View {
     private var canAccessVotes: Bool {
         guard let userID = viewModel.currentUserID,
               caprice.isVisible(to: userID) else { return false }
-        return viewModel.isAuthor || friendships?.friends.contains { $0.id == caprice.userID } == true
+        return viewModel.isAuthor
+            || caprice.nearbyCell?.isEmpty == false
+            || friendships?.friends.contains { $0.id == caprice.userID } == true
     }
 
     private var observationID: ObservationID {
@@ -73,6 +77,16 @@ struct ActivePollView: View {
         Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000)
     }
 
+    private var approximatePlaceLabel: String? {
+        guard let nearbyCell = caprice.nearbyCell, !nearbyCell.isEmpty else { return nil }
+        if let placeName = placeNameViewModel.placeName {
+            return "Zona aproximada · \(placeName)"
+        }
+        return placeNameViewModel.isLoading
+            ? "Buscando zona aproximada…"
+            : "Ubicación aproximada"
+    }
+
     var body: some View {
         ZStack {
             if !canAccessVotes {
@@ -83,9 +97,11 @@ struct ActivePollView: View {
                     authorUsername: authorUsername,
                     viewModel: viewModel,
                     hasAccess: canAccessVotes,
-                    canOpenAuthorProfile: !viewModel.isAuthor && canAccessVotes,
+                    canOpenAuthorProfile: !viewModel.isAuthor
+                        && friendships?.friends.contains { $0.id == caprice.userID } == true,
                     onOpenAuthorProfile: { selectedAuthorID = caprice.userID },
                     onOpenPhoto: { showsPhoto = true },
+                    approximateLocationDescription: approximatePlaceLabel,
                     onClose: closeResult,
                     onRetry: { observationRetryVersion += 1 }
                 )
@@ -119,6 +135,9 @@ struct ActivePollView: View {
             }
             await viewModel.observeVotes()
         }
+        .task(id: caprice.nearbyCell) {
+            await placeNameViewModel.load(nearbyCell: caprice.nearbyCell)
+        }
         .task(id: requestedOption) {
             guard let requestedOption else { return }
             defer { self.requestedOption = nil }
@@ -140,6 +159,11 @@ struct ActivePollView: View {
                         .disabled(friendships?.friends.contains { $0.id == caprice.userID } != true)
                     }
                     Text(caprice.type).font(.subheadline).foregroundStyle(.secondary)
+                    if let approximatePlaceLabel {
+                        Label(approximatePlaceLabel, systemImage: "mappin.and.ellipse")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     Text(caprice.question).font(.title2.bold())
                 }
 

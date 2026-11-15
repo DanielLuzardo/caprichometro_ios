@@ -8,22 +8,48 @@
 
 import Foundation
 import SwiftUI
+import UIKit
 
 struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
+    let nearbyViewModel: NearbyCapriceFeedViewModel
     let onSearchFriends: () -> Void
     @Environment(FriendRequestsViewModel.self) private var friendships
     @State private var selectedFriendID: String?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
+    @State private var selectedFeed: FeedSelection = .friends
+    @Environment(\.openURL) private var openURL
+
+    private enum FeedSelection: Hashable {
+        case friends
+        case nearby
+    }
 
     private struct FeedLoadID: Hashable {
         let userID: String?
         let friendIDs: [String]
     }
 
+    private struct NearbyLoadID: Hashable {
+        let userID: String?
+        let feed: FeedSelection
+    }
+
     private var feedLoadID: FeedLoadID {
         FeedLoadID(userID: viewModel.currentUserID, friendIDs: friendships.friends.map(\.id).sorted())
+    }
+
+    private var visibleItems: [CapriceFeedItem] {
+        selectedFeed == .friends ? viewModel.items : nearbyViewModel.items
+    }
+
+    private var isFeedLoading: Bool {
+        selectedFeed == .friends ? viewModel.isLoading : nearbyViewModel.isLoading
+    }
+
+    private var feedErrorMessage: String? {
+        selectedFeed == .friends ? viewModel.errorMessage : nearbyViewModel.errorMessage
     }
 
     private struct PollRoute: Hashable {
@@ -60,18 +86,24 @@ struct CapriceFeedView: View {
         GeometryReader { geometry in
             ScrollView {
                 LazyVStack(spacing: 14) {
-                    if viewModel.items.isEmpty {
-                        emptyFeedContent
-                            .frame(
-                                maxWidth: .infinity,
-                                minHeight: max(0, geometry.size.height - 16)
-                            )
+                    if visibleItems.isEmpty {
+                        Group {
+                            if selectedFeed == .friends {
+                                emptyFriendsFeedContent
+                            } else {
+                                emptyNearbyFeedContent
+                            }
+                        }
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: max(0, geometry.size.height - 16)
+                        )
                     } else {
-                        if let errorMessage = viewModel.errorMessage {
+                        if let errorMessage = feedErrorMessage {
                             errorBanner(errorMessage)
                         }
 
-                        ForEach(viewModel.items) { item in
+                        ForEach(visibleItems) { item in
                             feedCard(item)
                         }
                     }
@@ -81,7 +113,7 @@ struct CapriceFeedView: View {
             }
             .scrollBounceBehavior(.always, axes: .vertical)
             .refreshable {
-                await viewModel.load()
+                await refreshSelectedFeed()
             }
         }
         .background(Style.background.ignoresSafeArea())
@@ -99,7 +131,10 @@ struct CapriceFeedView: View {
                 .id(userID)
         }
         .navigationDestination(item: $selectedPoll) { route in
-            ActivePollView(caprice: route.caprice, authorUsername: route.authorUsername)
+            ActivePollView(
+                caprice: route.caprice,
+                authorUsername: route.authorUsername
+            )
         }
         .onChange(of: friendships.friends.map { $0.id }) { _, friendIDs in
             if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
@@ -108,6 +143,10 @@ struct CapriceFeedView: View {
         }
         .task(id: feedLoadID) {
             await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
+        }
+        .task(id: NearbyLoadID(userID: viewModel.currentUserID, feed: selectedFeed)) {
+            guard selectedFeed == .nearby else { return }
+            await nearbyViewModel.loadIfNeeded(userID: viewModel.currentUserID)
         }
     }
 
@@ -118,7 +157,9 @@ struct CapriceFeedView: View {
                     Text("Inicio")
                         .font(.system(size: 26, weight: .heavy))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Las dudas recientes de tus amigos")
+                    Text(selectedFeed == .friends
+                         ? "Las dudas recientes de tus amigos"
+                         : "Caprichos compartidos, de más cerca a más lejos")
                         .font(.footnote)
                         .foregroundStyle(Style.secondary)
                 }
@@ -128,7 +169,7 @@ struct CapriceFeedView: View {
                     refreshFeed()
                 } label: {
                     Group {
-                        if viewModel.isLoading {
+                        if isFeedLoading {
                             ProgressView()
                                 .controlSize(.small)
                         } else {
@@ -146,7 +187,7 @@ struct CapriceFeedView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(viewModel.isLoading)
+                .disabled(isFeedLoading)
                 .accessibilityLabel("Actualizar feed")
 
                 friendsButton
@@ -154,7 +195,11 @@ struct CapriceFeedView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
 
-            if viewModel.isLoading && !viewModel.items.isEmpty {
+            feedSelector
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+
+            if isFeedLoading && !visibleItems.isEmpty {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .tint(Style.lime)
@@ -162,6 +207,32 @@ struct CapriceFeedView: View {
             }
         }
         .background(Style.background)
+    }
+
+    private var feedSelector: some View {
+        HStack(spacing: 4) {
+            feedTab("Amigos", selection: .friends)
+            feedTab("Para ti", selection: .nearby)
+        }
+        .padding(4)
+        .background(Style.card, in: Capsule())
+        .overlay { Capsule().strokeBorder(Style.border, lineWidth: 1) }
+    }
+
+    private func feedTab(_ title: String, selection: FeedSelection) -> some View {
+        let isSelected = selectedFeed == selection
+        return Button {
+            selectedFeed = selection
+        } label: {
+            Text(title)
+                .font(.subheadline.bold())
+                .foregroundStyle(isSelected ? .black : Style.secondary)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(isSelected ? Style.lime : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var friendsButton: some View {
@@ -199,7 +270,7 @@ struct CapriceFeedView: View {
     }
 
     @ViewBuilder
-    private var emptyFeedContent: some View {
+    private var emptyFriendsFeedContent: some View {
         if viewModel.isLoading {
             VStack(spacing: 14) {
                 ProgressView()
@@ -256,6 +327,66 @@ struct CapriceFeedView: View {
         }
     }
 
+    @ViewBuilder
+    private var emptyNearbyFeedContent: some View {
+        if nearbyViewModel.isLoading {
+            VStack(spacing: 14) {
+                ProgressView().tint(Style.lime)
+                Text("Ordenando caprichos por distancia…")
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+            }
+        } else if let errorMessage = nearbyViewModel.errorMessage {
+            VStack(spacing: 12) {
+                Text(nearbyViewModel.needsLocationSettings
+                     ? "Necesitamos tu ubicación aproximada"
+                     : "No se pudo cargar Para ti")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                Text(errorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+                    .multilineTextAlignment(.center)
+                if nearbyViewModel.needsLocationSettings {
+                    Button("Abrir Ajustes") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(Style.lime, in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                    refreshButton("Reintentar", filled: true)
+                }
+            }
+            .padding(.horizontal, 16)
+        } else {
+            VStack(spacing: 0) {
+                Image(systemName: "location.magnifyingglass")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Style.lime)
+                    .frame(width: 68, height: 68)
+                    .background(Style.card, in: Circle())
+                    .overlay { Circle().strokeBorder(Style.border, lineWidth: 1) }
+                    .accessibilityHidden(true)
+
+                Text("Aún no hay caprichos en Para ti")
+                    .font(.title3.bold())
+                    .padding(.top, 18)
+                Text("Cuando alguien comparta un capricho públicamente, aparecerá aquí ordenado por distancia.")
+                    .font(.subheadline)
+                    .foregroundStyle(Style.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                refreshButton("Actualizar", filled: false).padding(.top, 22)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
     private func refreshButton(_ title: String, filled: Bool) -> some View {
         Button {
             refreshFeed()
@@ -277,7 +408,7 @@ struct CapriceFeedView: View {
                 }
         }
         .buttonStyle(.plain)
-        .disabled(viewModel.isLoading)
+        .disabled(isFeedLoading)
     }
 
     private func errorBanner(_ message: String) -> some View {
@@ -362,31 +493,30 @@ struct CapriceFeedView: View {
 
         return HStack(spacing: 8) {
             HStack(spacing: 10) {
-                Button {
-                    selectedFriendID = item.author.id
-                } label: {
-                    Text(item.author.username.first.map { String($0).uppercased() } ?? "?")
-                        .font(.body.weight(.heavy))
-                        .foregroundStyle(.black)
-                        .frame(width: 38, height: 38)
-                        .background(Style.lime, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Ver perfil de @\(item.author.username)")
-
-                VStack(alignment: .leading, spacing: 3) {
+                if item.canOpenAuthorProfile {
                     Button {
                         selectedFriendID = item.author.id
                     } label: {
-                        Text("@\(item.author.username)")
-                            .font(.subheadline.bold())
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                        nearbyAuthorAvatar(item.author)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Ver perfil de @\(item.author.username)")
+                } else {
+                    nearbyAuthorAvatar(item.author)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    if item.canOpenAuthorProfile {
+                        Button {
+                            selectedFriendID = item.author.id
+                        } label: {
+                            authorUsername(item.author.username)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ver perfil de @\(item.author.username)")
+                    } else {
+                        authorUsername(item.author.username)
+                    }
 
                     Button {
                         openPoll(item)
@@ -400,6 +530,18 @@ struct CapriceFeedView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Abrir capricho")
+
+                    if selectedFeed == .nearby,
+                       let distance = item.approximateDistanceMeters {
+                        HStack(spacing: 4) {
+                            Image(systemName: "location.fill")
+                                .accessibilityHidden(true)
+                            Text(approximateDistanceLabel(distance))
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(Style.secondary)
+                        .lineLimit(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -424,6 +566,30 @@ struct CapriceFeedView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Abrir capricho")
         }
+    }
+
+    private func nearbyAuthorAvatar(_ author: UserProfile) -> some View {
+        UserAvatarView(
+            userID: author.id,
+            username: author.username,
+            photoURL: "",
+            size: 38
+        )
+    }
+
+    private func authorUsername(_ username: String) -> some View {
+        Text("@\(username)")
+            .font(.subheadline.bold())
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+    private func approximateDistanceLabel(_ meters: Double) -> String {
+        guard meters >= 2_500 else { return "En tu zona" }
+        let approximateKilometers = max(5, Int((meters / 5_000).rounded()) * 5)
+        return "Aprox. \(approximateKilometers) km"
     }
 
     private func photoButton(_ item: CapriceFeedItem) -> some View {
@@ -473,12 +639,24 @@ struct CapriceFeedView: View {
 
     private func refreshFeed() {
         Task {
+            await refreshSelectedFeed()
+        }
+    }
+
+    @MainActor
+    private func refreshSelectedFeed() async {
+        if selectedFeed == .friends {
             await viewModel.load()
+        } else {
+            await nearbyViewModel.load(userID: viewModel.currentUserID)
         }
     }
 
     private func openPoll(_ item: CapriceFeedItem) {
-        selectedPoll = PollRoute(caprice: item.caprice, authorUsername: item.author.username)
+        selectedPoll = PollRoute(
+            caprice: item.caprice,
+            authorUsername: item.author.username
+        )
     }
 
     private func pollStatus(closingAt date: Date, now: Date) -> String {

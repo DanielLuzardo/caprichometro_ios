@@ -10,6 +10,14 @@ import FirebaseFirestore
 
 @MainActor
 enum CapriceComposition {
+    private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
+
+    static func makeApproximatePlaceNameViewModel() -> ApproximatePlaceNameViewModel {
+        ApproximatePlaceNameViewModel(
+            useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository)
+        )
+    }
+
     static func makeActivePollViewModel(caprice: Caprice) -> ActivePollViewModel {
         let repository = FirestoreVoteRepository()
         return ActivePollViewModel(
@@ -50,6 +58,7 @@ enum CapriceComposition {
             saveCapriceUseCase: useCase,
             uploadCapriceImageUseCase: uploadImageUseCase,
             scheduleNotificationsUseCase: scheduleNotificationsUseCase,
+            locationRepository: CoreLocationLocationRepository(),
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }
@@ -122,5 +131,20 @@ enum CapriceComposition {
                 auth.currentUser?.uid
             }
         )
+    }
+
+    static func makeNearbyFeedViewModel() -> NearbyCapriceFeedViewModel {
+        let auth = Auth.auth()
+        let database = Firestore.firestore()
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+        let useCase = GetNearbyCapricesUseCase(
+            capriceRepository: FirestoreNearbyCapriceRepository(database: database),
+            userProfileRepository: profileRepository,
+            locationRepository: CoreLocationLocationRepository()
+        )
+        return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
     }
 }

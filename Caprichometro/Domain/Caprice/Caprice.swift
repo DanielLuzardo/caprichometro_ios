@@ -17,6 +17,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let timestamp: Int64
     let imageURL: String
     let visibleToUserIDs: [String]
+    let nearbyCell: String?
     let finalDecision: Int?
     let finalDecisionAt: Int64?
 
@@ -30,6 +31,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         timestamp: Int64,
         imageURL: String = "",
         visibleToUserIDs: [String] = [],
+        nearbyCell: String? = nil,
         finalDecision: Int? = nil,
         finalDecisionAt: Int64? = nil
     ) {
@@ -42,6 +44,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.timestamp = timestamp
         self.imageURL = imageURL
         self.visibleToUserIDs = visibleToUserIDs
+        self.nearbyCell = nearbyCell
         self.finalDecision = finalDecision
         self.finalDecisionAt = finalDecisionAt
     }
@@ -53,6 +56,8 @@ struct Caprice: Identifiable, Hashable, Sendable {
     func isVisible(to viewerUserID: String) -> Bool {
         guard !viewerUserID.isEmpty else { return false }
         guard viewerUserID != userID else { return true }
+        // A nearby cell is written only when the author explicitly publishes to Para ti.
+        if nearbyCell?.isEmpty == false { return true }
         // Una lista ausente o vacía conserva la visibilidad de los documentos antiguos.
         return visibleToUserIDs.isEmpty || visibleToUserIDs.contains(viewerUserID)
     }
@@ -69,6 +74,7 @@ extension Caprice {
         private var answer2 = ""
         private var imageURL = ""
         private var visibleToUserIDs: [String] = []
+        private var nearbyCell: String?
         private var timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
 
         @discardableResult
@@ -115,6 +121,12 @@ extension Caprice {
         }
 
         @discardableResult
+        func setNearbyCell(_ nearbyCell: String?) -> Builder {
+            self.nearbyCell = nearbyCell
+            return self
+        }
+
+        @discardableResult
         func setTimestamp(_ timestamp: Int64) -> Builder {
             self.timestamp = timestamp
             return self
@@ -128,7 +140,8 @@ extension Caprice {
                 question: draft.question, answer1: draft.answer1, answer2: draft.answer2,
                 timestamp: timestamp,
                 imageURL: imageURL,
-                visibleToUserIDs: visibleToUserIDs
+                visibleToUserIDs: visibleToUserIDs,
+                nearbyCell: nearbyCell
             )
         }
     }

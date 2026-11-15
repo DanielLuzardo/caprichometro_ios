@@ -58,6 +58,7 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                                 timestamp: createdAt,
                                 imageURL: data["imageUrl"] as? String ?? "",
                                 visibleToUserIDs: visibleToUserIDs,
+                                nearbyCell: data["nearbyCell"] as? String,
                                 finalDecision: data["finalDecision"] as? Int,
                                 finalDecisionAt: data["finalDecisionAt"] as? Int64
                             )
@@ -133,6 +134,7 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                                 timestamp: createdAt,
                                 imageURL: data["imageUrl"] as? String ?? "",
                                 visibleToUserIDs: visibleToUserIDs,
+                                nearbyCell: data["nearbyCell"] as? String,
                                 finalDecision: finalDecision,
                                 finalDecisionAt: finalDecisionAt
                             )

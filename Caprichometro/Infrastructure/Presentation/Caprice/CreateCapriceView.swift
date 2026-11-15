@@ -63,7 +63,10 @@ struct CreateCapriceView: View {
     }
 
     private var canPublish: Bool {
-        viewModel.canSave && !isLoadingFriends && !hasAudienceLoadError
+        viewModel.canSave
+            && !isLoadingFriends
+            && !hasAudienceLoadError
+            && (!viewModel.isNearbyDiscoveryEnabled || viewModel.nearbyCell != nil)
     }
 
     private var selectedFriendIDs: Set<String> {
@@ -81,6 +84,9 @@ struct CreateCapriceView: View {
     private var audienceDescription: String {
         if isLoadingFriends { return "Espera a que termine la carga para elegir la audiencia." }
         if hasAudienceLoadError { return "Reintenta la carga antes de publicar." }
+        if viewModel.isNearbyDiscoveryEnabled {
+            return "Será pública: los usuarios que exploren Para ti por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos."
+        }
         if selectedFriendIDs.isEmpty { return "Ningún amigo podrá verla." }
         if selectsAllFriends { return "Tus amigos podrán verla y votar." }
         return "Solo las personas que elijas podrán verla y votar."
@@ -89,6 +95,7 @@ struct CreateCapriceView: View {
     private var publishTitle: String {
         if isLoadingFriends { return "Cargando amigos…" }
         if hasAudienceLoadError { return "Reintenta la carga de amigos" }
+        if viewModel.isNearbyDiscoveryEnabled { return "Publicar en Para ti" }
         let count = selectedFriendIDs.count
         if count == 0 { return "Publicar solo para mí" }
         if count == 1 { return "Lanzar a 1 amigo" }
@@ -136,6 +143,7 @@ struct CreateCapriceView: View {
                 photoSection
 
                 audienceSelector
+                nearbyAudienceSelector
 
                 VStack(spacing: 12) {
                     informationCard(
@@ -429,6 +437,73 @@ struct CreateCapriceView: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.background)
         .preferredColorScheme(.dark)
+    }
+
+    private var nearbyAudienceSelector: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Task {
+                    await viewModel.setNearbyDiscoveryEnabled(!viewModel.isNearbyDiscoveryEnabled)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: viewModel.isNearbyDiscoveryEnabled ? "location.fill" : "location")
+                        .font(.title3)
+                        .foregroundStyle(Palette.lime)
+                        .frame(width: 26)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Mostrar también en Para ti")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text(viewModel.isNearbyDiscoveryEnabled
+                             ? "Visible para otros usuarios que exploren caprichos cercanos."
+                             : "Haz que otros usuarios puedan descubrir este capricho.")
+                            .font(.caption)
+                            .foregroundStyle(Palette.muted)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if viewModel.isPreparingNearbyLocation {
+                        ProgressView().tint(Palette.lime)
+                    } else {
+                        Image(systemName: viewModel.isNearbyDiscoveryEnabled
+                              ? "checkmark.circle.fill"
+                              : "circle")
+                            .foregroundStyle(viewModel.isNearbyDiscoveryEnabled ? Palette.lime : Palette.muted)
+                    }
+                }
+                .padding(14)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(
+                            viewModel.isNearbyDiscoveryEnabled ? Palette.lime : Palette.border,
+                            lineWidth: 1
+                        )
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(viewModel.isSaving || viewModel.isPreparingNearbyLocation)
+            .accessibilityLabel("Mostrar también en Para ti")
+            .accessibilityValue(viewModel.isNearbyDiscoveryEnabled ? "Activado" : "Desactivado")
+
+            if let message = viewModel.nearbyLocationErrorMessage {
+                HStack(alignment: .top, spacing: 8) {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    Spacer(minLength: 0)
+                    Button("Ajustes") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .font(.caption.bold())
+                    .foregroundStyle(Palette.lime)
+                }
+            }
+        }
     }
 
     private func setAllFriendsSelected(_ selected: Bool) {

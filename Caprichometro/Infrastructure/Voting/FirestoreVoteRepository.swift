@@ -28,7 +28,10 @@ final class FirestoreVoteRepository: VoteRepository {
                     let visibleToUserIDs = rawVisibleToUserIDs == nil
                         ? []
                         : (rawVisibleToUserIDs as? [String] ?? [authorID])
-                    guard visibleToUserIDs.isEmpty || visibleToUserIDs.contains(vote.voterID) else {
+                    let isNearbyDiscoverable = (data["nearbyCell"] as? String)?.isEmpty == false
+                    guard isNearbyDiscoverable
+                            || visibleToUserIDs.isEmpty
+                            || visibleToUserIDs.contains(vote.voterID) else {
                         throw CastVoteError.capriceNotVisible
                     }
 
@@ -41,14 +44,16 @@ final class FirestoreVoteRepository: VoteRepository {
 
                     let now = Int64(Date().timeIntervalSince1970 * 1_000)
                     guard timestamp <= Int64.max - 300_000, now < timestamp + 300_000 else { throw CastVoteError.pollClosed }
-                    let members = [authorID, vote.voterID].sorted()
-                    let friendship = try transaction.getDocument(
-                        database.collection("friendships").document(members.joined(separator: "_"))
-                    )
-                    let relationship = friendship.data() ?? [:]
-                    guard relationship["status"] as? String == "accepted",
-                          let memberIDs = relationship["memberIDs"] as? [String],
-                          memberIDs.sorted() == members else { throw CastVoteError.notFriends }
+                    if !isNearbyDiscoverable {
+                        let members = [authorID, vote.voterID].sorted()
+                        let friendship = try transaction.getDocument(
+                            database.collection("friendships").document(members.joined(separator: "_"))
+                        )
+                        let relationship = friendship.data() ?? [:]
+                        guard relationship["status"] as? String == "accepted",
+                              let memberIDs = relationship["memberIDs"] as? [String],
+                              memberIDs.sorted() == members else { throw CastVoteError.notFriends }
+                    }
                     for (blockerID, blockedID) in [(authorID, vote.voterID), (vote.voterID, authorID)] {
                         let block = try transaction.getDocument(
                             database.collection("userBlocks").document(blockerID)

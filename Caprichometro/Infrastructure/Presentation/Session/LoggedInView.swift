@@ -37,6 +37,8 @@ struct LoggedInView: View {
 
     @State private var feedViewModel =
         CapriceComposition.makeFeedViewModel()
+    @State private var nearbyFeedViewModel =
+        CapriceComposition.makeNearbyFeedViewModel()
 
     @State private var searchViewModel =
         UserProfileComposition.makeSearchUserViewModel()
@@ -51,6 +53,7 @@ struct LoggedInView: View {
             NavigationStack {
                 CapriceFeedView(
                     viewModel: feedViewModel,
+                    nearbyViewModel: nearbyFeedViewModel,
                     onSearchFriends: { showsFeedFriendsSearch = true }
                 )
                 .navigationDestination(isPresented: $showsFeedFriendsSearch) {

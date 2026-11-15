@@ -22,6 +22,10 @@ final class CreateCapriceViewModel {
     private(set) var isPreparingImage = false
     private(set) var imageErrorMessage: String?
     private(set) var isSaving = false
+    private(set) var isNearbyDiscoveryEnabled = false
+    private(set) var isPreparingNearbyLocation = false
+    private(set) var nearbyLocationErrorMessage: String?
+    private(set) var nearbyCell: String?
 
     @ObservationIgnored private var imageSelectionVersion = 0
     private(set) var successMessage: String?
@@ -31,17 +35,20 @@ final class CreateCapriceViewModel {
     private let saveCapriceUseCase: SaveCapriceUseCase
     private let uploadCapriceImageUseCase: UploadCapriceImageUseCase
     private let scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase
+    private let locationRepository: (any DeviceLocationRepository)?
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         saveCapriceUseCase: SaveCapriceUseCase,
         uploadCapriceImageUseCase: UploadCapriceImageUseCase,
         scheduleNotificationsUseCase: ScheduleCapriceNotificationsUseCase,
+        locationRepository: (any DeviceLocationRepository)? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.saveCapriceUseCase = saveCapriceUseCase
         self.uploadCapriceImageUseCase = uploadCapriceImageUseCase
         self.scheduleNotificationsUseCase = scheduleNotificationsUseCase
+        self.locationRepository = locationRepository
         self.currentUserIDProvider = currentUserIDProvider
     }
 
@@ -52,12 +59,44 @@ final class CreateCapriceViewModel {
     var hasDuplicateAnswers: Bool { draft.hasDuplicateAnswers }
 
     var canSave: Bool {
-        guard !isSaving, !isPreparingImage else { return false }
+        guard !isSaving, !isPreparingImage, !isPreparingNearbyLocation else { return false }
         do {
             try validator.validate(draft)
             return true
         } catch {
             return false
+        }
+    }
+
+    func setNearbyDiscoveryEnabled(_ enabled: Bool) async {
+        guard !isSaving, !isPreparingNearbyLocation else { return }
+        nearbyLocationErrorMessage = nil
+
+        guard enabled else {
+            isNearbyDiscoveryEnabled = false
+            nearbyCell = nil
+            return
+        }
+
+        guard let locationRepository else {
+            nearbyLocationErrorMessage = "La ubicación no está disponible en esta pantalla."
+            return
+        }
+
+        isPreparingNearbyLocation = true
+        defer { isPreparingNearbyLocation = false }
+
+        do {
+            let location = try await locationRepository.currentApproximateLocation()
+            try Task.checkCancellation()
+            nearbyCell = NearbyCellGrid.cellID(for: location)
+            isNearbyDiscoveryEnabled = true
+        } catch DeviceLocationError.permissionDenied {
+            guard !Task.isCancelled else { return }
+            nearbyLocationErrorMessage = "Permite la ubicación mientras usas la app para publicar en Para ti."
+        } catch {
+            guard !Task.isCancelled else { return }
+            nearbyLocationErrorMessage = "No se pudo obtener tu ubicación aproximada. Inténtalo de nuevo."
         }
     }
 
@@ -132,7 +171,8 @@ final class CreateCapriceViewModel {
                 answer2: draft.answer2,
                 userID: userID,
                 imageURL: imageURL,
-                visibleToUserIDs: visibleToUserIDs
+                visibleToUserIDs: visibleToUserIDs,
+                nearbyCell: isNearbyDiscoveryEnabled ? nearbyCell : nil
             )
 
             createdCaprice = caprice
@@ -141,6 +181,9 @@ final class CreateCapriceViewModel {
             answer1 = "Sí, me lo compro"
             answer2 = "No, mejor ahorro"
             type = "Compra"
+            isNearbyDiscoveryEnabled = false
+            nearbyCell = nil
+            nearbyLocationErrorMessage = nil
             imageSelectionVersion += 1
             selectedImageData = nil
             imageErrorMessage = nil
