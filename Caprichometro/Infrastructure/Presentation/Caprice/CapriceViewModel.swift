@@ -93,7 +93,7 @@ final class CreateCapriceViewModel {
             isNearbyDiscoveryEnabled = true
         } catch DeviceLocationError.permissionDenied {
             guard !Task.isCancelled else { return }
-            nearbyLocationErrorMessage = "Permite la ubicación mientras usas la app para publicar en Para ti."
+            nearbyLocationErrorMessage = "Permite la ubicación mientras usas la app para publicar en General."
         } catch {
             guard !Task.isCancelled else { return }
             nearbyLocationErrorMessage = "No se pudo obtener tu ubicación aproximada. Inténtalo de nuevo."

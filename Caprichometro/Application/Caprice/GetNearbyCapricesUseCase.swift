@@ -10,35 +10,110 @@ struct GetNearbyCapricesUseCase {
     private let capriceRepository: any NearbyCapriceRepository
     private let userProfileRepository: any UserProfileRepository
     private let locationRepository: any DeviceLocationRepository
+    private let friendshipRepository: (any FriendshipRepository)?
 
     init(
         capriceRepository: any NearbyCapriceRepository,
         userProfileRepository: any UserProfileRepository,
-        locationRepository: any DeviceLocationRepository
+        locationRepository: any DeviceLocationRepository,
+        friendshipRepository: (any FriendshipRepository)? = nil
     ) {
         self.capriceRepository = capriceRepository
         self.userProfileRepository = userProfileRepository
         self.locationRepository = locationRepository
+        self.friendshipRepository = friendshipRepository
     }
 
     func execute(userID: String) async throws -> [CapriceFeedItem] {
-        guard !userID.isEmpty else { return [] }
+        var latestItems: [CapriceFeedItem] = []
+        try await observeProgressiveFeed(userID: userID) { items, _ in
+            latestItems = items
+        }
+        return latestItems
+    }
 
-        let location = try await locationRepository.currentApproximateLocation()
-        var candidates: [Candidate] = []
-        let caprices = try await capriceRepository.getDiscoverableCaprices()
-        try Task.checkCancellation()
-
-        for caprice in caprices {
-            guard caprice.userID != userID,
-                  let nearbyCell = caprice.nearbyCell, !nearbyCell.isEmpty,
-                  let distance = NearbyCellGrid.distanceInMeters(from: location, toCellID: nearbyCell) else {
-                continue
-            }
-            candidates.append(Candidate(caprice: caprice, distanceMeters: distance))
+    func observeProgressiveFeed(
+        userID: String,
+        onUpdate: @escaping @MainActor ([CapriceFeedItem], Bool) async -> Void
+    ) async throws {
+        guard !userID.isEmpty else {
+            await onUpdate([], true)
+            return
         }
 
-        let selectedCandidates = candidates.sorted { left, right in
+        let location = try await locationRepository.currentApproximateLocation()
+        let blockedIDs = Set(
+            (try? await friendshipRepository?.blockedUserIDs(for: userID)) ?? []
+        )
+        var authorsByID: [String: UserProfile] = [:]
+        var attemptedAuthorIDs = Set<String>()
+
+        try Task.checkCancellation()
+        try await capriceRepository.streamDiscoverableCaprices(
+            initialBatchSize: 5,
+            pageSize: 20,
+            includeCache: true
+        ) { batch in
+            try Task.checkCancellation()
+            let candidates = Self.sortedCandidates(
+                caprices: batch.caprices,
+                currentUserID: userID,
+                blockedIDs: blockedIDs,
+                location: location
+            )
+
+            var seenAuthorIDs = Set<String>()
+            let missingAuthorIDs = candidates.compactMap { candidate -> String? in
+                let authorID = candidate.caprice.userID
+                guard seenAuthorIDs.insert(authorID).inserted,
+                      !attemptedAuthorIDs.contains(authorID) else {
+                    return nil
+                }
+                return authorID
+            }
+
+            guard !missingAuthorIDs.isEmpty else {
+                await onUpdate(Self.makeFeedItems(candidates, authorsByID: authorsByID), batch.isComplete)
+                return
+            }
+
+            let chunkSize = 5
+            for lowerBound in stride(from: 0, to: missingAuthorIDs.count, by: chunkSize) {
+                try Task.checkCancellation()
+                let upperBound = min(lowerBound + chunkSize, missingAuthorIDs.count)
+                for authorID in missingAuthorIDs[lowerBound..<upperBound] {
+                    attemptedAuthorIDs.insert(authorID)
+                    if let profile = try? await userProfileRepository.findByID(authorID) {
+                        authorsByID[authorID] = profile
+                    }
+                }
+
+                let isLastChunk = upperBound == missingAuthorIDs.count
+                await onUpdate(
+                    Self.makeFeedItems(candidates, authorsByID: authorsByID),
+                    batch.isComplete && isLastChunk
+                )
+            }
+        }
+    }
+
+    private static func sortedCandidates(
+        caprices: [Caprice],
+        currentUserID: String,
+        blockedIDs: Set<String>,
+        location: ApproximateLocation
+    ) -> [Candidate] {
+        caprices.compactMap { caprice in
+            guard caprice.userID != currentUserID,
+                  !blockedIDs.contains(caprice.userID),
+                  let nearbyCell = caprice.nearbyCell,
+                  !nearbyCell.isEmpty,
+                  let distance = NearbyCellGrid.distanceInMeters(from: location, toCellID: nearbyCell) else {
+                return nil
+            }
+            return Candidate(caprice: caprice, distanceMeters: distance)
+        }
+        .sorted { left, right in
             if left.distanceMeters != right.distanceMeters {
                 return left.distanceMeters < right.distanceMeters
             }
@@ -47,25 +122,21 @@ struct GetNearbyCapricesUseCase {
             }
             return left.caprice.id < right.caprice.id
         }
+    }
 
-        var authorsByID: [String: UserProfile] = [:]
-        for authorID in Set(selectedCandidates.map(\.caprice.userID)) {
-            try Task.checkCancellation()
-            if let profile = try? await userProfileRepository.findByID(authorID) {
-                authorsByID[authorID] = profile
-            }
-        }
-
-        try Task.checkCancellation()
-        return selectedCandidates.compactMap { candidate in
-            let caprice = candidate.caprice
-            guard let author = authorsByID[caprice.userID] else { return nil }
+    private static func makeFeedItems(
+        _ candidates: [Candidate],
+        authorsByID: [String: UserProfile]
+    ) -> [CapriceFeedItem] {
+        candidates.compactMap { candidate in
+            guard let author = authorsByID[candidate.caprice.userID] else { return nil }
             return CapriceFeedItem(
-                caprice: caprice,
+                caprice: candidate.caprice,
                 author: author,
                 canOpenAuthorProfile: false,
                 approximateDistanceMeters: candidate.distanceMeters
             )
         }
     }
+
 }

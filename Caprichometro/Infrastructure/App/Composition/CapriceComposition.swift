@@ -143,7 +143,8 @@ enum CapriceComposition {
         let useCase = GetNearbyCapricesUseCase(
             capriceRepository: FirestoreNearbyCapriceRepository(database: database),
             userProfileRepository: profileRepository,
-            locationRepository: CoreLocationLocationRepository()
+            locationRepository: CoreLocationLocationRepository(),
+            friendshipRepository: FirestoreFriendshipRepository()
         )
         return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
     }

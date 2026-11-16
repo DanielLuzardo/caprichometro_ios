@@ -1,4 +1,33 @@
+struct NearbyCapriceBatch {
+    let caprices: [Caprice]
+    let isFromCache: Bool
+    let isComplete: Bool
+}
+
+typealias NearbyCapriceBatchHandler = @MainActor (NearbyCapriceBatch) async throws -> Void
+
 @MainActor
 protocol NearbyCapriceRepository: AnyObject {
     func getDiscoverableCaprices() async throws -> [Caprice]
+
+    func streamDiscoverableCaprices(
+        initialBatchSize: Int,
+        pageSize: Int,
+        includeCache: Bool,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws
+}
+
+extension NearbyCapriceRepository {
+    func streamDiscoverableCaprices(
+        initialBatchSize: Int = 5,
+        pageSize: Int = 20,
+        includeCache: Bool = true,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        let caprices = try await getDiscoverableCaprices()
+        try await onBatch(
+            NearbyCapriceBatch(caprices: caprices, isFromCache: false, isComplete: true)
+        )
+    }
 }

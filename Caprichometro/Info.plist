@@ -16,6 +16,6 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Caprichómetro usa la cámara para añadir una foto a tu capricho.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Caprichómetro usa tu ubicación aproximada mientras usas la app para mostrar caprichos de tu zona y publicar los que marques para Para ti.</string>
+	<string>Caprichómetro usa tu ubicación aproximada mientras usas la app para mostrar caprichos de tu zona y publicar los que marques para General.</string>
 </dict>
 </plist>

@@ -56,7 +56,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     func isVisible(to viewerUserID: String) -> Bool {
         guard !viewerUserID.isEmpty else { return false }
         guard viewerUserID != userID else { return true }
-        // A nearby cell is written only when the author explicitly publishes to Para ti.
+        // A nearby cell is written only when the author explicitly publishes to General.
         if nearbyCell?.isEmpty == false { return true }
         // Una lista ausente o vacía conserva la visibilidad de los documentos antiguos.
         return visibleToUserIDs.isEmpty || visibleToUserIDs.contains(viewerUserID)

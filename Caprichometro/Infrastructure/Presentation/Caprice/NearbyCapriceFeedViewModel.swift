@@ -22,7 +22,7 @@ final class NearbyCapriceFeedViewModel {
     func loadIfNeeded(userID: String?) async {
         guard let userID, !userID.isEmpty else {
             reset()
-            errorMessage = "Inicia sesión para ver caprichos de Para ti."
+            errorMessage = "Inicia sesión para ver caprichos de General."
             return
         }
 
@@ -46,7 +46,7 @@ final class NearbyCapriceFeedViewModel {
 
         guard let userID, !userID.isEmpty else {
             reset()
-            errorMessage = "Inicia sesión para ver caprichos de Para ti."
+            errorMessage = "Inicia sesión para ver caprichos de General."
             return
         }
 
@@ -58,13 +58,17 @@ final class NearbyCapriceFeedViewModel {
         }
 
         do {
-            let loadedItems = try await getNearbyCapricesUseCase.execute(userID: userID)
+            try await getNearbyCapricesUseCase.observeProgressiveFeed(userID: userID) { [weak self] loadedItems, isComplete in
+                guard let self, currentVersion == self.loadVersion else { return }
+                self.items = loadedItems
+                if isComplete {
+                    self.loadedUserID = userID
+                    self.loadedAt = Date()
+                    self.hasLoadedFeed = true
+                }
+            }
             try Task.checkCancellation()
             guard currentVersion == loadVersion else { return }
-            items = loadedItems
-            loadedUserID = userID
-            loadedAt = Date()
-            hasLoadedFeed = true
         } catch is CancellationError {
             // A cancelled request is not shown as an error.
         } catch DeviceLocationError.permissionDenied {
@@ -76,7 +80,7 @@ final class NearbyCapriceFeedViewModel {
             guard currentVersion == loadVersion, !Task.isCancelled else { return }
             let nsError = error as NSError
             print("[NearbyCapriceFeed] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
-            errorMessage = "No se pudieron cargar los caprichos de Para ti. Inténtalo de nuevo."
+            errorMessage = "No se pudieron cargar los caprichos de General. Inténtalo de nuevo."
             hasLoadedFeed = false
         }
     }

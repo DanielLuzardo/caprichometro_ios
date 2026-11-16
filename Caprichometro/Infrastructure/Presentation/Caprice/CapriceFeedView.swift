@@ -40,8 +40,22 @@ struct CapriceFeedView: View {
         FeedLoadID(userID: viewModel.currentUserID, friendIDs: friendships.friends.map(\.id).sorted())
     }
 
+    private static let distantFeedThresholdMeters = 50_000.0
+
     private var visibleItems: [CapriceFeedItem] {
         selectedFeed == .friends ? viewModel.items : nearbyViewModel.items
+    }
+
+    private var nearbyItems: [CapriceFeedItem] {
+        visibleItems.filter {
+            ($0.approximateDistanceMeters ?? 0) <= Self.distantFeedThresholdMeters
+        }
+    }
+
+    private var distantNearbyItems: [CapriceFeedItem] {
+        visibleItems.filter {
+            ($0.approximateDistanceMeters ?? 0) > Self.distantFeedThresholdMeters
+        }
     }
 
     private var isFeedLoading: Bool {
@@ -103,8 +117,22 @@ struct CapriceFeedView: View {
                             errorBanner(errorMessage)
                         }
 
-                        ForEach(visibleItems) { item in
-                            feedCard(item)
+                        if selectedFeed == .nearby {
+                            ForEach(nearbyItems) { item in
+                                feedCard(item)
+                            }
+
+                            if !distantNearbyItems.isEmpty {
+                                nearbySectionHeader("Caprichos lejos de ti")
+
+                                ForEach(distantNearbyItems) { item in
+                                    feedCard(item)
+                                }
+                            }
+                        } else {
+                            ForEach(visibleItems) { item in
+                                feedCard(item)
+                            }
                         }
                     }
                 }
@@ -212,7 +240,7 @@ struct CapriceFeedView: View {
     private var feedSelector: some View {
         HStack(spacing: 4) {
             feedTab("Amigos", selection: .friends)
-            feedTab("Para ti", selection: .nearby)
+            feedTab("General", selection: .nearby)
         }
         .padding(4)
         .background(Style.card, in: Capsule())
@@ -340,7 +368,7 @@ struct CapriceFeedView: View {
             VStack(spacing: 12) {
                 Text(nearbyViewModel.needsLocationSettings
                      ? "Necesitamos tu ubicación aproximada"
-                     : "No se pudo cargar Para ti")
+                     : "No se pudo cargar General")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                 Text(errorMessage)
@@ -373,7 +401,7 @@ struct CapriceFeedView: View {
                     .overlay { Circle().strokeBorder(Style.border, lineWidth: 1) }
                     .accessibilityHidden(true)
 
-                Text("Aún no hay caprichos en Para ti")
+                Text("Aún no hay caprichos en General")
                     .font(.title3.bold())
                     .padding(.top, 18)
                 Text("Cuando alguien comparta un capricho públicamente, aparecerá aquí ordenado por distancia.")
@@ -385,6 +413,16 @@ struct CapriceFeedView: View {
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    private func nearbySectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func refreshButton(_ title: String, filled: Bool) -> some View {
