@@ -18,6 +18,7 @@ struct CreateCapriceView: View {
     @State private var isAudiencePickerPresented = false
     @State private var selectsAllFriends = true
     @State private var customSelectedFriendIDs = Set<String>()
+    @State private var inputFieldFrames: [FormField: CGRect] = [:]
     @FocusState private var focusedField: FormField?
 
     @Environment(FriendRequestsViewModel.self)
@@ -188,6 +189,16 @@ struct CreateCapriceView: View {
             .padding(.top, 10)
             .padding(.bottom, 30)
         }
+        .coordinateSpace(name: "caprice-form")
+        .simultaneousGesture(
+            SpatialTapGesture(coordinateSpace: .named("caprice-form"))
+                .onEnded { value in
+                    guard focusedField != nil,
+                          !inputFieldFrames.values.contains(where: { $0.contains(value.location) })
+                    else { return }
+                    focusedField = nil
+                }
+        )
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(.white)
@@ -195,6 +206,7 @@ struct CreateCapriceView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             publishButton
                 .padding(16)
+                .padding(.bottom, 45)
                 .background(Palette.background)
         }
         .disabled(viewModel.isSaving)
@@ -560,6 +572,11 @@ struct CreateCapriceView: View {
                         focusedField == field ? Palette.lime : Palette.border,
                         lineWidth: 1
                     )
+            }
+            .onGeometryChange(for: CGRect.self) { geometry in
+                geometry.frame(in: .named("caprice-form"))
+            } action: { frame in
+                inputFieldFrames[field] = frame
             }
             .accessibilityLabel(title)
 

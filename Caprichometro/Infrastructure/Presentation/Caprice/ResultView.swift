@@ -118,7 +118,7 @@ struct ResultView: View {
             }
         }
         .background(background.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             Button(action: onClose) {
                 Text("Volver con mis amigos")
                     .font(.system(size: 16, weight: .bold))
@@ -129,6 +129,7 @@ struct ResultView: View {
             }
             .buttonStyle(.plain)
             .padding(16)
+            .padding(.bottom, 45)
             .background(background)
         }
         .preferredColorScheme(.dark)
@@ -174,7 +175,7 @@ struct ResultView: View {
             if !caprice.imageURL.isEmpty {
                 Button(action: onOpenPhoto) {
                     CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
-                        .frame(height: 200)
+                        .frame(height: 260)
                         .clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                 }

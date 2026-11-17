@@ -109,6 +109,17 @@ struct ActivePollView: View {
                 pollContent
             }
         }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    guard value.startLocation.x <= 28,
+                          horizontal >= 90,
+                          horizontal > abs(vertical) * 1.4 else { return }
+                    dismiss()
+                }
+        )
         .fullScreenCover(isPresented: $showsPhoto) {
             FullScreenImageViewer(imageURL: caprice.imageURL)
         }
@@ -173,7 +184,10 @@ struct ActivePollView: View {
                 if !caprice.imageURL.isEmpty {
                     Section("Foto") {
                         Button { showsPhoto = true } label: {
-                            CapriceImageView(imageURL: caprice.imageURL)
+                            CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                                .frame(height: 260)
+                                .clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Ampliar foto del capricho")

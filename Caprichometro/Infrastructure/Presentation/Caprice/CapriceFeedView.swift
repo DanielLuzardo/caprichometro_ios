@@ -388,7 +388,7 @@ struct CapriceFeedView: View {
                 Text("Nada por aquí todavía")
                     .font(.title3.bold())
                     .padding(.top, 18)
-                Text("Cuando tus amigos publiquen una compra o un plan, aparecerán aquí las 20 dudas más recientes.")
+                Text("Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes.")
                     .font(.subheadline)
                     .foregroundStyle(Style.secondary)
                     .multilineTextAlignment(.center)
@@ -551,10 +551,11 @@ struct CapriceFeedView: View {
                 Text(item.caprice.question)
                     .font(.system(size: 18, weight: .bold))
                     .lineSpacing(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Abrir capricho: \(item.caprice.question)")
             .accessibilityHint("Abrir capricho")
 
             if let price = item.caprice.price {
@@ -877,21 +878,13 @@ struct CapriceFeedView: View {
             selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
         } label: {
             CapriceImageView(imageURL: item.caprice.imageURL, contentMode: .fill)
-                .frame(height: 200)
+                .frame(height: 230)
                 .background(Style.photoBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.white)
-                        .padding(6)
-                        .background(.black.opacity(0.6), in: Circle())
-                        .padding(8)
-                        .accessibilityHidden(true)
-                }
+                .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Ampliar foto del capricho")
+        .accessibilityLabel("Abrir foto del capricho")
     }
 
     private func optionPill(_ label: String, text: String) -> some View {
