@@ -296,6 +296,13 @@ struct ActivePollView: View {
                 Text(message).font(.subheadline).foregroundStyle(.red)
                 Button("Reintentar actualización") { observationRetryVersion += 1 }
             }
+            if state?.allowsPercentages == true, viewModel.hasLoadedVotes {
+                PollVotersButton(
+                    votes: viewModel.votes,
+                    answer1: caprice.answer1,
+                    answer2: caprice.answer2
+                )
+            }
         }
         .padding(.vertical, 6)
     }

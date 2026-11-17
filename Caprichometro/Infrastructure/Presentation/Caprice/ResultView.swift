@@ -58,13 +58,20 @@ struct ResultView: View {
                                 resultOption(caprice.answer1, number: 1, verdict: verdict)
                                 resultOption(caprice.answer2, number: 2, verdict: verdict)
                             }
-                            Text(verdict.summary.totalCount == 0
-                                ? "Ningún amigo votó durante el tiempo de la encuesta"
-                                : verdict.summary.totalCount == 1
-                                    ? "1 amigo ha opinado"
-                                    : "\(verdict.summary.totalCount) amigos han opinado")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(secondary)
+                            VStack(spacing: 12) {
+                                Text(verdict.summary.totalCount == 0
+                                    ? "Ningún amigo votó durante el tiempo de la encuesta"
+                                    : verdict.summary.totalCount == 1
+                                        ? "1 amigo ha opinado"
+                                        : "\(verdict.summary.totalCount) amigos han opinado")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(secondary)
+                                PollVotersButton(
+                                    votes: viewModel.votes,
+                                    answer1: caprice.answer1,
+                                    answer2: caprice.answer2
+                                )
+                            }
 
                             if viewModel.isAuthor {
                                 if verdict.summary.totalCount > 0 {
