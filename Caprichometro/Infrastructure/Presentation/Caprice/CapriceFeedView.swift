@@ -676,6 +676,9 @@ struct CapriceFeedView: View {
             Text("\(percentage)%")
                 .font(.subheadline.bold())
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: 48, alignment: .trailing)
                 .foregroundStyle(isWinner ? Style.lime : Style.secondary)
         }
         .padding(.horizontal, 12)

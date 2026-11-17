@@ -35,11 +35,20 @@ struct CapriceImageView: View {
             if let image {
                 if let zoomScale {
                     ZoomableImageView(image: image, zoomScale: zoomScale, onClose: onCloseZoom ?? {})
+                } else if contentMode == .fill {
+                    GeometryReader { geometry in
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .clipped()
+                            .accessibilityLabel("Foto del capricho")
+                    }
                 } else {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: contentMode)
-                        .frame(maxWidth: .infinity, maxHeight: contentMode == .fill ? .infinity : 240)
+                        .frame(maxWidth: .infinity, maxHeight: 240)
                         .accessibilityLabel("Foto del capricho")
                 }
             } else if hasFailed {

@@ -44,6 +44,9 @@ struct PollOptionCard: View {
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(percentage > 0 || isSelected || isWinner ? lime : .white)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: 48, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 16)
