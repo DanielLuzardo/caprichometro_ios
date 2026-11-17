@@ -20,7 +20,9 @@ final class CapriceFeedViewModel {
 
     @ObservationIgnored private var loadedUserID: String?
     @ObservationIgnored private var loadedFriendIDs: [String] = []
+    @ObservationIgnored private var loadedFriendProfiles: [UserProfile] = []
     @ObservationIgnored private var requestedFriendIDs: [String] = []
+    @ObservationIgnored private var requestedFriendProfiles: [UserProfile]?
     @ObservationIgnored private var allItems: [CapriceFeedItem] = []
     @ObservationIgnored private var visibleItemCount = 0
     @ObservationIgnored private var pageLimit = 10
@@ -46,9 +48,29 @@ final class CapriceFeedViewModel {
     }
 
     func loadIfNeeded(friendIDs: [String] = []) async {
+        await loadIfNeeded(friendIDs: friendIDs, friendProfiles: nil)
+    }
+
+    func loadIfNeeded(friends: [UserProfile]) async {
+        let friends = friends.sorted { $0.id < $1.id }
+        await loadIfNeeded(
+            friendIDs: friends.map(\.id),
+            friendProfiles: friends
+        )
+    }
+
+    private func loadIfNeeded(
+        friendIDs: [String],
+        friendProfiles: [UserProfile]?
+    ) async {
         let friendIDs = Array(Set(friendIDs)).sorted()
         requestedFriendIDs = friendIDs
-        if hasLoadedFeed, loadedUserID == currentUserIDProvider(), loadedFriendIDs == friendIDs {
+        requestedFriendProfiles = friendProfiles
+        let friendProfilesChanged = friendProfiles.map { $0 != loadedFriendProfiles } ?? false
+        if hasLoadedFeed,
+           loadedUserID == currentUserIDProvider(),
+           loadedFriendIDs == friendIDs,
+           !friendProfilesChanged {
             return
         }
         if loadedUserID != currentUserIDProvider() || loadedFriendIDs != friendIDs {
@@ -82,9 +104,11 @@ final class CapriceFeedViewModel {
         isRevealingItems = false
 
         let friendIDs = requestedFriendIDs
+        let friendProfiles = requestedFriendProfiles
         guard let userID = currentUserIDProvider(), !userID.isEmpty else {
             loadedUserID = nil
             loadedFriendIDs = []
+            loadedFriendProfiles = []
             hasLoadedFeed = false
             clearFeed()
             isLoading = false
@@ -105,34 +129,48 @@ final class CapriceFeedViewModel {
         }
 
         do {
-            try await getFriendsCapricesUseCase.observeProgressiveFeed(
-                userID: userID,
-                limit: 200
-            ) { [weak self] loadedItems, isComplete in
-                guard let self,
-                      currentVersion == self.loadVersion,
-                      self.currentUserIDProvider() == userID else {
-                    return
+            let onUpdate: @MainActor ([CapriceFeedItem], Bool) async -> Void = {
+                [weak self] loadedItems, isComplete in
+                    guard let self,
+                          currentVersion == self.loadVersion,
+                          self.currentUserIDProvider() == userID else {
+                        return
+                    }
+
+                    // Durante el refresco conserva la lista actual hasta completar la ronda.
+                    guard !isRefreshingLoadedFeed || isComplete else { return }
+                    self.allItems = loadedItems
+                    if isComplete {
+                        self.loadedUserID = userID
+                        self.loadedFriendIDs = friendIDs
+                        self.loadedFriendProfiles = friendProfiles ?? []
+                        self.hasLoadedFeed = true
+                        if self.shouldLoadNextPageWhenFeedCompletes {
+                            self.shouldLoadNextPageWhenFeedCompletes = false
+                            self.advancePageIfAvailable()
+                        }
+                    }
+                    self.visibleItemCount = min(
+                        loadedItems.count,
+                        max(self.visibleItemCount, min(5, loadedItems.count))
+                    )
+                    self.items = Array(loadedItems.prefix(self.visibleItemCount))
+                    self.revealItems(for: currentVersion)
                 }
 
-                // Durante el refresco conserva la lista actual hasta completar la ronda.
-                guard !isRefreshingLoadedFeed || isComplete else { return }
-                self.allItems = loadedItems
-                if isComplete {
-                    self.loadedUserID = userID
-                    self.loadedFriendIDs = friendIDs
-                    self.hasLoadedFeed = true
-                    if self.shouldLoadNextPageWhenFeedCompletes {
-                        self.shouldLoadNextPageWhenFeedCompletes = false
-                        self.advancePageIfAvailable()
-                    }
-                }
-                self.visibleItemCount = min(
-                    loadedItems.count,
-                    max(self.visibleItemCount, min(5, loadedItems.count))
+            if let friendProfiles {
+                try await getFriendsCapricesUseCase.observeProgressiveFeed(
+                    userID: userID,
+                    friends: friendProfiles,
+                    limit: 200,
+                    onUpdate: onUpdate
                 )
-                self.items = Array(loadedItems.prefix(self.visibleItemCount))
-                self.revealItems(for: currentVersion)
+            } else {
+                try await getFriendsCapricesUseCase.observeProgressiveFeed(
+                    userID: userID,
+                    limit: 200,
+                    onUpdate: onUpdate
+                )
             }
 
             try Task.checkCancellation()

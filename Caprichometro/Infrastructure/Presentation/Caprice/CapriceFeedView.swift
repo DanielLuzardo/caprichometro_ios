@@ -40,9 +40,10 @@ struct CapriceFeedView: View {
         case nearby
     }
 
-    private struct FeedLoadID: Hashable {
+    private struct FeedLoadID: Equatable {
         let userID: String?
-        let friendIDs: [String]
+        let friends: [UserProfile]
+        let hasLoadedFriends: Bool
     }
 
     private struct NearbyLoadID: Hashable {
@@ -60,7 +61,11 @@ struct CapriceFeedView: View {
     }
 
     private var feedLoadID: FeedLoadID {
-        FeedLoadID(userID: viewModel.currentUserID, friendIDs: friendships.friends.map(\.id).sorted())
+        FeedLoadID(
+            userID: viewModel.currentUserID,
+            friends: friendships.friends.sorted { $0.id < $1.id },
+            hasLoadedFriends: friendships.hasLoadedFriends
+        )
     }
 
     private static let distantFeedThresholdMeters = 50_000.0
@@ -83,12 +88,20 @@ struct CapriceFeedView: View {
 
     private var isFeedLoading: Bool {
         selectedFeed == .friends
-            ? (viewModel.isLoading || viewModel.isRevealingItems)
+            ? (viewModel.isLoading
+                || viewModel.isRevealingItems
+                || (!friendships.hasLoadedFriends && friendships.errorMessage == nil))
             : (nearbyViewModel.isLoading || nearbyViewModel.isRevealingItems)
     }
 
     private var feedErrorMessage: String? {
-        selectedFeed == .friends ? viewModel.errorMessage : nearbyViewModel.errorMessage
+        if selectedFeed == .friends {
+            if !friendships.hasLoadedFriends {
+                return friendships.errorMessage ?? viewModel.errorMessage
+            }
+            return viewModel.errorMessage
+        }
+        return nearbyViewModel.errorMessage
     }
 
     private struct PollRoute: Hashable {
@@ -195,7 +208,9 @@ struct CapriceFeedView: View {
             }
         }
         .task(id: feedLoadID) {
-            await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
+            let loadID = feedLoadID
+            guard loadID.hasLoadedFriends else { return }
+            await viewModel.loadIfNeeded(friends: loadID.friends)
         }
         .task(id: nearbyLoadID) {
             let loadID = nearbyLoadID
@@ -339,7 +354,7 @@ struct CapriceFeedView: View {
 
     @ViewBuilder
     private var emptyFriendsFeedContent: some View {
-        if viewModel.isLoading {
+        if isFeedLoading {
             VStack(spacing: 14) {
                 ProgressView()
                     .tint(Style.lime)
@@ -347,7 +362,7 @@ struct CapriceFeedView: View {
                     .font(.subheadline)
                     .foregroundStyle(Style.secondary)
             }
-        } else if let errorMessage = viewModel.errorMessage {
+        } else if let errorMessage = feedErrorMessage {
             VStack(spacing: 12) {
                 Text("No se pudo cargar el feed")
                     .font(.headline)
@@ -911,7 +926,11 @@ struct CapriceFeedView: View {
     @MainActor
     private func refreshSelectedFeed() async {
         if selectedFeed == .friends {
-            await viewModel.load()
+            if !friendships.hasLoadedFriends || friendships.errorMessage != nil {
+                friendships.restartObserving()
+            } else {
+                await viewModel.load()
+            }
         } else {
             await nearbyViewModel.load(
                 userID: viewModel.currentUserID,

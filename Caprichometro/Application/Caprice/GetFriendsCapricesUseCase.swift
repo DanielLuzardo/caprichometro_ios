@@ -27,6 +27,20 @@ struct GetFriendsCapricesUseCase {
     ) async throws -> [CapriceFeedItem] {
         guard limit > 0 else { return [] }
         let friends = try await loadFriendsUseCase.friends(for: userID)
+        return try await execute(
+            userID: userID,
+            friends: friends,
+            limit: limit
+        )
+    }
+
+    func execute(
+        userID: String,
+        friends: [UserProfile],
+        limit: Int
+    ) async throws -> [CapriceFeedItem] {
+        guard limit > 0 else { return [] }
+
         return try await fetchFeedItems(
             friends: friends,
             viewerID: userID,
@@ -46,6 +60,25 @@ struct GetFriendsCapricesUseCase {
         }
 
         let friends = try await loadFriendsUseCase.friends(for: userID)
+        try await observeProgressiveFeed(
+            userID: userID,
+            friends: friends,
+            limit: limit,
+            onUpdate: onUpdate
+        )
+    }
+
+    func observeProgressiveFeed(
+        userID: String,
+        friends: [UserProfile],
+        limit: Int,
+        onUpdate: @escaping @MainActor ([CapriceFeedItem], Bool) async -> Void
+    ) async throws {
+        guard limit > 0 else {
+            await onUpdate([], true)
+            return
+        }
+
         if let cachedGetCapricesUseCase {
             _ = try? await fetchFeedItems(
                 friends: friends,
