@@ -104,12 +104,17 @@ enum CapriceComposition {
         let auth = Auth.auth()
         let database = Firestore.firestore()
 
-        let capriceRepository = FirestoreCapriceRepository(
-            database: database
-        )
-
         let getCapricesUseCase = GetCapricesUseCase(
-            repository: capriceRepository
+            repository: FirestoreCapriceRepository(
+                database: database,
+                readSource: .server
+            )
+        )
+        let cachedGetCapricesUseCase = GetCapricesUseCase(
+            repository: FirestoreCapriceRepository(
+                database: database,
+                readSource: .cache
+            )
         )
 
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
@@ -122,7 +127,8 @@ enum CapriceComposition {
 
         let getFriendsCapricesUseCase = GetFriendsCapricesUseCase(
             loadFriendsUseCase: loadFriendsUseCase,
-            getCapricesUseCase: getCapricesUseCase
+            getCapricesUseCase: getCapricesUseCase,
+            cachedGetCapricesUseCase: cachedGetCapricesUseCase
         )
 
         return CapriceFeedViewModel(

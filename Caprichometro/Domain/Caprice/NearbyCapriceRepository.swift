@@ -1,3 +1,10 @@
+struct NearbyCapriceCandidate: Identifiable, Sendable {
+    let caprice: Caprice
+    let distanceMeters: Double
+
+    var id: String { caprice.id }
+}
+
 struct NearbyCapriceBatch {
     let caprices: [Caprice]
     let isFromCache: Bool

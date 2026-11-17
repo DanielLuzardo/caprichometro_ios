@@ -38,6 +38,103 @@ struct GetNearbyCapricesUseCase {
         return latestItems
     }
 
+    func observeCandidates(
+        userID: String,
+        excludedAuthorIDs: Set<String> = [],
+        onUpdate: @escaping @MainActor ([NearbyCapriceCandidate], Bool, Bool) async -> Void
+    ) async throws {
+        guard !userID.isEmpty else {
+            await onUpdate([], false, true)
+            return
+        }
+
+        // Arrancan en paralelo para que la consulta de caché de Firestore avance
+        // mientras Core Location obtiene una ubicación reciente si hace falta.
+        let locationTask = Task {
+            try await locationRepository.currentApproximateLocation()
+        }
+        let blockedIDsTask = Task {
+            Set((try? await friendshipRepository?.blockedUserIDs(for: userID)) ?? [])
+        }
+        defer {
+            locationTask.cancel()
+            blockedIDsTask.cancel()
+        }
+
+        try Task.checkCancellation()
+        try await capriceRepository.streamDiscoverableCaprices(
+            initialBatchSize: 5,
+            pageSize: 20,
+            includeCache: true
+        ) { batch in
+            try Task.checkCancellation()
+            let location = try await locationTask.value
+            let blockedIDs = await blockedIDsTask.value
+            let candidates = Self.sortedCandidates(
+                caprices: batch.caprices,
+                currentUserID: userID,
+                excludedAuthorIDs: excludedAuthorIDs,
+                blockedIDs: blockedIDs,
+                location: location
+            ).map {
+                NearbyCapriceCandidate(
+                    caprice: $0.caprice,
+                    distanceMeters: $0.distanceMeters
+                )
+            }
+            await onUpdate(candidates, batch.isFromCache, batch.isComplete)
+        }
+    }
+
+    func hydrateCandidates(
+        _ candidates: [NearbyCapriceCandidate]
+    ) async throws -> [CapriceFeedItem] {
+        var authorsByID: [String: UserProfile] = [:]
+        let authorIDs = Array(Set(candidates.map { $0.caprice.userID })).sorted()
+        let maxConcurrentProfileQueries = 8
+
+        for lowerBound in stride(from: 0, to: authorIDs.count, by: maxConcurrentProfileQueries) {
+            try Task.checkCancellation()
+            let upperBound = min(lowerBound + maxConcurrentProfileQueries, authorIDs.count)
+            let profileBatch = try await withThrowingTaskGroup(
+                of: (String, UserProfile?).self
+            ) { group in
+                for authorID in authorIDs[lowerBound..<upperBound] {
+                    group.addTask { @MainActor in
+                        try Task.checkCancellation()
+                        do {
+                            return (authorID, try await userProfileRepository.findByID(authorID))
+                        } catch is CancellationError {
+                            throw CancellationError()
+                        } catch {
+                            return (authorID, nil)
+                        }
+                    }
+                }
+
+                var profiles: [String: UserProfile] = [:]
+                for try await (authorID, profile) in group {
+                    if let profile {
+                        profiles[authorID] = profile
+                    }
+                }
+                return profiles
+            }
+            authorsByID.merge(profileBatch) { _, new in new }
+        }
+
+        try Task.checkCancellation()
+        return candidates.compactMap { candidate in
+            guard let author = authorsByID[candidate.caprice.userID] else { return nil }
+            return CapriceFeedItem(
+                caprice: candidate.caprice,
+                author: author,
+                canOpenAuthorProfile: false,
+                approximateDistanceMeters: candidate.distanceMeters
+            )
+        }
+    }
+
     func observeProgressiveFeed(
         userID: String,
         excludedAuthorIDs: Set<String> = [],

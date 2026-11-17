@@ -7,6 +7,84 @@
 
 import FirebaseFirestore
 import FirebaseAuth
+import Foundation
+
+@MainActor
+private final class CapriceReadCache {
+    private struct Entry {
+        let caprices: [Caprice]
+        let cachedAt: Date
+    }
+
+    private struct InFlightRequest {
+        let id: UUID
+        let task: Task<[Caprice], Error>
+    }
+
+    static let shared = CapriceReadCache()
+
+    private let timeToLive: TimeInterval = 30
+    private var entries: [String: Entry] = [:]
+    private var inFlightRequests: [String: InFlightRequest] = [:]
+    private var revisions: [String: Int] = [:]
+
+    func caprices(
+        for userID: String,
+        load: @escaping @MainActor () async throws -> [Caprice]
+    ) async throws -> [Caprice] {
+        removeExpiredEntries(relativeTo: Date())
+        if let entry = entries[userID] {
+            let age = Date().timeIntervalSince(entry.cachedAt)
+            if age >= 0, age < timeToLive {
+                return entry.caprices
+            }
+            entries[userID] = nil
+        }
+
+        if let inFlight = inFlightRequests[userID] {
+            return try await inFlight.task.value
+        }
+
+        let requestID = UUID()
+        let revision = revisions[userID, default: 0]
+        let task = Task { @MainActor in
+            try await load()
+        }
+        inFlightRequests[userID] = InFlightRequest(
+            id: requestID,
+            task: task
+        )
+
+        do {
+            let caprices = try await task.value
+            if revisions[userID, default: 0] == revision {
+                entries[userID] = Entry(caprices: caprices, cachedAt: Date())
+            }
+            if inFlightRequests[userID]?.id == requestID {
+                inFlightRequests[userID] = nil
+            }
+            return caprices
+        } catch {
+            if inFlightRequests[userID]?.id == requestID {
+                inFlightRequests[userID] = nil
+            }
+            throw error
+        }
+    }
+
+    private func removeExpiredEntries(relativeTo now: Date) {
+        entries = entries.filter { _, entry in
+            let age = now.timeIntervalSince(entry.cachedAt)
+            return age >= 0 && age < timeToLive
+        }
+    }
+
+    func invalidate(userID: String) {
+        entries[userID] = nil
+        revisions[userID, default: 0] += 1
+        inFlightRequests[userID] = nil
+    }
+}
 
 @MainActor
 final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionRepository {
@@ -43,6 +121,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             .collection("caprices")
             .addDocument(data: data)
 
+        CapriceReadCache.shared.invalidate(userID: caprice.userID)
         return document.documentID
     }
 
@@ -60,9 +139,11 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             "finalDecision": option,
             "finalDecisionAt": decidedAt
         ])
+        CapriceReadCache.shared.invalidate(userID: authorID)
     }
 
     func deleteCaprices(for userID: String) async throws {
+        CapriceReadCache.shared.invalidate(userID: userID)
         while true {
             try ensureDeletionSession(userID)
             let snapshot = try await database.collection("caprices")
@@ -106,6 +187,21 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
     ) async throws -> [Caprice] {
         guard limit > 0 else { return [] }
         try Task.checkCancellation()
+
+        let caprices: [Caprice]
+        if readSource == .server {
+            caprices = try await CapriceReadCache.shared.caprices(for: userID) { [self] in
+                try await fetchCaprices(userID: userID)
+            }
+        } else {
+            caprices = try await fetchCaprices(userID: userID)
+        }
+        try Task.checkCancellation()
+        return Array(caprices.prefix(limit))
+    }
+
+    private func fetchCaprices(userID: String) async throws -> [Caprice] {
+        try Task.checkCancellation()
         // Como Android: consulta simple, sin índice compuesto de usuario + fecha.
         let snapshot = try await database
             .collection("caprices")
@@ -137,9 +233,9 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             )
         }
         // El límite se aplica después de ordenar, para conservar los más recientes.
-        return Array(caprices.sorted {
+        return caprices.sorted {
             if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
             return $0.id < $1.id
-        }.prefix(limit))
+        }
     }
 }

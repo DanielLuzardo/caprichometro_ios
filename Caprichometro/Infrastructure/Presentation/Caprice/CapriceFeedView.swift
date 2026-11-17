@@ -82,7 +82,17 @@ struct CapriceFeedView: View {
     }
 
     private var isFeedLoading: Bool {
-        selectedFeed == .friends ? viewModel.isLoading : nearbyViewModel.isLoading
+        selectedFeed == .friends
+            ? (viewModel.isLoading || viewModel.isRevealingItems)
+            : (nearbyViewModel.isLoading || nearbyViewModel.isRevealingItems)
+    }
+
+    private var canLoadMoreItems: Bool {
+        selectedFeed == .friends ? viewModel.canLoadMore : nearbyViewModel.canLoadMore
+    }
+
+    private var nextPageCount: Int {
+        selectedFeed == .friends ? viewModel.nextPageCount : nearbyViewModel.nextPageCount
     }
 
     private var feedErrorMessage: String? {
@@ -152,9 +162,15 @@ struct CapriceFeedView: View {
                                     feedCard(item)
                                 }
                             }
+                            if !visibleItems.isEmpty && !isFeedLoading && canLoadMoreItems {
+                                feedPaginationFooter
+                            }
                         } else {
                             ForEach(visibleItems) { item in
                                 feedCard(item)
+                            }
+                            if !visibleItems.isEmpty && !isFeedLoading && canLoadMoreItems {
+                                feedPaginationFooter
                             }
                         }
                     }
@@ -272,6 +288,28 @@ struct CapriceFeedView: View {
         .padding(4)
         .background(Style.card, in: Capsule())
         .overlay { Capsule().strokeBorder(Style.border, lineWidth: 1) }
+    }
+
+    private var feedPaginationFooter: some View {
+        VStack(spacing: 10) {
+            Button {
+                if selectedFeed == .friends {
+                    viewModel.loadMore()
+                } else {
+                    nearbyViewModel.loadMore()
+                }
+            } label: {
+                Text("Cargar \(nextPageCount) más")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(Style.lime, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 18)
     }
 
     private func feedTab(_ title: String, selection: FeedSelection) -> some View {

@@ -3,9 +3,18 @@ import Foundation
 
 @MainActor
 final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
+    private struct CachedLocation {
+        let value: ApproximateLocation
+        let timestamp: Date
+    }
+
     private let manager = CLLocationManager()
     private var authorizationContinuation: CheckedContinuation<Void, Error>?
     private var locationContinuation: CheckedContinuation<ApproximateLocation, Error>?
+    private var cachedLocation: CachedLocation?
+
+    private let cachedLocationMaximumAge: TimeInterval = 10 * 60
+    private let maximumAcceptedAccuracy: CLLocationAccuracy = 20_000
 
     override init() {
         super.init()
@@ -34,6 +43,18 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
             }
 
             try Task.checkCancellation()
+
+            if let cachedLocation,
+               isFresh(cachedLocation.timestamp, relativeTo: Date()) {
+                return cachedLocation.value
+            }
+
+            if let lastKnownLocation = manager.location,
+               let cached = approximateLocation(from: lastKnownLocation, now: Date()) {
+                cachedLocation = cached
+                return cached.value
+            }
+
             return try await withCheckedThrowingContinuation { continuation in
                 locationContinuation = continuation
                 manager.requestLocation()
@@ -65,6 +86,30 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
             locationContinuation.resume(throwing: CancellationError())
         }
     }
+
+    private func approximateLocation(
+        from location: CLLocation,
+        now: Date
+    ) -> CachedLocation? {
+        let age = now.timeIntervalSince(location.timestamp)
+        guard age >= 0,
+              age < cachedLocationMaximumAge,
+              location.horizontalAccuracy >= 0,
+              location.horizontalAccuracy <= maximumAcceptedAccuracy,
+              let value = try? ApproximateLocation(
+                latitude: location.coordinate.latitude,
+                longitude: location.coordinate.longitude
+              ) else {
+            return nil
+        }
+
+        return CachedLocation(value: value, timestamp: location.timestamp)
+    }
+
+    private func isFresh(_ timestamp: Date, relativeTo now: Date) -> Bool {
+        let age = now.timeIntervalSince(timestamp)
+        return age >= 0 && age < cachedLocationMaximumAge
+    }
 }
 
 extension CoreLocationLocationRepository: CLLocationManagerDelegate {
@@ -93,16 +138,21 @@ extension CoreLocationLocationRepository: CLLocationManagerDelegate {
         guard let location = locations.last,
               location.horizontalAccuracy >= 0,
               Date().timeIntervalSince(location.timestamp) < 60,
-              location.horizontalAccuracy <= 20_000 else {
+              location.horizontalAccuracy <= maximumAcceptedAccuracy else {
             continuation.resume(throwing: DeviceLocationError.locationUnavailable)
             return
         }
 
         do {
-            continuation.resume(returning: try ApproximateLocation(
+            let approximateLocation = try ApproximateLocation(
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude
-            ))
+            )
+            cachedLocation = CachedLocation(
+                value: approximateLocation,
+                timestamp: location.timestamp
+            )
+            continuation.resume(returning: approximateLocation)
         } catch {
             continuation.resume(throwing: DeviceLocationError.invalidLocation)
         }

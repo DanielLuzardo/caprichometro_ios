@@ -5,49 +5,99 @@
 //  Created by Danii on 02/11/2026.
 //
 
-
 @MainActor
 struct GetFriendsCapricesUseCase {
     private let loadFriendsUseCase: LoadIncomingFriendRequestsUseCase
     private let getCapricesUseCase: GetCapricesUseCase
+    private let cachedGetCapricesUseCase: GetCapricesUseCase?
 
     init(
         loadFriendsUseCase: LoadIncomingFriendRequestsUseCase,
-        getCapricesUseCase: GetCapricesUseCase
+        getCapricesUseCase: GetCapricesUseCase,
+        cachedGetCapricesUseCase: GetCapricesUseCase? = nil
     ) {
         self.loadFriendsUseCase = loadFriendsUseCase
         self.getCapricesUseCase = getCapricesUseCase
+        self.cachedGetCapricesUseCase = cachedGetCapricesUseCase
     }
 
     func execute(
         userID: String,
         limit: Int
     ) async throws -> [CapriceFeedItem] {
+        guard limit > 0 else { return [] }
+        let friends = try await loadFriendsUseCase.friends(for: userID)
+        return try await fetchFeedItems(
+            friends: friends,
+            viewerID: userID,
+            limit: limit,
+            using: getCapricesUseCase
+        )
+    }
+
+    func observeProgressiveFeed(
+        userID: String,
+        limit: Int,
+        onUpdate: @escaping @MainActor ([CapriceFeedItem], Bool) async -> Void
+    ) async throws {
         guard limit > 0 else {
-            return []
+            await onUpdate([], true)
+            return
         }
 
-        let friends = try await loadFriendsUseCase.friends(
-            for: userID
-        )
+        let friends = try await loadFriendsUseCase.friends(for: userID)
+        if let cachedGetCapricesUseCase {
+            _ = try? await fetchFeedItems(
+                friends: friends,
+                viewerID: userID,
+                limit: limit,
+                using: cachedGetCapricesUseCase,
+                onPartialUpdate: { cachedItems in
+                    await onUpdate(cachedItems, false)
+                }
+            )
+        }
 
+        let serverItems = try await fetchFeedItems(
+            friends: friends,
+            viewerID: userID,
+            limit: limit,
+            using: getCapricesUseCase,
+            onPartialUpdate: { serverItems in
+                await onUpdate(serverItems, false)
+            }
+        )
+        try Task.checkCancellation()
+        await onUpdate(serverItems, true)
+    }
+
+    private func fetchFeedItems(
+        friends: [UserProfile],
+        viewerID: String,
+        limit: Int,
+        using getCapricesUseCase: GetCapricesUseCase,
+        onPartialUpdate: (@MainActor ([CapriceFeedItem]) async -> Void)? = nil
+    ) async throws -> [CapriceFeedItem] {
+        let perFriendLimit = min(limit, 100)
         let getCaprices = getCapricesUseCase
         let feedItems = try await withThrowingTaskGroup(of: [CapriceFeedItem].self) { group in
             var pendingFriends = friends.makeIterator()
 
-            // Varias peticiones en vuelo, con un máximo para no descargar todas las fotos a la vez.
             func addRequest(for friend: UserProfile) {
                 group.addTask { @MainActor in
                     try Task.checkCancellation()
-                    let caprices = try await getCaprices.execute(userID: friend.id, limit: limit)
+                    let caprices = try await getCaprices.execute(
+                        userID: friend.id,
+                        limit: perFriendLimit
+                    )
                     try Task.checkCancellation()
                     return caprices
-                        .filter { $0.isVisible(to: userID) }
+                        .filter { $0.isVisible(to: viewerID) }
                         .map { CapriceFeedItem(caprice: $0, author: friend) }
                 }
             }
 
-            for _ in 0..<min(4, friends.count) {
+            for _ in 0..<min(8, friends.count) {
                 if let friend = pendingFriends.next() { addRequest(for: friend) }
             }
 
@@ -55,12 +105,22 @@ struct GetFriendsCapricesUseCase {
             for try await friendItems in group {
                 try Task.checkCancellation()
                 items.append(contentsOf: friendItems)
+                if !friendItems.isEmpty, let onPartialUpdate {
+                    await onPartialUpdate(sortedFeedItems(items, limit: limit))
+                }
                 if let friend = pendingFriends.next() { addRequest(for: friend) }
             }
             return items
         }
 
         try Task.checkCancellation()
+        return sortedFeedItems(feedItems, limit: limit)
+    }
+
+    private func sortedFeedItems(
+        _ feedItems: [CapriceFeedItem],
+        limit: Int
+    ) -> [CapriceFeedItem] {
         let sortedItems = feedItems.sorted {
             if $0.caprice.timestamp != $1.caprice.timestamp {
                 return $0.caprice.timestamp > $1.caprice.timestamp
