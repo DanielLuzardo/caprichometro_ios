@@ -22,6 +22,7 @@ struct SaveCapriceUseCase {
         answer2: String,
         userID: String,
         imageURL: String = "",
+        price: Double? = nil,
         visibleToUserIDs selectedUserIDs: [String]? = nil,
         nearbyCell: String? = nil
     ) async throws -> Caprice {
@@ -38,6 +39,7 @@ struct SaveCapriceUseCase {
             .setQuestion(question)
             .setOptions(answer1, answer2)
             .setImageURL(imageURL)
+            .setPrice(price)
             .setVisibleToUserIDs(visibilityList)
             .setNearbyCell(nearbyCell)
         let caprice = try builder.build()

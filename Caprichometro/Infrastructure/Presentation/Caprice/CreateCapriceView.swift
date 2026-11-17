@@ -24,7 +24,7 @@ struct CreateCapriceView: View {
     private var friendRequestsViewModel: FriendRequestsViewModel?
 
     private enum PhotoSource { case camera, gallery }
-    private enum FormField: Hashable { case question, answer1, answer2 }
+    private enum FormField: Hashable { case question, price, answer1, answer2 }
 
     private enum Palette {
         static let background = Color(white: 15.0 / 255)
@@ -117,6 +117,14 @@ struct CreateCapriceView: View {
                     placeholder: "Ej. ¿Me compro estas zapatillas?",
                     text: $viewModel.question,
                     field: .question
+                )
+
+                inputField(
+                    "Precio opcional",
+                    placeholder: "Ej. 49,99 €",
+                    text: $viewModel.priceText,
+                    field: .price,
+                    keyboardType: .decimalPad
                 )
 
                 VStack(alignment: .leading, spacing: 16) {
@@ -528,7 +536,8 @@ struct CreateCapriceView: View {
         _ title: String,
         placeholder: String,
         text: Binding<String>,
-        field: FormField
+        field: FormField,
+        keyboardType: UIKeyboardType = .default
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle(title)
@@ -540,6 +549,7 @@ struct CreateCapriceView: View {
             )
             .font(.body)
             .lineLimit(1...4)
+            .keyboardType(keyboardType)
             .focused($focusedField, equals: field)
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
@@ -557,6 +567,18 @@ struct CreateCapriceView: View {
                 Text("La pregunta debe tener al menos 6 caracteres.")
                     .font(.caption)
                     .foregroundStyle(Palette.muted)
+            }
+
+            if field == .price {
+                if let message = viewModel.priceValidationMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                } else {
+                    Text("Si no quieres indicarlo, deja este campo vacío.")
+                        .font(.caption)
+                        .foregroundStyle(Palette.muted)
+                }
             }
         }
     }

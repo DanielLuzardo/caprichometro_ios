@@ -181,6 +181,9 @@ struct ResultView: View {
             Text(caprice.question)
                 .font(.system(size: 22, weight: .semibold))
                 .multilineTextAlignment(.center)
+            if let price = caprice.price {
+                CapricePriceLabel(price: price)
+            }
             if let approximateLocationDescription {
                 Label(approximateLocationDescription, systemImage: "mappin.and.ellipse")
                     .font(.system(size: 12, weight: .medium))

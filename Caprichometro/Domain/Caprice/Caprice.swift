@@ -14,6 +14,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let question: String
     let answer1: String
     let answer2: String
+    let price: Double?
     let timestamp: Int64
     let imageURL: String
     let visibleToUserIDs: [String]
@@ -28,6 +29,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         question: String,
         answer1: String,
         answer2: String,
+        price: Double? = nil,
         timestamp: Int64,
         imageURL: String = "",
         visibleToUserIDs: [String] = [],
@@ -41,6 +43,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.question = question
         self.answer1 = answer1
         self.answer2 = answer2
+        self.price = price
         self.timestamp = timestamp
         self.imageURL = imageURL
         self.visibleToUserIDs = visibleToUserIDs
@@ -72,6 +75,7 @@ extension Caprice {
         private var question = ""
         private var answer1 = ""
         private var answer2 = ""
+        private var price: Double?
         private var imageURL = ""
         private var visibleToUserIDs: [String] = []
         private var nearbyCell: String?
@@ -109,6 +113,12 @@ extension Caprice {
         }
 
         @discardableResult
+        func setPrice(_ price: Double?) -> Builder {
+            self.price = price
+            return self
+        }
+
+        @discardableResult
         func setImageURL(_ imageURL: String) -> Builder {
             self.imageURL = imageURL
             return self
@@ -138,6 +148,7 @@ extension Caprice {
             return Caprice(
                 id: id, userID: userID, type: type,
                 question: draft.question, answer1: draft.answer1, answer2: draft.answer2,
+                price: price,
                 timestamp: timestamp,
                 imageURL: imageURL,
                 visibleToUserIDs: visibleToUserIDs,

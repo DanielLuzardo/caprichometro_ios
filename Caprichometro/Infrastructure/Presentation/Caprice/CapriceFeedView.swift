@@ -529,6 +529,10 @@ struct CapriceFeedView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Abrir capricho")
 
+            if let price = item.caprice.price {
+                CapricePriceLabel(price: price)
+            }
+
             if !item.caprice.imageURL.isEmpty {
                 photoButton(item)
             }

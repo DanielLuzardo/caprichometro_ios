@@ -40,6 +40,7 @@ final class FirestoreCapriceDetailsRepository: CapriceDetailsRepository {
             question: question,
             answer1: answer1,
             answer2: answer2,
+            price: data["price"] as? Double,
             timestamp: timestamp,
             imageURL: data["imageUrl"] as? String ?? "",
             visibleToUserIDs: visibleToUserIDs,

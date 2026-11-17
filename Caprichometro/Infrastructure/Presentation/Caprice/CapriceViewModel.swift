@@ -15,6 +15,7 @@ final class CreateCapriceViewModel {
     var question = ""
     var answer1 = "Sí, me lo compro"
     var answer2 = "No, mejor ahorro"
+    var priceText = ""
 
     var createdCaprice: Caprice?
     
@@ -58,8 +59,27 @@ final class CreateCapriceViewModel {
 
     var hasDuplicateAnswers: Bool { draft.hasDuplicateAnswers }
 
+    var parsedPrice: Double? {
+        let trimmedPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPrice.isEmpty else { return nil }
+        let normalizedPrice = trimmedPrice.replacingOccurrences(of: ",", with: ".")
+        guard let price = Double(normalizedPrice), price.isFinite else { return nil }
+        return price
+    }
+
+    var priceValidationMessage: String? {
+        let trimmedPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPrice.isEmpty else { return nil }
+        guard let price = parsedPrice else {
+            return "Escribe un precio válido, por ejemplo 49,99."
+        }
+        guard price >= 0 else { return "El precio no puede ser negativo." }
+        return nil
+    }
+
     var canSave: Bool {
         guard !isSaving, !isPreparingImage, !isPreparingNearbyLocation else { return false }
+        guard priceValidationMessage == nil else { return false }
         do {
             try validator.validate(draft)
             return true
@@ -171,6 +191,7 @@ final class CreateCapriceViewModel {
                 answer2: draft.answer2,
                 userID: userID,
                 imageURL: imageURL,
+                price: parsedPrice,
                 visibleToUserIDs: visibleToUserIDs,
                 nearbyCell: isNearbyDiscoveryEnabled ? nearbyCell : nil
             )
@@ -180,6 +201,7 @@ final class CreateCapriceViewModel {
             question = ""
             answer1 = "Sí, me lo compro"
             answer2 = "No, mejor ahorro"
+            priceText = ""
             type = "Compra"
             isNearbyDiscoveryEnabled = false
             nearbyCell = nil

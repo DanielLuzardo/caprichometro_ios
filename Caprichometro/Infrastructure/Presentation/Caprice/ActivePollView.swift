@@ -165,6 +165,9 @@ struct ActivePollView: View {
                             .foregroundStyle(.secondary)
                     }
                     Text(caprice.question).font(.title2.bold())
+                    if let price = caprice.price {
+                        CapricePriceLabel(price: price)
+                    }
                 }
 
                 if !caprice.imageURL.isEmpty {

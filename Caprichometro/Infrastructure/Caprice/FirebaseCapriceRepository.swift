@@ -32,6 +32,9 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         if !caprice.imageURL.isEmpty {
             data["imageUrl"] = caprice.imageURL
         }
+        if let price = caprice.price {
+            data["price"] = price
+        }
         if let nearbyCell = caprice.nearbyCell {
             data["nearbyCell"] = nearbyCell
         }
@@ -124,6 +127,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
                 question: data["question"] as? String ?? "",
                 answer1: data["answer1"] as? String ?? "",
                 answer2: data["answer2"] as? String ?? "",
+                price: data["price"] as? Double,
                 timestamp: data["timestamp"] as? Int64 ?? 0,
                 imageURL: data["imageUrl"] as? String ?? "",
                 visibleToUserIDs: visibleToUserIDs,
