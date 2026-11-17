@@ -14,12 +14,26 @@ struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
     let nearbyViewModel: NearbyCapriceFeedViewModel
     let onSearchFriends: () -> Void
+    @State private var pollResultViewModel: FeedPollResultViewModel
     @Environment(FriendRequestsViewModel.self) private var friendships
     @State private var selectedFriendID: String?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
     @State private var selectedFeed: FeedSelection = .friends
     @Environment(\.openURL) private var openURL
+
+    init(
+        viewModel: CapriceFeedViewModel,
+        nearbyViewModel: NearbyCapriceFeedViewModel,
+        onSearchFriends: @escaping () -> Void
+    ) {
+        self.viewModel = viewModel
+        self.nearbyViewModel = nearbyViewModel
+        self.onSearchFriends = onSearchFriends
+        _pollResultViewModel = State(
+            initialValue: CapriceComposition.makeFeedPollResultViewModel()
+        )
+    }
 
     private enum FeedSelection: Hashable {
         case friends
@@ -479,13 +493,28 @@ struct CapriceFeedView: View {
     }
 
     private func feedCard(_ item: CapriceFeedItem) -> some View {
+        let publicationDate = Date(
+            timeIntervalSince1970: Double(item.caprice.timestamp) / 1_000
+        )
+        let closingDate = Date(
+            timeIntervalSince1970: Double(item.caprice.expirationTimestamp) / 1_000
+        )
+
+        return TimelineView(.periodic(from: publicationDate, by: 60)) { context in
+            feedCardContent(item, now: context.date)
+                .task(id: context.date >= closingDate) {
+                    guard context.date >= closingDate else { return }
+                    await pollResultViewModel.loadIfNeeded(
+                        for: item.caprice,
+                        at: context.date
+                    )
+                }
+        }
+    }
+
+    private func feedCardContent(_ item: CapriceFeedItem, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            let publicationDate = Date(
-                timeIntervalSince1970: Double(item.caprice.timestamp) / 1_000
-            )
-            TimelineView(.periodic(from: publicationDate, by: 60)) { context in
-                cardHeader(item, now: context.date)
-            }
+            cardHeader(item, now: now)
             .padding(.bottom, 2)
 
             Button {
@@ -504,17 +533,7 @@ struct CapriceFeedView: View {
                 photoButton(item)
             }
 
-            Button {
-                openPoll(item)
-            } label: {
-                VStack(spacing: 8) {
-                    optionPill("A", text: item.caprice.answer1)
-                    optionPill("B", text: item.caprice.answer2)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Abrir capricho")
+            pollOptions(item, now: now)
         }
         .padding(16)
         .background {
@@ -532,6 +551,181 @@ struct CapriceFeedView: View {
             RoundedRectangle(cornerRadius: 18)
                 .strokeBorder(Style.border, lineWidth: 1)
                 .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder
+    private func pollOptions(_ item: CapriceFeedItem, now: Date) -> some View {
+        let isClosed = now >= Date(
+            timeIntervalSince1970: Double(item.caprice.expirationTimestamp) / 1_000
+        )
+
+        if isClosed, let result = pollResultViewModel.results[item.caprice.id] {
+            VStack(alignment: .leading, spacing: 8) {
+                closedResultHeading(result, caprice: item.caprice)
+
+                Button {
+                    openPoll(item)
+                } label: {
+                    VStack(spacing: 8) {
+                        resultOptionPill(
+                            "A",
+                            text: item.caprice.answer1,
+                            option: 1,
+                            result: result
+                        )
+                        resultOptionPill(
+                            "B",
+                            text: item.caprice.answer2,
+                            option: 2,
+                            result: result
+                        )
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Abrir resultado del capricho")
+            }
+        } else {
+            VStack(spacing: 8) {
+                Button {
+                    openPoll(item)
+                } label: {
+                    VStack(spacing: 8) {
+                        optionPill("A", text: item.caprice.answer1)
+                        optionPill("B", text: item.caprice.answer2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Abrir capricho")
+
+                if isClosed {
+                    if pollResultViewModel.loadingCapriceIDs.contains(item.caprice.id) {
+                        ProgressView("Cargando resultado…")
+                            .font(.caption)
+                            .tint(Style.lime)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if let message = pollResultViewModel.errorMessages[item.caprice.id] {
+                        HStack(spacing: 8) {
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(Style.secondary)
+                            Button("Reintentar") {
+                                Task { await pollResultViewModel.retry(for: item.caprice) }
+                            }
+                            .font(.caption.bold())
+                            .foregroundStyle(Style.lime)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func closedResultHeading(
+        _ result: FeedPollResult,
+        caprice: Caprice
+    ) -> some View {
+        switch result.verdict.outcome {
+        case let .winner(option):
+            let answer = option == 1 ? caprice.answer1 : caprice.answer2
+            Label("Ganó «\(answer)»", systemImage: "trophy.fill")
+                .font(.caption.bold())
+                .foregroundStyle(Style.lime)
+        case .tie:
+            Text("Empate")
+                .font(.caption.bold())
+                .foregroundStyle(Style.secondary)
+        case .noVotes:
+            Text("Nadie votó esta vez")
+                .font(.caption.bold())
+                .foregroundStyle(Style.secondary)
+        }
+    }
+
+    private func resultOptionPill(
+        _ label: String,
+        text: String,
+        option: Int,
+        result: FeedPollResult
+    ) -> some View {
+        let isWinner = result.winningOption == option
+        let voteCount = result.verdict.summary.count(for: option)
+        let percentage = Int(result.verdict.summary.percentage(for: option).rounded())
+
+        return HStack(spacing: 10) {
+            Text(label)
+                .font(.caption2.bold())
+                .foregroundStyle(isWinner ? .black : Style.lime)
+                .frame(width: 22, height: 22)
+                .background(isWinner ? Style.lime : Style.border, in: Circle())
+
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            voterAvatars(result.voters(for: option), totalCount: voteCount)
+
+            Text("\(percentage)%")
+                .font(.subheadline.bold())
+                .monospacedDigit()
+                .foregroundStyle(isWinner ? Style.lime : Style.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            isWinner ? Style.lime.opacity(0.12) : Style.option,
+            in: RoundedRectangle(cornerRadius: 12)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isWinner ? Style.lime.opacity(0.7) : Style.border, lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "Opción \(label), \(text), \(percentage) por ciento\(isWinner ? ", ganadora" : "")"
+        )
+    }
+
+    @ViewBuilder
+    private func voterAvatars(
+        _ voters: [UserProfile],
+        totalCount: Int
+    ) -> some View {
+        if totalCount > 0 {
+            HStack(spacing: -7) {
+                ForEach(voters) { voter in
+                    UserAvatarView(
+                        userID: voter.id,
+                        username: voter.username,
+                        photoURL: "",
+                        size: 24
+                    )
+                    .overlay {
+                        Circle().strokeBorder(Style.card, lineWidth: 2)
+                    }
+                }
+
+                if totalCount > voters.count {
+                    Text("+\(totalCount - voters.count)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Style.closedBadge, in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(Style.card, lineWidth: 2)
+                        }
+                }
+            }
+            .fixedSize()
+            .accessibilityLabel(
+                voters.isEmpty
+                    ? "Votaron \(totalCount) personas"
+                    : "Perfiles de algunos votantes de esta opción"
+            )
         }
     }
 

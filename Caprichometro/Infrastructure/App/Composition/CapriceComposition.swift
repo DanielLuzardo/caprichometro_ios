@@ -133,6 +133,19 @@ enum CapriceComposition {
         )
     }
 
+    static func makeFeedPollResultViewModel() -> FeedPollResultViewModel {
+        let auth = Auth.auth()
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+        let useCase = GetFeedPollResultUseCase(
+            voteRepository: FirestoreVoteRepository(),
+            userProfileRepository: profileRepository
+        )
+        return FeedPollResultViewModel(getFeedPollResultUseCase: useCase)
+    }
+
     static func makeNearbyFeedViewModel() -> NearbyCapriceFeedViewModel {
         let auth = Auth.auth()
         let database = Firestore.firestore()
