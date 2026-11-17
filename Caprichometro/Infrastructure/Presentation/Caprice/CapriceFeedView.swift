@@ -34,6 +34,15 @@ struct CapriceFeedView: View {
     private struct NearbyLoadID: Hashable {
         let userID: String?
         let feed: FeedSelection
+        let friendIDs: [String]
+    }
+
+    private var nearbyLoadID: NearbyLoadID {
+        NearbyLoadID(
+            userID: viewModel.currentUserID,
+            feed: selectedFeed,
+            friendIDs: friendships.friends.map(\.id).sorted()
+        )
     }
 
     private var feedLoadID: FeedLoadID {
@@ -172,9 +181,13 @@ struct CapriceFeedView: View {
         .task(id: feedLoadID) {
             await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
         }
-        .task(id: NearbyLoadID(userID: viewModel.currentUserID, feed: selectedFeed)) {
-            guard selectedFeed == .nearby else { return }
-            await nearbyViewModel.loadIfNeeded(userID: viewModel.currentUserID)
+        .task(id: nearbyLoadID) {
+            let loadID = nearbyLoadID
+            guard loadID.feed == .nearby else { return }
+            await nearbyViewModel.loadIfNeeded(
+                userID: loadID.userID,
+                friendIDs: loadID.friendIDs
+            )
         }
     }
 
@@ -686,7 +699,10 @@ struct CapriceFeedView: View {
         if selectedFeed == .friends {
             await viewModel.load()
         } else {
-            await nearbyViewModel.load(userID: viewModel.currentUserID)
+            await nearbyViewModel.load(
+                userID: viewModel.currentUserID,
+                friendIDs: friendships.friends.map(\.id)
+            )
         }
     }
 

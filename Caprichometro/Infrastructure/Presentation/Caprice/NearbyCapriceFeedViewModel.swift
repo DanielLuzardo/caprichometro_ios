@@ -12,6 +12,7 @@ final class NearbyCapriceFeedViewModel {
 
     private let getNearbyCapricesUseCase: GetNearbyCapricesUseCase
     @ObservationIgnored private var loadedUserID: String?
+    @ObservationIgnored private var loadedFriendIDs: Set<String>?
     @ObservationIgnored private var loadedAt: Date?
     @ObservationIgnored private var loadVersion = 0
 
@@ -19,15 +20,17 @@ final class NearbyCapriceFeedViewModel {
         self.getNearbyCapricesUseCase = getNearbyCapricesUseCase
     }
 
-    func loadIfNeeded(userID: String?) async {
+    func loadIfNeeded(userID: String?, friendIDs: [String] = []) async {
         guard let userID, !userID.isEmpty else {
             reset()
             errorMessage = "Inicia sesión para ver caprichos de General."
             return
         }
 
+        let currentFriendIDs = Set(friendIDs)
         if hasLoadedFeed,
            loadedUserID == userID,
+           loadedFriendIDs == currentFriendIDs,
            let loadedAt,
            Date().timeIntervalSince(loadedAt) < 60 {
             return
@@ -35,12 +38,17 @@ final class NearbyCapriceFeedViewModel {
         if loadedUserID != userID {
             items = []
             hasLoadedFeed = false
+            loadedFriendIDs = nil
+            loadedAt = nil
+        } else if loadedFriendIDs != currentFriendIDs {
+            items.removeAll { currentFriendIDs.contains($0.caprice.userID) }
+            hasLoadedFeed = false
             loadedAt = nil
         }
-        await load(userID: userID)
+        await load(userID: userID, friendIDs: friendIDs)
     }
 
-    func load(userID: String?) async {
+    func load(userID: String?, friendIDs: [String] = []) async {
         loadVersion += 1
         let currentVersion = loadVersion
 
@@ -50,6 +58,7 @@ final class NearbyCapriceFeedViewModel {
             return
         }
 
+        let currentFriendIDs = Set(friendIDs)
         isLoading = true
         errorMessage = nil
         needsLocationSettings = false
@@ -58,11 +67,15 @@ final class NearbyCapriceFeedViewModel {
         }
 
         do {
-            try await getNearbyCapricesUseCase.observeProgressiveFeed(userID: userID) { [weak self] loadedItems, isComplete in
+            try await getNearbyCapricesUseCase.observeProgressiveFeed(
+                userID: userID,
+                excludedAuthorIDs: currentFriendIDs
+            ) { [weak self] loadedItems, isComplete in
                 guard let self, currentVersion == self.loadVersion else { return }
                 self.items = loadedItems
                 if isComplete {
                     self.loadedUserID = userID
+                    self.loadedFriendIDs = currentFriendIDs
                     self.loadedAt = Date()
                     self.hasLoadedFeed = true
                 }
@@ -93,6 +106,7 @@ final class NearbyCapriceFeedViewModel {
         hasLoadedFeed = false
         needsLocationSettings = false
         loadedUserID = nil
+        loadedFriendIDs = nil
         loadedAt = nil
     }
 }

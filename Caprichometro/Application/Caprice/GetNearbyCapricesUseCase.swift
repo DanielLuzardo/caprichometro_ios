@@ -24,9 +24,15 @@ struct GetNearbyCapricesUseCase {
         self.friendshipRepository = friendshipRepository
     }
 
-    func execute(userID: String) async throws -> [CapriceFeedItem] {
+    func execute(
+        userID: String,
+        excludedAuthorIDs: Set<String> = []
+    ) async throws -> [CapriceFeedItem] {
         var latestItems: [CapriceFeedItem] = []
-        try await observeProgressiveFeed(userID: userID) { items, _ in
+        try await observeProgressiveFeed(
+            userID: userID,
+            excludedAuthorIDs: excludedAuthorIDs
+        ) { items, _ in
             latestItems = items
         }
         return latestItems
@@ -34,6 +40,7 @@ struct GetNearbyCapricesUseCase {
 
     func observeProgressiveFeed(
         userID: String,
+        excludedAuthorIDs: Set<String> = [],
         onUpdate: @escaping @MainActor ([CapriceFeedItem], Bool) async -> Void
     ) async throws {
         guard !userID.isEmpty else {
@@ -58,6 +65,7 @@ struct GetNearbyCapricesUseCase {
             let candidates = Self.sortedCandidates(
                 caprices: batch.caprices,
                 currentUserID: userID,
+                excludedAuthorIDs: excludedAuthorIDs,
                 blockedIDs: blockedIDs,
                 location: location
             )
@@ -100,11 +108,13 @@ struct GetNearbyCapricesUseCase {
     private static func sortedCandidates(
         caprices: [Caprice],
         currentUserID: String,
+        excludedAuthorIDs: Set<String>,
         blockedIDs: Set<String>,
         location: ApproximateLocation
     ) -> [Candidate] {
         caprices.compactMap { caprice in
             guard caprice.userID != currentUserID,
+                  !excludedAuthorIDs.contains(caprice.userID),
                   !blockedIDs.contains(caprice.userID),
                   let nearbyCell = caprice.nearbyCell,
                   !nearbyCell.isEmpty,
