@@ -16,9 +16,6 @@ final class CapriceFeedViewModel {
     private(set) var isRevealingItems = false
     private(set) var errorMessage: String?
     private(set) var hasLoadedFeed = false
-    private(set) var totalAvailableCount = 0
-    private(set) var canLoadMore = false
-    private(set) var nextPageCount = 0
     var currentUserID: String? { currentUserIDProvider() }
 
     @ObservationIgnored private var loadedUserID: String?
@@ -26,8 +23,13 @@ final class CapriceFeedViewModel {
     @ObservationIgnored private var requestedFriendIDs: [String] = []
     @ObservationIgnored private var allItems: [CapriceFeedItem] = []
     @ObservationIgnored private var visibleItemCount = 0
-    @ObservationIgnored private var pageLimit = 20
+    @ObservationIgnored private var pageLimit = 10
+    @ObservationIgnored private var shouldLoadNextPageWhenFeedCompletes = false
     @ObservationIgnored private var revealTask: Task<Void, Never>?
+
+    private let pageSize = 10
+    private let prefetchThreshold = 5
+    private let maximumFeedCount = 200
 
     private let getFriendsCapricesUseCase: GetFriendsCapricesUseCase
     private let currentUserIDProvider: @MainActor () -> String?
@@ -56,10 +58,19 @@ final class CapriceFeedViewModel {
         await load()
     }
 
-    func loadMore() {
-        guard canLoadMore, !isRevealingItems else { return }
-        pageLimit += 20
-        revealItems(for: loadVersion)
+    func loadNextPageIfNeeded(appearingCapriceID: String) {
+        guard let index = allItems.firstIndex(where: { $0.id == appearingCapriceID }),
+              index >= max(0, pageLimit - prefetchThreshold),
+              pageLimit < maximumFeedCount else {
+            return
+        }
+
+        guard hasLoadedFeed else {
+            shouldLoadNextPageWhenFeedCompletes = true
+            return
+        }
+
+        advancePageIfAvailable()
     }
 
     // El refresco manual y Reintentar siempre vuelven a consultar.
@@ -107,18 +118,20 @@ final class CapriceFeedViewModel {
                 // Durante el refresco conserva la lista actual hasta completar la ronda.
                 guard !isRefreshingLoadedFeed || isComplete else { return }
                 self.allItems = loadedItems
-                self.totalAvailableCount = loadedItems.count
                 if isComplete {
                     self.loadedUserID = userID
                     self.loadedFriendIDs = friendIDs
                     self.hasLoadedFeed = true
+                    if self.shouldLoadNextPageWhenFeedCompletes {
+                        self.shouldLoadNextPageWhenFeedCompletes = false
+                        self.advancePageIfAvailable()
+                    }
                 }
                 self.visibleItemCount = min(
                     loadedItems.count,
                     max(self.visibleItemCount, min(5, loadedItems.count))
                 )
                 self.items = Array(loadedItems.prefix(self.visibleItemCount))
-                self.updatePaginationState()
                 self.revealItems(for: currentVersion)
             }
 
@@ -145,18 +158,15 @@ final class CapriceFeedViewModel {
     private func revealItems(for version: Int) {
         guard revealTask == nil else { return }
         guard visibleItemCount < min(pageLimit, allItems.count) else {
-            updatePaginationState()
             return
         }
         isRevealingItems = true
-        updatePaginationState()
         revealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
                 if version == self.loadVersion {
                     self.isRevealingItems = false
                     self.revealTask = nil
-                    self.updatePaginationState()
                 }
             }
 
@@ -167,7 +177,6 @@ final class CapriceFeedViewModel {
                 let end = min(start + 5, min(self.pageLimit, self.allItems.count))
                 self.visibleItemCount = end
                 self.items = Array(self.allItems.prefix(end))
-                self.updatePaginationState()
                 if end < min(self.pageLimit, self.allItems.count) {
                     try? await Task.sleep(nanoseconds: 60_000_000)
                 }
@@ -175,11 +184,10 @@ final class CapriceFeedViewModel {
         }
     }
 
-    private func updatePaginationState() {
-        totalAvailableCount = allItems.count
-        let remainingCount = max(0, allItems.count - visibleItemCount)
-        canLoadMore = hasLoadedFeed && !isRevealingItems && remainingCount > 0
-        nextPageCount = min(20, remainingCount)
+    private func advancePageIfAvailable() {
+        guard pageLimit < allItems.count else { return }
+        pageLimit = min(pageLimit + pageSize, maximumFeedCount)
+        revealItems(for: loadVersion)
     }
 
     private func clearFeed() {
@@ -188,10 +196,8 @@ final class CapriceFeedViewModel {
         isRevealingItems = false
         allItems = []
         items = []
-        totalAvailableCount = 0
         visibleItemCount = 0
-        pageLimit = 20
-        canLoadMore = false
-        nextPageCount = 0
+        pageLimit = 10
+        shouldLoadNextPageWhenFeedCompletes = false
     }
 }

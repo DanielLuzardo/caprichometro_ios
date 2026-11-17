@@ -87,14 +87,6 @@ struct CapriceFeedView: View {
             : (nearbyViewModel.isLoading || nearbyViewModel.isRevealingItems)
     }
 
-    private var canLoadMoreItems: Bool {
-        selectedFeed == .friends ? viewModel.canLoadMore : nearbyViewModel.canLoadMore
-    }
-
-    private var nextPageCount: Int {
-        selectedFeed == .friends ? viewModel.nextPageCount : nearbyViewModel.nextPageCount
-    }
-
     private var feedErrorMessage: String? {
         selectedFeed == .friends ? viewModel.errorMessage : nearbyViewModel.errorMessage
     }
@@ -152,25 +144,19 @@ struct CapriceFeedView: View {
 
                         if selectedFeed == .nearby {
                             ForEach(nearbyItems) { item in
-                                feedCard(item)
+                                pagedFeedCard(item)
                             }
 
                             if !distantNearbyItems.isEmpty {
                                 nearbySectionHeader("Caprichos lejos de ti")
 
                                 ForEach(distantNearbyItems) { item in
-                                    feedCard(item)
+                                    pagedFeedCard(item)
                                 }
-                            }
-                            if !visibleItems.isEmpty && !isFeedLoading && canLoadMoreItems {
-                                feedPaginationFooter
                             }
                         } else {
                             ForEach(visibleItems) { item in
-                                feedCard(item)
-                            }
-                            if !visibleItems.isEmpty && !isFeedLoading && canLoadMoreItems {
-                                feedPaginationFooter
+                                pagedFeedCard(item)
                             }
                         }
                     }
@@ -290,26 +276,15 @@ struct CapriceFeedView: View {
         .overlay { Capsule().strokeBorder(Style.border, lineWidth: 1) }
     }
 
-    private var feedPaginationFooter: some View {
-        VStack(spacing: 10) {
-            Button {
+    private func pagedFeedCard(_ item: CapriceFeedItem) -> some View {
+        feedCard(item)
+            .onAppear {
                 if selectedFeed == .friends {
-                    viewModel.loadMore()
+                    viewModel.loadNextPageIfNeeded(appearingCapriceID: item.id)
                 } else {
-                    nearbyViewModel.loadMore()
+                    nearbyViewModel.loadNextPageIfNeeded(appearingCapriceID: item.id)
                 }
-            } label: {
-                Text("Cargar \(nextPageCount) más")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(Style.lime, in: RoundedRectangle(cornerRadius: 12))
             }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
     }
 
     private func feedTab(_ title: String, selection: FeedSelection) -> some View {
