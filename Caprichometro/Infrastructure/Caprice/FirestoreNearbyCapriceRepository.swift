@@ -145,6 +145,7 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
             imageURL: data["imageUrl"] as? String ?? "",
             visibleToUserIDs: visibleToUserIDs,
             nearbyCell: nearbyCell,
+            locationCell: data["locationCell"] as? String,
             finalDecision: data["finalDecision"] as? Int,
             finalDecisionAt: data["finalDecisionAt"] as? Int64
         )

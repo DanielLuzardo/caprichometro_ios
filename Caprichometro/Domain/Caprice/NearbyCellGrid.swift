@@ -39,4 +39,10 @@ enum NearbyCellGrid {
             + cos(startLatitude) * cos(endLatitude) * pow(sin(longitudeDelta / 2), 2)
         return 2 * earthRadiusMeters * asin(min(1, sqrt(haversine)))
     }
+
+    static func approximateDistanceLabel(_ meters: Double) -> String {
+        guard meters >= 2_500 else { return "En tu zona" }
+        let approximateKilometers = max(5, Int((meters / 5_000).rounded()) * 5)
+        return "Aprox. \(approximateKilometers) km"
+    }
 }

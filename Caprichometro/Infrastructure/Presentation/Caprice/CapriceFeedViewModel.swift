@@ -16,6 +16,8 @@ final class CapriceFeedViewModel {
     private(set) var isRevealingItems = false
     private(set) var errorMessage: String?
     private(set) var hasLoadedFeed = false
+    private(set) var shouldShowLocationPermissionBanner = false
+    private(set) var locationAuthorizationStatus: DeviceLocationAuthorizationStatus = .notDetermined
     var currentUserID: String? { currentUserIDProvider() }
 
     @ObservationIgnored private var loadedUserID: String?
@@ -28,12 +30,20 @@ final class CapriceFeedViewModel {
     @ObservationIgnored private var pageLimit = 10
     @ObservationIgnored private var shouldLoadNextPageWhenFeedCompletes = false
     @ObservationIgnored private var revealTask: Task<Void, Never>?
+    @ObservationIgnored private var viewerLocation: ApproximateLocation?
+    @ObservationIgnored private var viewerLocationUserID: String?
+    @ObservationIgnored private var promptedLocationUserID: String?
+    @ObservationIgnored private var syncedLocationCells: [String: String] = [:]
+    @ObservationIgnored private var isRefreshingFriendsLocation = false
 
     private let pageSize = 10
     private let prefetchThreshold = 5
     private let maximumFeedCount = 200
+    private let cachedViewerLocationLifetime: TimeInterval = 24 * 60 * 60
 
     private let getFriendsCapricesUseCase: GetFriendsCapricesUseCase
+    private let locationRepository: any DeviceLocationRepository
+    private let userProfileRepository: any UserProfileRepository
     private let currentUserIDProvider: @MainActor () -> String?
 
     @ObservationIgnored
@@ -41,10 +51,55 @@ final class CapriceFeedViewModel {
 
     init(
         getFriendsCapricesUseCase: GetFriendsCapricesUseCase,
+        locationRepository: any DeviceLocationRepository,
+        userProfileRepository: any UserProfileRepository,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.getFriendsCapricesUseCase = getFriendsCapricesUseCase
+        self.locationRepository = locationRepository
+        self.userProfileRepository = userProfileRepository
         self.currentUserIDProvider = currentUserIDProvider
+    }
+
+    func prepareFriendsLocationIfNeeded() async {
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else { return }
+        locationAuthorizationStatus = locationRepository.authorizationStatus
+
+        switch locationAuthorizationStatus {
+        case .authorized:
+            await refreshFriendsLocation(requestPermissionIfNeeded: false)
+        case .denied:
+            promptedLocationUserID = userID
+            shouldShowLocationPermissionBanner = true
+            clearCachedViewerLocation(for: userID)
+            applyViewerLocation(nil)
+        case .notDetermined:
+            guard promptedLocationUserID != userID else { return }
+            promptedLocationUserID = userID
+            await refreshFriendsLocation(requestPermissionIfNeeded: true)
+        }
+    }
+
+    func refreshFriendsLocationOnForeground() async {
+        locationAuthorizationStatus = locationRepository.authorizationStatus
+        switch locationAuthorizationStatus {
+        case .authorized:
+            await refreshFriendsLocation(requestPermissionIfNeeded: false)
+        case .denied:
+            if currentUserIDProvider() != nil {
+                shouldShowLocationPermissionBanner = true
+                clearCachedViewerLocation(for: currentUserIDProvider())
+                applyViewerLocation(nil)
+            }
+        case .notDetermined:
+            await prepareFriendsLocationIfNeeded()
+        }
+    }
+
+    func requestFriendsLocationPermission() async {
+        locationAuthorizationStatus = locationRepository.authorizationStatus
+        guard locationAuthorizationStatus == .notDetermined else { return }
+        await refreshFriendsLocation(requestPermissionIfNeeded: true)
     }
 
     func loadIfNeeded(friendIDs: [String] = []) async {
@@ -64,6 +119,9 @@ final class CapriceFeedViewModel {
         friendProfiles: [UserProfile]?
     ) async {
         let friendIDs = Array(Set(friendIDs)).sorted()
+        if let loadedUserID, loadedUserID != currentUserIDProvider() {
+            applyViewerLocation(nil)
+        }
         requestedFriendIDs = friendIDs
         requestedFriendProfiles = friendProfiles
         let friendProfilesChanged = friendProfiles.map { $0 != loadedFriendProfiles } ?? false
@@ -139,7 +197,7 @@ final class CapriceFeedViewModel {
 
                     // Durante el refresco conserva la lista actual hasta completar la ronda.
                     guard !isRefreshingLoadedFeed || isComplete else { return }
-                    self.allItems = loadedItems
+                    self.allItems = self.addingDistances(to: loadedItems)
                     if isComplete {
                         self.loadedUserID = userID
                         self.loadedFriendIDs = friendIDs
@@ -237,5 +295,143 @@ final class CapriceFeedViewModel {
         visibleItemCount = 0
         pageLimit = 10
         shouldLoadNextPageWhenFeedCompletes = false
+    }
+
+    private func refreshFriendsLocation(requestPermissionIfNeeded: Bool) async {
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else { return }
+        guard !isRefreshingFriendsLocation else { return }
+        isRefreshingFriendsLocation = true
+        defer { isRefreshingFriendsLocation = false }
+
+        locationAuthorizationStatus = locationRepository.authorizationStatus
+        guard requestPermissionIfNeeded || locationAuthorizationStatus == .authorized else { return }
+        if viewerLocationUserID != userID {
+            applyViewerLocation(nil)
+        }
+
+        if locationAuthorizationStatus == .authorized,
+           viewerLocation == nil,
+           let cachedLocation = cachedViewerLocation(for: userID) {
+            applyViewerLocation(cachedLocation)
+        }
+
+        do {
+            let location = try await currentApproximateLocationWithRetry()
+            try Task.checkCancellation()
+            guard currentUserIDProvider() == userID else { return }
+
+            applyViewerLocation(location)
+            locationAuthorizationStatus = .authorized
+            shouldShowLocationPermissionBanner = false
+
+            let cellID = NearbyCellGrid.cellID(for: location)
+            saveViewerLocationCell(cellID, for: userID)
+            guard syncedLocationCells[userID] != cellID else { return }
+            do {
+                try await userProfileRepository.updateLocationCell(cellID, for: userID)
+                guard currentUserIDProvider() == userID else { return }
+                syncedLocationCells[userID] = cellID
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                let nsError = error as NSError
+                print("[FriendsLocation] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            }
+        } catch is CancellationError {
+            // A cancelled location request does not affect feed loading.
+        } catch DeviceLocationError.permissionDenied {
+            guard currentUserIDProvider() == userID else { return }
+            locationAuthorizationStatus = locationRepository.authorizationStatus
+            shouldShowLocationPermissionBanner = true
+            clearCachedViewerLocation(for: userID)
+            applyViewerLocation(nil)
+        } catch {
+            // Approximate distance is optional; a location failure must not fail the feed.
+            if locationRepository.authorizationStatus == .notDetermined,
+               promptedLocationUserID == userID {
+                promptedLocationUserID = nil
+            }
+        }
+    }
+
+    private func applyViewerLocation(_ location: ApproximateLocation?) {
+        viewerLocation = location
+        viewerLocationUserID = location == nil ? nil : currentUserIDProvider()
+        allItems = addingDistances(to: allItems)
+        items = Array(allItems.prefix(visibleItemCount))
+    }
+
+    private func cachedViewerLocation(for userID: String) -> ApproximateLocation? {
+        let defaults = UserDefaults.standard
+        let cellKey = "caprichometro.friendsLocationCell.\(userID)"
+        let timestampKey = "caprichometro.friendsLocationCell.savedAt.\(userID)"
+        guard let cellID = defaults.string(forKey: cellKey),
+              let savedAt = defaults.object(forKey: timestampKey) as? Date,
+              let location = NearbyCellGrid.centerLocation(for: cellID) else {
+            clearCachedViewerLocation(for: userID)
+            return nil
+        }
+        let age = Date().timeIntervalSince(savedAt)
+        guard age >= 0, age < cachedViewerLocationLifetime else {
+            clearCachedViewerLocation(for: userID)
+            return nil
+        }
+        return location
+    }
+
+    private func saveViewerLocationCell(_ cellID: String, for userID: String) {
+        let defaults = UserDefaults.standard
+        defaults.set(cellID, forKey: "caprichometro.friendsLocationCell.\(userID)")
+        defaults.set(Date(), forKey: "caprichometro.friendsLocationCell.savedAt.\(userID)")
+    }
+
+    private func clearCachedViewerLocation(for userID: String?) {
+        guard let userID, !userID.isEmpty else { return }
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: "caprichometro.friendsLocationCell.\(userID)")
+        defaults.removeObject(forKey: "caprichometro.friendsLocationCell.savedAt.\(userID)")
+    }
+
+    private func currentApproximateLocationWithRetry() async throws -> ApproximateLocation {
+        do {
+            return try await locationRepository.currentApproximateLocation()
+        } catch DeviceLocationError.locationUnavailable {
+            try await Task.sleep(nanoseconds: 750_000_000)
+            try Task.checkCancellation()
+            return try await locationRepository.currentApproximateLocation()
+        } catch DeviceLocationError.requestInProgress {
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try Task.checkCancellation()
+            return try await locationRepository.currentApproximateLocation()
+        } catch {
+            throw error
+        }
+    }
+
+    private func addingDistances(to items: [CapriceFeedItem]) -> [CapriceFeedItem] {
+        guard let viewerLocation else {
+            return items.map { item in
+                CapriceFeedItem(
+                    caprice: item.caprice,
+                    author: item.author,
+                    canOpenAuthorProfile: item.canOpenAuthorProfile,
+                    approximateDistanceMeters: nil
+                )
+            }
+        }
+        return items.map { item in
+            let cellID = item.caprice.effectiveDistanceCell(
+                authorLocationCell: item.author.locationCell
+            )
+            let distance = cellID.flatMap {
+                NearbyCellGrid.distanceInMeters(from: viewerLocation, toCellID: $0)
+            }
+            return CapriceFeedItem(
+                caprice: item.caprice,
+                author: item.author,
+                canOpenAuthorProfile: item.canOpenAuthorProfile,
+                approximateDistanceMeters: distance
+            )
+        }
     }
 }

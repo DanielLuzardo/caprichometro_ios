@@ -24,7 +24,8 @@ struct SaveCapriceUseCase {
         imageURL: String = "",
         price: Double? = nil,
         visibleToUserIDs selectedUserIDs: [String]? = nil,
-        nearbyCell: String? = nil
+        nearbyCell: String? = nil,
+        locationCell: String? = nil
     ) async throws -> Caprice {
         let visibilityList: [String]
         if let selectedUserIDs {
@@ -42,6 +43,7 @@ struct SaveCapriceUseCase {
             .setPrice(price)
             .setVisibleToUserIDs(visibilityList)
             .setNearbyCell(nearbyCell)
+            .setLocationCell(locationCell)
         let caprice = try builder.build()
         let documentID = try await repository.save(caprice)
         return try builder.setID(documentID).build()

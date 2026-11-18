@@ -72,7 +72,37 @@ final class CachedUserProfileRepository: UserProfileRepository {
         try await repository.updateBiography(biography, for: userID)
         if currentUserIDProvider() == session, revision == version {
             invalidate(userID)
-            if let cached { store(UserProfile(id: cached.id, username: cached.username, createdAt: cached.createdAt, bio: biography)) }
+            if let cached {
+                store(UserProfile(
+                    id: cached.id,
+                    username: cached.username,
+                    createdAt: cached.createdAt,
+                    bio: biography,
+                    locationCell: cached.locationCell
+                ))
+            }
+        }
+    }
+
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {
+        let normalizedCell = locationCell.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedCell.isEmpty else { return }
+        synchronizeSession()
+        let cached = entries[userID]?.profile
+        if cached?.locationCell == normalizedCell { return }
+        invalidate(userID)
+        let session = sessionUserID
+        let version = revision
+        try await repository.updateLocationCell(normalizedCell, for: userID)
+        guard currentUserIDProvider() == session, revision == version else { return }
+        if let cached {
+            store(UserProfile(
+                id: cached.id,
+                username: cached.username,
+                createdAt: cached.createdAt,
+                bio: cached.bio,
+                locationCell: normalizedCell
+            ))
         }
     }
 

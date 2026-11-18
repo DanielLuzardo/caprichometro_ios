@@ -16,10 +16,12 @@ struct CapriceFeedView: View {
     let onSearchFriends: () -> Void
     @State private var pollResultViewModel: FeedPollResultViewModel
     @Environment(FriendRequestsViewModel.self) private var friendships
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFriendID: String?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
     @State private var selectedFeed: FeedSelection = .friends
+    @State private var isLocationBannerDismissed = false
     @Environment(\.openURL) private var openURL
 
     init(
@@ -138,6 +140,12 @@ struct CapriceFeedView: View {
         GeometryReader { geometry in
             ScrollView {
                 LazyVStack(spacing: 14) {
+                    if selectedFeed == .friends,
+                       viewModel.shouldShowLocationPermissionBanner,
+                       !isLocationBannerDismissed {
+                        friendsLocationPermissionBanner
+                    }
+
                     if visibleItems.isEmpty {
                         Group {
                             if selectedFeed == .friends {
@@ -210,6 +218,9 @@ struct CapriceFeedView: View {
         .task(id: feedLoadID) {
             let loadID = feedLoadID
             guard loadID.hasLoadedFriends else { return }
+            Task { @MainActor in
+                await viewModel.refreshFriendsLocationOnForeground()
+            }
             await viewModel.loadIfNeeded(friends: loadID.friends)
         }
         .task(id: nearbyLoadID) {
@@ -220,6 +231,72 @@ struct CapriceFeedView: View {
                 friendIDs: loadID.friendIDs
             )
         }
+        .task {
+            await viewModel.refreshFriendsLocationOnForeground()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await viewModel.refreshFriendsLocationOnForeground() }
+        }
+        .onChange(of: selectedFeed) { _, feed in
+            guard feed == .friends else { return }
+            Task { await viewModel.refreshFriendsLocationOnForeground() }
+        }
+    }
+
+    private var friendsLocationPermissionBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "location.fill")
+                .foregroundStyle(Style.lime)
+                .frame(width: 34, height: 34)
+                .background(Style.closedBadge, in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Activa la ubicación aproximada")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.white)
+                Text("Verás a qué distancia están los caprichos de tus amigos.")
+                    .font(.caption)
+                    .foregroundStyle(Style.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                if viewModel.locationAuthorizationStatus == .denied {
+                    if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(settingsURL)
+                    }
+                } else {
+                    Task { await viewModel.requestFriendsLocationPermission() }
+                }
+            } label: {
+                Text(viewModel.locationAuthorizationStatus == .denied ? "Ajustes" : "Activar")
+                    .font(.caption.bold())
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(Style.lime, in: Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                isLocationBannerDismissed = true
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.bold())
+                    .foregroundStyle(Style.secondary)
+                    .frame(width: 24, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cerrar aviso de ubicación")
+        }
+        .padding(12)
+        .background(Style.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(Style.border, lineWidth: 1)
+        }
+        .accessibilityElement(children: .contain)
     }
 
     private var feedHeader: some View {
@@ -812,12 +889,12 @@ struct CapriceFeedView: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Abrir capricho")
 
-                    if selectedFeed == .nearby,
+                    if (selectedFeed == .nearby || selectedFeed == .friends),
                        let distance = item.approximateDistanceMeters {
                         HStack(spacing: 4) {
                             Image(systemName: "location.fill")
                                 .accessibilityHidden(true)
-                            Text(approximateDistanceLabel(distance))
+                            Text(NearbyCellGrid.approximateDistanceLabel(distance))
                         }
                         .font(.caption2)
                         .foregroundStyle(Style.secondary)
@@ -865,12 +942,6 @@ struct CapriceFeedView: View {
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-    }
-
-    private func approximateDistanceLabel(_ meters: Double) -> String {
-        guard meters >= 2_500 else { return "En tu zona" }
-        let approximateKilometers = max(5, Int((meters / 5_000).rounded()) * 5)
-        return "Aprox. \(approximateKilometers) km"
     }
 
     private func photoButton(_ item: CapriceFeedItem) -> some View {

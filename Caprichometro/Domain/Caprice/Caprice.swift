@@ -19,6 +19,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let imageURL: String
     let visibleToUserIDs: [String]
     let nearbyCell: String?
+    let locationCell: String?
     let finalDecision: Int?
     let finalDecisionAt: Int64?
 
@@ -34,6 +35,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         imageURL: String = "",
         visibleToUserIDs: [String] = [],
         nearbyCell: String? = nil,
+        locationCell: String? = nil,
         finalDecision: Int? = nil,
         finalDecisionAt: Int64? = nil
     ) {
@@ -48,12 +50,19 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.imageURL = imageURL
         self.visibleToUserIDs = visibleToUserIDs
         self.nearbyCell = nearbyCell
+        self.locationCell = locationCell
         self.finalDecision = finalDecision
         self.finalDecisionAt = finalDecisionAt
     }
 
     var expirationTimestamp: Int64 {
         timestamp + 5 * 60 * 1_000
+    }
+
+    func effectiveDistanceCell(authorLocationCell: String? = nil) -> String? {
+        [locationCell, nearbyCell, authorLocationCell]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
     }
 
     func isVisible(to viewerUserID: String) -> Bool {
@@ -79,6 +88,7 @@ extension Caprice {
         private var imageURL = ""
         private var visibleToUserIDs: [String] = []
         private var nearbyCell: String?
+        private var locationCell: String?
         private var timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
 
         @discardableResult
@@ -137,6 +147,12 @@ extension Caprice {
         }
 
         @discardableResult
+        func setLocationCell(_ locationCell: String?) -> Builder {
+            self.locationCell = locationCell
+            return self
+        }
+
+        @discardableResult
         func setTimestamp(_ timestamp: Int64) -> Builder {
             self.timestamp = timestamp
             return self
@@ -152,7 +168,8 @@ extension Caprice {
                 timestamp: timestamp,
                 imageURL: imageURL,
                 visibleToUserIDs: visibleToUserIDs,
-                nearbyCell: nearbyCell
+                nearbyCell: nearbyCell,
+                locationCell: locationCell
             )
         }
     }

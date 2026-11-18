@@ -16,6 +16,19 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
     private let cachedLocationMaximumAge: TimeInterval = 10 * 60
     private let maximumAcceptedAccuracy: CLLocationAccuracy = 20_000
 
+    var authorizationStatus: DeviceLocationAuthorizationStatus {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            .authorized
+        case .notDetermined:
+            .notDetermined
+        case .denied, .restricted:
+            .denied
+        @unknown default:
+            .denied
+        }
+    }
+
     override init() {
         super.init()
         manager.delegate = self

@@ -454,6 +454,7 @@ struct ProfileView: View {
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }

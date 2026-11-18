@@ -169,7 +169,8 @@ final class ProfileViewModel {
                 id: currentProfile.id,
                 username: currentProfile.username,
                 createdAt: currentProfile.createdAt,
-                bio: biography
+                bio: biography,
+                locationCell: currentProfile.locationCell
             )
             return true
         } catch is CancellationError {

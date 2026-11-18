@@ -14,7 +14,8 @@ enum CapriceComposition {
 
     static func makeApproximatePlaceNameViewModel() -> ApproximatePlaceNameViewModel {
         ApproximatePlaceNameViewModel(
-            useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository)
+            useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository),
+            locationRepository: CoreLocationLocationRepository()
         )
     }
 
@@ -117,12 +118,14 @@ enum CapriceComposition {
             )
         )
 
+        let locationRepository = CoreLocationLocationRepository()
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
             friendshipRepository: FirestoreFriendshipRepository(),
-            userProfileRepository: CachedUserProfileRepository(
-                repository: FirestoreUserProfileRepository(),
-                currentUserIDProvider: { auth.currentUser?.uid }
-            )
+            userProfileRepository: profileRepository
         )
 
         let getFriendsCapricesUseCase = GetFriendsCapricesUseCase(
@@ -133,6 +136,8 @@ enum CapriceComposition {
 
         return CapriceFeedViewModel(
             getFriendsCapricesUseCase: getFriendsCapricesUseCase,
+            locationRepository: locationRepository,
+            userProfileRepository: profileRepository,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }

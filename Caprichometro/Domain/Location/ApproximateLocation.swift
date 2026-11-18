@@ -21,9 +21,20 @@ enum DeviceLocationError: Error, Equatable {
     case invalidLocation
 }
 
+enum DeviceLocationAuthorizationStatus: Equatable {
+    case notDetermined
+    case authorized
+    case denied
+}
+
 @MainActor
 protocol DeviceLocationRepository: AnyObject {
+    var authorizationStatus: DeviceLocationAuthorizationStatus { get }
     func currentApproximateLocation() async throws -> ApproximateLocation
+}
+
+extension DeviceLocationRepository {
+    var authorizationStatus: DeviceLocationAuthorizationStatus { .notDetermined }
 }
 
 @MainActor

@@ -8,8 +8,8 @@ struct GetApproximatePlaceNameUseCase {
         self.repository = repository
     }
 
-    func execute(nearbyCell: String) async throws -> String? {
-        guard let approximateLocation = NearbyCellGrid.centerLocation(for: nearbyCell) else {
+    func execute(cellID: String) async throws -> String? {
+        guard let approximateLocation = NearbyCellGrid.centerLocation(for: cellID) else {
             return nil
         }
         return try await repository.placeName(for: approximateLocation)

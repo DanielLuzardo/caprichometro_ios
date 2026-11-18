@@ -41,7 +41,23 @@ final class FeedTestProfileRepository: UserProfileRepository {
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }
     func updateBiography(_ biography: String, for userID: String) async throws {
         guard let profile = profiles[userID] else { return }
-        profiles[userID] = UserProfile(id: profile.id, username: profile.username, createdAt: profile.createdAt, bio: biography)
+        profiles[userID] = UserProfile(
+            id: profile.id,
+            username: profile.username,
+            createdAt: profile.createdAt,
+            bio: biography,
+            locationCell: profile.locationCell
+        )
+    }
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {
+        guard let profile = profiles[userID] else { return }
+        profiles[userID] = UserProfile(
+            id: profile.id,
+            username: profile.username,
+            createdAt: profile.createdAt,
+            bio: profile.bio,
+            locationCell: locationCell
+        )
     }
 }
 
@@ -119,10 +135,23 @@ struct FeedFixture {
     }
 
     func viewModel() -> CapriceFeedViewModel {
-        CapriceFeedViewModel(getFriendsCapricesUseCase: useCase(), currentUserIDProvider: { session.userID })
+        CapriceFeedViewModel(
+            getFriendsCapricesUseCase: useCase(),
+            locationRepository: FeedTestLocationRepository(),
+            userProfileRepository: profiles,
+            currentUserIDProvider: { session.userID }
+        )
     }
 
     static func caprice(id: String = "caprice-1", authorID: String = "friend-1", timestamp: Int64 = 1) -> Caprice {
         Caprice(id: id, userID: authorID, type: "Compra", question: "¿Me compro zapatos?", answer1: "Sí", answer2: "No", timestamp: timestamp)
+    }
+}
+
+@MainActor
+final class FeedTestLocationRepository: DeviceLocationRepository {
+    var authorizationStatus: DeviceLocationAuthorizationStatus = .notDetermined
+    func currentApproximateLocation() async throws -> ApproximateLocation {
+        throw DeviceLocationError.permissionDenied
     }
 }

@@ -77,8 +77,20 @@ struct ActivePollView: View {
         Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000)
     }
 
+    private var effectiveLocationCell: String? {
+        let authorLocationCell = friendships?.friends.first { $0.id == caprice.userID }?.locationCell
+        return caprice.effectiveDistanceCell(authorLocationCell: authorLocationCell)
+    }
+
     private var approximatePlaceLabel: String? {
-        guard let nearbyCell = caprice.nearbyCell, !nearbyCell.isEmpty else { return nil }
+        guard effectiveLocationCell != nil else { return nil }
+        if let distance = placeNameViewModel.approximateDistanceMeters {
+            let distanceLabel = NearbyCellGrid.approximateDistanceLabel(distance)
+            if let placeName = placeNameViewModel.placeName {
+                return "\(distanceLabel) · \(placeName)"
+            }
+            return distanceLabel
+        }
         if let placeName = placeNameViewModel.placeName {
             return "Zona aproximada · \(placeName)"
         }
@@ -146,8 +158,12 @@ struct ActivePollView: View {
             }
             await viewModel.observeVotes()
         }
-        .task(id: caprice.nearbyCell) {
-            await placeNameViewModel.load(nearbyCell: caprice.nearbyCell)
+        .task(id: effectiveLocationCell) {
+            await placeNameViewModel.load(cellID: effectiveLocationCell)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await placeNameViewModel.load(cellID: effectiveLocationCell) }
         }
         .task(id: requestedOption) {
             guard let requestedOption else { return }

@@ -290,6 +290,9 @@ struct CreateCapriceView: View {
         }
         .navigationTitle("Antes de lanzarlo")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await viewModel.preparePrivateLocationIfAuthorized()
+        }
         .toolbarBackground(Palette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .navigationDestination(

@@ -27,6 +27,7 @@ final class CreateCapriceViewModel {
     private(set) var isPreparingNearbyLocation = false
     private(set) var nearbyLocationErrorMessage: String?
     private(set) var nearbyCell: String?
+    private(set) var locationCell: String?
 
     @ObservationIgnored private var imageSelectionVersion = 0
     private(set) var successMessage: String?
@@ -109,7 +110,9 @@ final class CreateCapriceViewModel {
         do {
             let location = try await locationRepository.currentApproximateLocation()
             try Task.checkCancellation()
-            nearbyCell = NearbyCellGrid.cellID(for: location)
+            let cellID = NearbyCellGrid.cellID(for: location)
+            nearbyCell = cellID
+            locationCell = cellID
             isNearbyDiscoveryEnabled = true
         } catch DeviceLocationError.permissionDenied {
             guard !Task.isCancelled else { return }
@@ -117,6 +120,21 @@ final class CreateCapriceViewModel {
         } catch {
             guard !Task.isCancelled else { return }
             nearbyLocationErrorMessage = "No se pudo obtener tu ubicación aproximada. Inténtalo de nuevo."
+        }
+    }
+
+    func preparePrivateLocationIfAuthorized() async {
+        guard locationCell == nil,
+              locationRepository?.authorizationStatus == .authorized,
+              let locationRepository else { return }
+        do {
+            let location = try await locationRepository.currentApproximateLocation()
+            try Task.checkCancellation()
+            locationCell = NearbyCellGrid.cellID(for: location)
+        } catch is CancellationError {
+            // La preparación privada no debe bloquear el formulario.
+        } catch {
+            // Amigos puede usar users/{uid}.locationCell como respaldo.
         }
     }
 
@@ -193,7 +211,8 @@ final class CreateCapriceViewModel {
                 imageURL: imageURL,
                 price: parsedPrice,
                 visibleToUserIDs: visibleToUserIDs,
-                nearbyCell: isNearbyDiscoveryEnabled ? nearbyCell : nil
+                nearbyCell: isNearbyDiscoveryEnabled ? nearbyCell : nil,
+                locationCell: locationCell ?? nearbyCell
             )
 
             createdCaprice = caprice

@@ -34,6 +34,9 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             "createdAt": profile.createdAt
         ]
         if !profile.bio.isEmpty { newProfileData["bio"] = profile.bio }
+        if let locationCell = profile.locationCell {
+            newProfileData["locationCell"] = locationCell
+        }
         let profileData = newProfileData
 
         do {
@@ -129,7 +132,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             id: userID,
             username: storedUsername,
             createdAt: createdAt.dateValue(),
-            bio: profileData["bio"] as? String ?? ""
+            bio: profileData["bio"] as? String ?? "",
+            locationCell: profileData["locationCell"] as? String
         )
     }
     func updateBiography(_ biography: String, for userID: String) async throws {
@@ -139,6 +143,16 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         // updateData no recrea un perfil eliminado ni modifica username/createdAt.
         try await database.collection("users").document(userID)
             .updateData(["bio": biography])
+    }
+
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let normalizedCell = locationCell.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedCell.isEmpty else { return }
+        try await database.collection("users").document(userID)
+            .updateData(["locationCell": normalizedCell])
     }
 
     func deleteProfile(for userID: String) async throws {
@@ -189,7 +203,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             id: snapshot.documentID,
             username: username,
             createdAt: createdAt.dateValue(),
-            bio: data["bio"] as? String ?? ""
+            bio: data["bio"] as? String ?? "",
+            locationCell: data["locationCell"] as? String
         )
     }
 }
