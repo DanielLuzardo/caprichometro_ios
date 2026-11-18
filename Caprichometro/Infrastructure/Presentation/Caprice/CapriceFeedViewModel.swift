@@ -212,7 +212,7 @@ final class CapriceFeedViewModel {
                         loadedItems.count,
                         max(self.visibleItemCount, min(5, loadedItems.count))
                     )
-                    self.items = Array(loadedItems.prefix(self.visibleItemCount))
+                    self.items = Array(self.allItems.prefix(self.visibleItemCount))
                     self.revealItems(for: currentVersion)
                 }
 
