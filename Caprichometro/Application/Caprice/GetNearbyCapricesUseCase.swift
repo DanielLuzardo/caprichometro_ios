@@ -121,7 +121,7 @@ struct GetNearbyCapricesUseCase {
             return CapriceFeedItem(
                 caprice: candidate.caprice,
                 author: author,
-                canOpenAuthorProfile: false,
+                canOpenAuthorProfile: true,
                 approximateDistanceMeters: candidate.distanceMeters
             )
         }
@@ -228,7 +228,7 @@ struct GetNearbyCapricesUseCase {
             return CapriceFeedItem(
                 caprice: candidate.caprice,
                 author: author,
-                canOpenAuthorProfile: false,
+                canOpenAuthorProfile: true,
                 approximateDistanceMeters: candidate.distanceMeters
             )
         }

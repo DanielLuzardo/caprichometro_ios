@@ -18,6 +18,7 @@ struct CapriceFeedView: View {
     @Environment(FriendRequestsViewModel.self) private var friendships
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFriendID: String?
+    @State private var selectedGeneralAuthor: UserProfile?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
     @State private var selectedFeed: FeedSelection = .friends
@@ -203,6 +204,12 @@ struct CapriceFeedView: View {
         .navigationDestination(item: $selectedFriendID) { userID in
             FriendProfileView(userID: userID)
                 .id(userID)
+        }
+        .sheet(item: $selectedGeneralAuthor) { author in
+            GeneralAuthorProfileSheet(profile: author)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(ProfileStyle.background)
         }
         .navigationDestination(item: $selectedPoll) { route in
             ActivePollView(
@@ -853,7 +860,7 @@ struct CapriceFeedView: View {
             HStack(spacing: 10) {
                 if item.canOpenAuthorProfile {
                     Button {
-                        selectedFriendID = item.author.id
+                        openAuthorProfile(item.author)
                     } label: {
                         nearbyAuthorAvatar(item.author)
                     }
@@ -866,7 +873,7 @@ struct CapriceFeedView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     if item.canOpenAuthorProfile {
                         Button {
-                            selectedFriendID = item.author.id
+                            openAuthorProfile(item.author)
                         } label: {
                             authorUsername(item.author.username)
                         }
@@ -923,6 +930,19 @@ struct CapriceFeedView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Abrir capricho")
+        }
+    }
+
+    private func openAuthorProfile(_ author: UserProfile) {
+        guard selectedFeed == .nearby else {
+            selectedFriendID = author.id
+            return
+        }
+
+        if friendships.friends.contains(where: { $0.id == author.id }) {
+            selectedFriendID = author.id
+        } else {
+            selectedGeneralAuthor = author
         }
     }
 
