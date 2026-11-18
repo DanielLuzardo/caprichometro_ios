@@ -39,6 +39,7 @@ final class NearbyCapriceFeedViewModel {
             return
         }
 
+        // Changes such as blocking a friend invalidate the cached feed.
         let currentFriendIDs = Set(friendIDs)
         if hasLoadedFeed,
            loadedUserID == userID,
@@ -95,10 +96,8 @@ final class NearbyCapriceFeedViewModel {
         }
 
         do {
-            try await getNearbyCapricesUseCase.observeCandidates(
-                userID: userID,
-                excludedAuthorIDs: currentFriendIDs
-            ) { [weak self] loadedCandidates, isFromCache, isComplete in
+            try await getNearbyCapricesUseCase.observeCandidates(userID: userID) {
+                [weak self] loadedCandidates, isFromCache, isComplete in
                 guard let self, currentVersion == self.loadVersion else { return }
 
                 // En un refresco manual conserva la página visible hasta recibir el lote final.
