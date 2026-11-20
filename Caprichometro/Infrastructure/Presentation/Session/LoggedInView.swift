@@ -6,6 +6,7 @@ struct LoggedInView: View {
     private enum MainTab: Hashable { case home, create, profile }
     @State private var selectedTab = MainTab.home
     @State private var showsFeedFriendsSearch = false
+    @State private var profilePath = NavigationPath()
 
     init(onSignOut: @escaping () -> Void = {}) {
         self.onSignOut = onSignOut
@@ -33,6 +34,23 @@ struct LoggedInView: View {
         )
     }
 
+    @State private var ownCapriceViewModel = CapriceComposition.makeOwnActiveCapriceViewModel()
+    @State private var ownCapriceRetryVersion = 0
+
+    private struct OwnObservationID: Equatable {
+        let userID: String?
+        let isInBackground: Bool
+        let retryVersion: Int
+    }
+
+    private var ownObservationID: OwnObservationID {
+        OwnObservationID(
+            userID: ownCapriceViewModel.currentUserID,
+            isInBackground: scenePhase == .background,
+            retryVersion: ownCapriceRetryVersion
+        )
+    }
+
     @State private var viewModel = CapriceComposition.makeViewModel()
 
     @State private var feedViewModel =
@@ -54,7 +72,13 @@ struct LoggedInView: View {
                 CapriceFeedView(
                     viewModel: feedViewModel,
                     nearbyViewModel: nearbyFeedViewModel,
-                    onSearchFriends: { showsFeedFriendsSearch = true }
+                    onSearchFriends: { showsFeedFriendsSearch = true },
+                    ownCapriceViewModel: ownCapriceViewModel,
+                    onOpenProfile: {
+                        profilePath = NavigationPath()
+                        selectedTab = .profile
+                    },
+                    onRetryOwnCaprice: { ownCapriceRetryVersion += 1 }
                 )
                 .navigationDestination(isPresented: $showsFeedFriendsSearch) {
                     SearchUserView(viewModel: searchViewModel)
@@ -83,7 +107,7 @@ struct LoggedInView: View {
             }
             .tag(MainTab.create)
 
-            NavigationStack {
+            NavigationStack(path: $profilePath) {
                 ProfileView(
                     viewModel: profileViewModel,
                     settingsViewModel: profileSettingsViewModel,
@@ -101,6 +125,16 @@ struct LoggedInView: View {
             bottomNavigationBar
         }
         .preferredColorScheme(.dark)
+        .task(id: ownObservationID) {
+            guard !ownObservationID.isInBackground else { return }
+            await ownCapriceViewModel.observe()
+        }
+        .task(id: ownCapriceViewModel.activeCaprice) {
+            await ownCapriceViewModel.waitForExpiration()
+        }
+        .onChange(of: viewModel.createdCaprice) { _, caprice in
+            if let caprice { ownCapriceViewModel.recordCreatedCaprice(caprice) }
+        }
         .safeAreaInset(edge: .top) {
             if let message = notificationsViewModel.errorMessage {
                 HStack {

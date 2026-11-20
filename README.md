@@ -4,6 +4,8 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Cabecera de Inicio con foto de perfil real y título Caprichómetro centrado. Un contorno lima indica tu capricho más reciente aún abierto; al pulsar lo recupera y abre, y al terminar los cinco minutos desaparece. Sin capricho activo, el avatar abre tu perfil. La escucha se recupera al volver a la app.
+
 - Creación con Chain of Responsibility y `Caprice.Builder`, siguiendo los patrones de Android. La pantalla y el guardado reutilizan las reglas de dominio: pregunta de seis caracteres, respuestas no vacías y diferentes. El Builder conserva foto, fecha original e ID devuelto por Firestore; 15 tests nuevos verifican estos recorridos.
 
 - Carga optimizada como Android: consulta simple por `userId` y orden local, hasta cuatro consultas de caprichos concurrentes, caché de perfiles del feed durante 60 segundos y reutilización al volver a Inicio. El refresco manual vuelve a consultar y los cambios de cuenta/amigos invalidan el feed.

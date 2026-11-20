@@ -14,6 +14,9 @@ struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
     let nearbyViewModel: NearbyCapriceFeedViewModel
     let onSearchFriends: () -> Void
+    let ownCapriceViewModel: OwnActiveCapriceViewModel
+    let onOpenProfile: () -> Void
+    let onRetryOwnCaprice: () -> Void
     @State private var pollResultViewModel: FeedPollResultViewModel
     @Environment(FriendRequestsViewModel.self) private var friendships
     @Environment(\.scenePhase) private var scenePhase
@@ -28,11 +31,17 @@ struct CapriceFeedView: View {
     init(
         viewModel: CapriceFeedViewModel,
         nearbyViewModel: NearbyCapriceFeedViewModel,
-        onSearchFriends: @escaping () -> Void
+        onSearchFriends: @escaping () -> Void,
+        ownCapriceViewModel: OwnActiveCapriceViewModel,
+        onOpenProfile: @escaping () -> Void,
+        onRetryOwnCaprice: @escaping () -> Void
     ) {
         self.viewModel = viewModel
         self.nearbyViewModel = nearbyViewModel
         self.onSearchFriends = onSearchFriends
+        self.ownCapriceViewModel = ownCapriceViewModel
+        self.onOpenProfile = onOpenProfile
+        self.onRetryOwnCaprice = onRetryOwnCaprice
         _pollResultViewModel = State(
             initialValue: CapriceComposition.makeFeedPollResultViewModel()
         )
@@ -109,7 +118,7 @@ struct CapriceFeedView: View {
 
     private struct PollRoute: Hashable {
         let caprice: Caprice
-        let authorUsername: String
+        let authorUsername: String?
     }
 
     private struct PhotoRoute: Identifiable {
@@ -308,48 +317,44 @@ struct CapriceFeedView: View {
 
     private var feedHeader: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Inicio")
-                        .font(.system(size: 26, weight: .heavy))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(selectedFeed == .friends
-                         ? "Las dudas recientes de tus amigos"
-                         : "Caprichos compartidos, de más cerca a más lejos")
-                        .font(.footnote)
-                        .foregroundStyle(Style.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                OwnCapriceAvatarButton(
+                    viewModel: ownCapriceViewModel,
+                    onOpenCaprice: { caprice in
+                        selectedPoll = PollRoute(
+                            caprice: caprice,
+                            authorUsername: nil
+                        )
+                    },
+                    onOpenProfile: onOpenProfile
+                )
+                .frame(width: 46)
 
-                Button {
-                    refreshFeed()
-                } label: {
-                    Group {
-                        if isFeedLoading {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 20))
-                        }
-                    }
-                    .foregroundStyle(Style.lime)
-                    .frame(width: 40, height: 40)
-                    .background(Style.card, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(Style.border, lineWidth: 1)
-                    }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(isFeedLoading)
-                .accessibilityLabel("Actualizar feed")
+                Text("Caprichómetro")
+                    .font(.system(size: 22, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
 
                 friendsButton
+                    .frame(width: 46)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 18)
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 12)
+
+            if let message = ownCapriceViewModel.errorMessage {
+                HStack(spacing: 8) {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(Style.secondary)
+                    Button("Reintentar", action: onRetryOwnCaprice)
+                        .font(.caption.bold())
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
 
             feedSelector
                 .padding(.horizontal, 20)

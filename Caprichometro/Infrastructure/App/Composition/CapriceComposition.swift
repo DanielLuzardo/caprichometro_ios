@@ -33,6 +33,16 @@ enum CapriceComposition {
         )
     }
 
+    static func makeOwnActiveCapriceViewModel() -> OwnActiveCapriceViewModel {
+        OwnActiveCapriceViewModel(
+            observeUseCase: ObserveOwnActiveCapriceUseCase(
+                repository: FirestoreOwnCapriceObservationRepository(database: Firestore.firestore())
+            ),
+            getProfileUseCase: GetUserProfileUseCase(repository: FirestoreUserProfileRepository()),
+            currentUserIDProvider: { Auth.auth().currentUser?.uid }
+        )
+    }
+
     static func makeViewModel() -> CreateCapriceViewModel {
         let auth = Auth.auth()
         let database = Firestore.firestore()
