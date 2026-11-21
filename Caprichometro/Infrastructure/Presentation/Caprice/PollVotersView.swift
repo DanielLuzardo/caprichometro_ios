@@ -277,7 +277,7 @@ private struct PollVotersSheet: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        Section("Votaron A (\(optionAVoters.count))") {
+                        Section("Votaron «\(answer1)» (\(optionAVoters.count))") {
                             if optionAVoters.isEmpty {
                                 emptyOptionRow
                             } else {
@@ -287,7 +287,7 @@ private struct PollVotersSheet: View {
                             }
                         }
 
-                        Section("Votaron B (\(optionBVoters.count))") {
+                        Section("Votaron «\(answer2)» (\(optionBVoters.count))") {
                             if optionBVoters.isEmpty {
                                 emptyOptionRow
                             } else {
@@ -341,11 +341,6 @@ private struct PollVotersSheet: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            Text(voter.vote.option == 1 ? "A" : "B")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.black)
-                .frame(width: 26, height: 26)
-                .background(ProfileStyle.lime, in: Circle())
         }
         .padding(.vertical, 5)
         .listRowBackground(ProfileStyle.surface)

@@ -293,7 +293,6 @@ struct ActivePollView: View {
     private func option(_ title: String, number: Int, state: PollState?, at date: Date) -> some View {
         let summary = canAccessVotes && state?.allowsPercentages == true ? state?.summary : nil
         return PollOptionCard(
-            label: number == 1 ? "A" : "B",
             text: title,
             percentage: summary?.percentage(for: number),
             voteCount: summary?.count(for: number),

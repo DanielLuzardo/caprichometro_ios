@@ -37,41 +37,34 @@ struct ResultView: View {
                             .padding(.vertical, 6)
                             .background(Color(white: 0.1), in: Capsule())
 
-                        if let verdict {
-                            VStack(spacing: 8) {
-                                Text(headline(for: verdict))
-                                    .font(.system(size: 30, weight: .bold))
-                                    .foregroundStyle(lime)
-                                Text(subtitle(for: verdict))
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(secondary)
-                            }
+                        Text(caprice.question)
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
-                        } else if viewModel.votesErrorMessage == nil {
+
+                        if verdict == nil && viewModel.votesErrorMessage == nil {
                             ProgressView("Cargando el veredicto…").tint(lime)
+                        }
+
+                        if caprice.imageURL.isEmpty,
+                           !viewModel.isAuthor,
+                           let finalDecision = viewModel.finalDecision {
+                            finalDecisionSummary(finalDecision)
                         }
 
                         questionCard
 
                         if let verdict {
-                            VStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: 12) {
                                 resultOption(caprice.answer1, number: 1, verdict: verdict)
                                 resultOption(caprice.answer2, number: 2, verdict: verdict)
                             }
-                            VStack(spacing: 12) {
-                                Text(verdict.summary.totalCount == 0
-                                    ? "Ningún amigo votó durante el tiempo de la encuesta"
-                                    : verdict.summary.totalCount == 1
-                                        ? "1 amigo ha opinado"
-                                        : "\(verdict.summary.totalCount) amigos han opinado")
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(secondary)
-                                PollVotersButton(
-                                    votes: viewModel.votes,
-                                    answer1: caprice.answer1,
-                                    answer2: caprice.answer2
-                                )
-                            }
+                            .frame(maxWidth: 340)
+                            PollVotersButton(
+                                votes: viewModel.votes,
+                                answer1: caprice.answer1,
+                                answer2: caprice.answer2
+                            )
 
                             if viewModel.isAuthor {
                                 if verdict.summary.totalCount > 0 {
@@ -82,8 +75,6 @@ struct ResultView: View {
                                         .foregroundStyle(secondary)
                                         .multilineTextAlignment(.center)
                                 }
-                            } else if let finalDecision = viewModel.finalDecision {
-                                finalDecisionSummary(finalDecision)
                             }
                         }
 
@@ -118,20 +109,6 @@ struct ResultView: View {
             }
         }
         .background(background.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: onClose) {
-                Text("Volver con mis amigos")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
-            }
-            .buttonStyle(.plain)
-            .padding(16)
-            .padding(.bottom, 45)
-            .background(background)
-        }
         .preferredColorScheme(.dark)
     }
 
@@ -174,29 +151,46 @@ struct ResultView: View {
         VStack(spacing: 12) {
             if !caprice.imageURL.isEmpty {
                 Button(action: onOpenPhoto) {
-                    CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
-                        .frame(height: 260)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    ZStack(alignment: .topLeading) {
+                        CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 320)
+                            .clipped()
+
+                        if !viewModel.isAuthor, let finalDecision = viewModel.finalDecision {
+                            finalDecisionOverlay(finalDecision)
+                                .padding(12)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Ampliar foto del capricho")
             }
-            Text(caprice.type)
-                .font(.system(size: 12, weight: .bold))
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color(white: 0.12), in: Capsule())
-            Text(caprice.question)
-                .font(.system(size: 22, weight: .semibold))
-                .multilineTextAlignment(.center)
-            if let price = caprice.price {
-                CapricePriceLabel(price: price)
-            }
-            if let approximateLocationDescription {
-                Label(approximateLocationDescription, systemImage: "mappin.and.ellipse")
+            HStack(spacing: 8) {
+                Text(caprice.type)
+                    .font(.system(size: 12, weight: .bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color(white: 0.12), in: Capsule())
+
+                if let approximateLocationDescription {
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin.and.ellipse")
+                        Text(approximateLocationDescription)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(secondary)
-                    .multilineTextAlignment(.center)
+                    .layoutPriority(-1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+
+            if let price = caprice.price {
+                CapricePriceLabel(price: price)
             }
         }
         .foregroundStyle(.white)
@@ -233,11 +227,6 @@ struct ResultView: View {
             Task { await viewModel.confirmFinalDecision(option: option) }
         } label: {
             HStack(spacing: 12) {
-                Text(option == 1 ? "A" : "B")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(isSelected ? .black : lime)
-                    .frame(width: 30, height: 30)
-                    .background(isSelected ? lime : Color(white: 0.16), in: Circle())
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
@@ -264,43 +253,81 @@ struct ResultView: View {
     }
 
     private func finalDecisionSummary(_ option: Int) -> some View {
+        finalDecisionLabel(option)
+            .padding(14)
+            .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func finalDecisionOverlay(_ option: Int) -> some View {
+        finalDecisionLabel(option)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func finalDecisionLabel(_ option: Int) -> some View {
         Label(
             "El autor decidió finalmente: «\(option == 1 ? caprice.answer1 : caprice.answer2)»",
             systemImage: "checkmark.seal.fill"
         )
         .font(.system(size: 14, weight: .semibold))
         .foregroundStyle(lime)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(14)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 14))
+        .multilineTextAlignment(.leading)
     }
 
     private func resultOption(_ text: String, number: Int, verdict: VerdictResult) -> some View {
-        PollOptionCard(
-            label: number == 1 ? "A" : "B", text: text,
-            percentage: verdict.summary.percentage(for: number), voteCount: verdict.summary.count(for: number),
-            isSelected: false, isWinner: verdict.winningOption == number,
-            canVote: false, action: {}
-        )
+        let percentage = verdict.summary.percentage(for: number)
+        let fraction = min(1, max(0, percentage / 100))
+        let isWinner = verdict.winningOption == number
+        let cardBackground = Color(red: 26 / 255, green: 26 / 255, blue: 29 / 255)
+        let border = Color(red: 44 / 255, green: 44 / 255, blue: 48 / 255)
+
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                if isWinner {
+                    Text("🏆 GANADOR")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(lime)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+
+                Text("\(Int(percentage))%")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(percentage > 0 || isWinner ? lime : secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            Text(text)
+                .font(.system(size: 14, weight: isWinner ? .bold : .semibold))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background {
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    cardBackground
+                    lime.opacity(isWinner ? 0.32 : 0.22)
+                        .frame(width: geometry.size.width * fraction)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isWinner ? lime : (fraction > 0 ? lime.opacity(0.45) : border), lineWidth: isWinner ? 2 : 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(text)
+        .accessibilityValue("\(verdict.summary.count(for: number)) votos, \(Int(percentage)) por ciento\(isWinner ? ", opción ganadora" : "")")
     }
 
-    private func headline(for verdict: VerdictResult) -> String {
-        switch verdict.outcome {
-        case .winner: "¡Tus amigos han hablado!"
-        case .tie: "¡Empate técnico (50/50)!"
-        case .noVotes: "Sin respuestas"
-        }
-    }
-
-    private func subtitle(for verdict: VerdictResult) -> String {
-        switch verdict.outcome {
-        case let .winner(option):
-            "Ganó «\(option == 1 ? caprice.answer1 : caprice.answer2)» con un \(Int(verdict.summary.percentage(for: option)))% de los votos."
-        case .tie:
-            "Tus amigos están divididos. ¡Sigue tu intuición!"
-        case .noVotes:
-            "Tus amigos te han dejado con la duda."
-        }
-    }
 }
