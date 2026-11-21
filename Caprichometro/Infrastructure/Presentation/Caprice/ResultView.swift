@@ -21,7 +21,7 @@ struct ResultView: View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 18) {
                     if !hasAccess {
                         ContentUnavailableView(
                             "Capricho no disponible",
@@ -29,6 +29,16 @@ struct ResultView: View {
                             description: Text("Ya no tienes acceso a los votos de este capricho.")
                         )
                     } else {
+                        authorHeader
+
+                        Text(caprice.question)
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        questionCard
+
                         Text("VOTACIÓN CERRADA")
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1)
@@ -36,11 +46,6 @@ struct ResultView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 6)
                             .background(Color(white: 0.1), in: Capsule())
-
-                        Text(caprice.question)
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
 
                         if verdict == nil && viewModel.votesErrorMessage == nil {
                             ProgressView("Cargando el veredicto…").tint(lime)
@@ -51,8 +56,6 @@ struct ResultView: View {
                            let finalDecision = viewModel.finalDecision {
                             finalDecisionSummary(finalDecision)
                         }
-
-                        questionCard
 
                         if let verdict {
                             HStack(alignment: .top, spacing: 12) {
@@ -118,22 +121,9 @@ struct ResultView: View {
                 Image(systemName: "arrow.left").font(.system(size: 22)).frame(width: 44, height: 44)
             }
             .accessibilityLabel("Volver")
-            if canOpenAuthorProfile {
-                Button(action: onOpenAuthorProfile) { headerTitle }
-                    .accessibilityLabel("Ver perfil de @\(authorUsername ?? "autor")")
-            } else {
-                headerTitle
-            }
-            Button(action: onOpenAuthorProfile) {
-                Text(String((authorUsername ?? caprice.userID).prefix(1)).uppercased())
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 32, height: 32)
-                    .background(lime, in: Circle())
-                    .frame(width: 44, height: 44)
-            }
-            .disabled(!canOpenAuthorProfile)
-            .accessibilityLabel("Perfil del autor")
+            headerTitle
+            Color.clear.frame(width: 44, height: 44)
+                .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
@@ -147,8 +137,74 @@ struct ResultView: View {
             .frame(maxWidth: .infinity)
     }
 
+    private var authorHeader: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpenAuthorProfile) {
+                UserAvatarView(
+                    userID: caprice.userID,
+                    username: authorUsername ?? "Tú",
+                    photoURL: "",
+                    size: 42
+                )
+                .overlay {
+                    Circle().strokeBorder(Color(white: 0.08), lineWidth: 2)
+                }
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canOpenAuthorProfile)
+            .accessibilityLabel(
+                viewModel.isAuthor
+                    ? "Ver mi perfil"
+                    : "Ver perfil de @\(authorUsername ?? "autor")"
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let authorUsername {
+                    Button(action: onOpenAuthorProfile) {
+                        Text("@\(authorUsername)")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canOpenAuthorProfile)
+                    .accessibilityLabel("Ver perfil de @\(authorUsername)")
+                } else {
+                    Text("Tu capricho")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+
+                if let approximateLocationDescription {
+                    Label(approximateLocationDescription, systemImage: "mappin.and.ellipse")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var questionCard: some View {
         VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Text(caprice.type)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color(white: 0.12), in: Capsule())
+
+                if let price = caprice.price {
+                    CapricePriceLabel(price: price)
+                }
+
+                Spacer(minLength: 0)
+            }
+
             if !caprice.imageURL.isEmpty {
                 Button(action: onOpenPhoto) {
                     ZStack(alignment: .topLeading) {
@@ -167,30 +223,6 @@ struct ResultView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Ampliar foto del capricho")
-            }
-            HStack(spacing: 8) {
-                Text(caprice.type)
-                    .font(.system(size: 12, weight: .bold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color(white: 0.12), in: Capsule())
-
-                if let approximateLocationDescription {
-                    HStack(spacing: 4) {
-                        Image(systemName: "mappin.and.ellipse")
-                        Text(approximateLocationDescription)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(secondary)
-                    .layoutPriority(-1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .center)
-
-            if let price = caprice.price {
-                CapricePriceLabel(price: price)
             }
         }
         .foregroundStyle(.white)

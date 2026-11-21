@@ -23,6 +23,7 @@ final class ActivePollViewModel {
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
+    private let getCapriceDetailsUseCase: GetCapriceDetailsUseCase?
     private let confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase?
     private let currentUserIDProvider: @MainActor () -> String?
     // pollState depende de este UID: sus cambios deben actualizar la vista.
@@ -37,6 +38,7 @@ final class ActivePollViewModel {
         repository: any VoteRepository,
         castVoteUseCase: CastVoteUseCase,
         observeVotesUseCase: ObserveVotesUseCase,
+        getCapriceDetailsUseCase: GetCapriceDetailsUseCase? = nil,
         confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
@@ -44,6 +46,7 @@ final class ActivePollViewModel {
         self.repository = repository
         self.castVoteUseCase = castVoteUseCase
         self.observeVotesUseCase = observeVotesUseCase
+        self.getCapriceDetailsUseCase = getCapriceDetailsUseCase
         self.confirmFinalDecisionUseCase = confirmFinalDecisionUseCase
         self.currentUserIDProvider = currentUserIDProvider
         self.finalDecision = caprice.finalDecision
@@ -56,6 +59,30 @@ final class ActivePollViewModel {
     var verdict: VerdictResult? {
         guard hasLoadedVotes else { return nil }
         return calculateVerdictUseCase.execute(caprice: caprice, votes: votes)
+    }
+
+    func refreshFinalDecision() async {
+        guard let userID = currentUserIDProvider(),
+              !userID.isEmpty,
+              caprice.isVisible(to: userID),
+              let getCapriceDetailsUseCase else { return }
+
+        do {
+            guard let latestCaprice = try await getCapriceDetailsUseCase.execute(capriceID: caprice.id),
+                  !Task.isCancelled,
+                  currentUserIDProvider() == userID,
+                  latestCaprice.id == caprice.id,
+                  latestCaprice.userID == caprice.userID,
+                  latestCaprice.isVisible(to: userID) else { return }
+
+            let decision = latestCaprice.finalDecision.flatMap { (1...2).contains($0) ? $0 : nil }
+            finalDecision = decision
+            finalDecisionAt = decision == nil ? nil : latestCaprice.finalDecisionAt
+        } catch is CancellationError {
+            return
+        } catch {
+            log(error)
+        }
     }
 
     func pollState(at date: Date) -> PollState? {

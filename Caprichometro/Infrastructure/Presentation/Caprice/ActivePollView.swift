@@ -6,6 +6,8 @@ struct ActivePollView: View {
     let caprice: Caprice
     let authorUsername: String?
     let onReturnHome: (() -> Void)?
+    let onOpenOwnProfile: (() -> Void)?
+    let onOpenGeneralAuthorProfile: (() -> Void)?
     @State private var viewModel: ActivePollViewModel
     @State private var placeNameViewModel: ApproximatePlaceNameViewModel
     @State private var showsResult: Bool
@@ -18,15 +20,24 @@ struct ActivePollView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
+    private let pollBackground = Color(red: 15.0 / 255, green: 15.0 / 255, blue: 15.0 / 255)
+    private let pollCardBackground = Color(white: 0.08)
+    private let pollLime = Color(red: 212.0 / 255, green: 1, blue: 0)
+    private let pollSecondary = Color(red: 170.0 / 255, green: 170.0 / 255, blue: 170.0 / 255)
+
     init(
         caprice: Caprice,
         authorUsername: String? = nil,
         viewModel: ActivePollViewModel? = nil,
-        onReturnHome: (() -> Void)? = nil
+        onReturnHome: (() -> Void)? = nil,
+        onOpenOwnProfile: (() -> Void)? = nil,
+        onOpenGeneralAuthorProfile: (() -> Void)? = nil
     ) {
         self.caprice = caprice
         self.authorUsername = authorUsername
         self.onReturnHome = onReturnHome
+        self.onOpenOwnProfile = onOpenOwnProfile
+        self.onOpenGeneralAuthorProfile = onOpenGeneralAuthorProfile
         _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
         _placeNameViewModel = State(initialValue: CapriceComposition.makeApproximatePlaceNameViewModel())
@@ -44,12 +55,36 @@ struct ActivePollView: View {
         let isInBackground: Bool
     }
 
+    private struct FinalDecisionRefreshID: Equatable {
+        let capriceID: String
+        let showsResult: Bool
+        let canAccessVotes: Bool
+    }
+
     private var canAccessVotes: Bool {
         guard let userID = viewModel.currentUserID,
               caprice.isVisible(to: userID) else { return false }
         return viewModel.isAuthor
             || caprice.nearbyCell?.isEmpty == false
             || friendships?.friends.contains { $0.id == caprice.userID } == true
+    }
+
+    private var canOpenAuthorProfile: Bool {
+        if viewModel.isAuthor {
+            return onOpenOwnProfile != nil
+        }
+        return friendships?.friends.contains { $0.id == caprice.userID } == true
+            || (authorUsername != nil && onOpenGeneralAuthorProfile != nil)
+    }
+
+    private func openAuthorProfile() {
+        if viewModel.isAuthor {
+            onOpenOwnProfile?()
+        } else if friendships?.friends.contains(where: { $0.id == caprice.userID }) == true {
+            selectedAuthorID = caprice.userID
+        } else {
+            onOpenGeneralAuthorProfile?()
+        }
     }
 
     private var observationID: ObservationID {
@@ -63,9 +98,9 @@ struct ActivePollView: View {
 
     private func activeMessage(for state: PollState?) -> String {
         switch state {
-        case .author: "Tus amigos están votando en directo."
-        case .voted: "¡Ya has votado! Esperando a los demás."
-        default: "Elige una de las dos opciones."
+        case .author: "Tus amigos están votando."
+        case .voted: "Tu voto está guardado."
+        default: "Elige una opción."
         }
     }
 
@@ -109,9 +144,8 @@ struct ActivePollView: View {
                     authorUsername: authorUsername,
                     viewModel: viewModel,
                     hasAccess: canAccessVotes,
-                    canOpenAuthorProfile: !viewModel.isAuthor
-                        && friendships?.friends.contains { $0.id == caprice.userID } == true,
-                    onOpenAuthorProfile: { selectedAuthorID = caprice.userID },
+                    canOpenAuthorProfile: canOpenAuthorProfile,
+                    onOpenAuthorProfile: openAuthorProfile,
                     onOpenPhoto: { showsPhoto = true },
                     approximateLocationDescription: approximatePlaceLabel,
                     onClose: closeResult,
@@ -150,6 +184,14 @@ struct ActivePollView: View {
         .task(id: ClosingID(capriceID: caprice.id, isInBackground: scenePhase == .background)) {
             await showResultWhenClosed()
         }
+        .task(id: FinalDecisionRefreshID(
+            capriceID: caprice.id,
+            showsResult: showsResult,
+            canAccessVotes: canAccessVotes
+        )) {
+            guard showsResult, canAccessVotes else { return }
+            await viewModel.refreshFinalDecision()
+        }
         .task(id: observationID) {
             let context = observationID
             guard context.canAccess, !context.isInBackground, context.userID != nil else {
@@ -175,32 +217,18 @@ struct ActivePollView: View {
     private var pollContent: some View {
         TimelineView(.periodic(from: publicationDate, by: 1)) { context in
             let state = viewModel.pollState(at: context.date)
-            Form {
-                Section("Pregunta") {
-                    if let authorUsername {
-                        Button { selectedAuthorID = caprice.userID } label: {
-                            Text("@\(authorUsername)").font(.headline)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Ver perfil de @\(authorUsername)")
-                        .disabled(friendships?.friends.contains { $0.id == caprice.userID } != true)
-                    }
-                    Text(caprice.type).font(.subheadline).foregroundStyle(.secondary)
-                    if let approximatePlaceLabel {
-                        Label(approximatePlaceLabel, systemImage: "mappin.and.ellipse")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(caprice.question).font(.title2.bold())
-                    if let price = caprice.price {
-                        CapricePriceLabel(price: price)
-                    }
-                }
+            let seconds = state.map { Int((Double($0.remainingMillis) / 1_000).rounded(.up)) }
+                ?? remainingSeconds(at: context.date)
 
-                if !caprice.imageURL.isEmpty {
-                    Section("Foto") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    pollAuthor
+                    pollQuestion
+
+                    if !caprice.imageURL.isEmpty {
                         Button { showsPhoto = true } label: {
                             CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                                .frame(maxWidth: .infinity)
                                 .frame(height: 260)
                                 .clipped()
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -208,53 +236,156 @@ struct ActivePollView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Ampliar foto del capricho")
                     }
-                }
 
-                Section("Opciones") {
-                    option(caprice.answer1, number: 1, state: state, at: context.date)
-                    option(caprice.answer2, number: 2, state: state, at: context.date)
+                    countdownCard(seconds: seconds, state: state)
 
-                    if viewModel.isLoadingVote {
-                        ProgressView("Comprobando tu voto…")
-                    } else if viewModel.isCastingVote {
-                        ProgressView("Guardando voto…")
-                    } else if viewModel.userVote != nil {
-                        Label("Tu voto está guardado.", systemImage: "checkmark.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(viewModel.isAuthor ? "Opciones" : "¿Qué opinas?")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
 
-                    if let message = viewModel.errorMessage {
-                        Text(message).font(.subheadline).foregroundStyle(.red)
-                        if !viewModel.hasLoadedVote {
-                            Button("Reintentar") { loadRetryVersion += 1 }
-                                .disabled(viewModel.isLoadingVote || viewModel.isCastingVote)
+                        option(caprice.answer1, number: 1, state: state, at: context.date)
+                        option(caprice.answer2, number: 2, state: state, at: context.date)
+
+                        if viewModel.isLoadingVote {
+                            ProgressView("Comprobando tu voto…")
+                                .tint(pollLime)
+                        } else if viewModel.isCastingVote {
+                            ProgressView("Guardando voto…")
+                                .tint(pollLime)
+                        }
+
+                        if let message = viewModel.errorMessage {
+                            Text(message)
+                                .font(.subheadline)
+                                .foregroundStyle(.red)
+                            if !viewModel.hasLoadedVote {
+                                Button("Reintentar") { loadRetryVersion += 1 }
+                                    .disabled(viewModel.isLoadingVote || viewModel.isCastingVote)
+                            }
                         }
                     }
-                    if canAccessVotes { liveVoteStatus(state: state) }
+
+                    if canAccessVotes {
+                        liveVoteStatus(state: state)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .background(pollBackground.ignoresSafeArea())
+        }
+    }
+
+    private var pollAuthor: some View {
+        HStack(spacing: 12) {
+            Button(action: openAuthorProfile) {
+                UserAvatarView(
+                    userID: caprice.userID,
+                    username: authorUsername ?? "Tú",
+                    photoURL: "",
+                    size: 42
+                )
+                .overlay {
+                    Circle().strokeBorder(pollCardBackground, lineWidth: 2)
+                }
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canOpenAuthorProfile)
+            .accessibilityLabel(
+                viewModel.isAuthor
+                    ? "Ver mi perfil"
+                    : "Ver perfil de @\(authorUsername ?? "autor")"
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let authorUsername {
+                    Button(action: openAuthorProfile) {
+                        Text("@\(authorUsername)")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ver perfil de @\(authorUsername)")
+                    .disabled(!canOpenAuthorProfile)
+                } else {
+                    Text("Tu capricho")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
                 }
 
-                Section("Estado") {
-                    let seconds = state.map { Int((Double($0.remainingMillis) / 1_000).rounded(.up)) }
-                        ?? remainingSeconds(at: context.date)
-                    VStack(spacing: 12) {
-                        Text(seconds > 0 ? "Votación en curso" : "Votación cerrada")
-                            .font(.headline)
-                        Text(formattedTime(seconds))
-                            .font(.system(size: 48, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                        Text(seconds > 0
-                            ? activeMessage(for: state)
-                            : "Cerró el \(expirationDate.formatted(date: .abbreviated, time: .shortened)).")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical)
+                if let approximatePlaceLabel {
+                    Label(approximatePlaceLabel, systemImage: "mappin.and.ellipse")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(pollSecondary)
+                        .lineLimit(1)
                 }
             }
+
+            Spacer(minLength: 0)
         }
+    }
+
+    private var pollQuestion: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(caprice.question)
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Text(caprice.type)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(Color(white: 0.12), in: Capsule())
+
+                if let price = caprice.price {
+                    CapricePriceLabel(price: price)
+                }
+
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func countdownCard(seconds: Int, state: PollState?) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    seconds > 0 ? "VOTACIÓN EN CURSO" : "VOTACIÓN CERRADA",
+                    systemImage: seconds > 0 ? "clock" : "clock.badge.checkmark"
+                )
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.6)
+                .foregroundStyle(seconds > 0 ? pollLime : pollSecondary)
+
+                Text(seconds > 0
+                    ? activeMessage(for: state)
+                    : "Cerró el \(expirationDate.formatted(date: .abbreviated, time: .shortened)).")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(pollSecondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 0)
+
+            Text(formattedTime(seconds))
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .accessibilityLabel(seconds > 0 ? "Tiempo restante" : "Tiempo agotado")
+                .accessibilityValue(formattedTime(seconds))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(pollCardBackground, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var unavailableContent: some View {
@@ -301,29 +432,38 @@ struct ActivePollView: View {
             canVote: requestedOption == nil && viewModel.canVote(at: date) && canAccessVotes,
             action: { requestedOption = number }
         )
-        .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
     }
 
     private func liveVoteStatus(state: PollState?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if viewModel.isLoadingVotes && !viewModel.hasLoadedVotes {
                 ProgressView("Conectando los votos…")
+                    .tint(pollLime)
             } else if viewModel.hasLoadedVotes {
                 let total = viewModel.voteSummary.totalCount
-                Text(total == 0 ? "Todavía no hay votos de amigos"
-                    : total == 1 ? "1 amigo ha opinado" : "\(total) amigos han opinado")
-                    .font(.subheadline.bold())
-                Text(state?.allowsPercentages == true
-                    ? "Los votos se actualizan en directo."
-                    : "Vota para ver los porcentajes de tus amigos.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text(total == 0 ? "Sin votos todavía"
+                        : total == 1 ? "1 voto" : "\(total) votos")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Spacer()
+
+                    if state?.allowsPercentages == true {
+                        Label("En directo", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(pollLime)
+                    } else if !viewModel.isAuthor, viewModel.userVote == nil {
+                        Text("Vota para ver el recuento")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(pollSecondary)
+                    }
+                }
             }
             if let message = viewModel.votesErrorMessage {
                 Text(message).font(.subheadline).foregroundStyle(.red)
                 Button("Reintentar actualización") { observationRetryVersion += 1 }
+                    .tint(pollLime)
             }
             if state?.allowsPercentages == true, viewModel.hasLoadedVotes {
                 PollVotersButton(
@@ -333,7 +473,8 @@ struct ActivePollView: View {
                 )
             }
         }
-        .padding(.vertical, 6)
+        .padding(14)
+        .background(pollCardBackground, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func remainingSeconds(at date: Date) -> Int {
@@ -385,6 +526,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -397,6 +539,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, authorUsername: "amigo", viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 
@@ -416,6 +559,7 @@ private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> 
     NavigationStack {
         ActivePollView(caprice: caprice, viewModel: previewPollViewModel(caprice, currentUserID: "preview-user"))
     }
+    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
 }
 #endif

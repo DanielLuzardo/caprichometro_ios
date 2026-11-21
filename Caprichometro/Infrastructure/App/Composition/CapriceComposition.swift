@@ -26,6 +26,9 @@ enum CapriceComposition {
             repository: repository,
             castVoteUseCase: CastVoteUseCase(repository: repository),
             observeVotesUseCase: ObserveVotesUseCase(repository: repository),
+            getCapriceDetailsUseCase: GetCapriceDetailsUseCase(
+                repository: FirestoreCapriceDetailsRepository(database: Firestore.firestore())
+            ),
             confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase(
                 repository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),

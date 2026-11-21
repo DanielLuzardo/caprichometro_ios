@@ -220,12 +220,6 @@ struct ProfileView: View {
                     .toolbar(.visible, for: .navigationBar)
             }
         }
-        .navigationDestination(for: Caprice.self) { caprice in
-            ActivePollView(
-                caprice: caprice,
-                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
-            )
-        }
         .task {
             await viewModel.load()
         }
@@ -431,7 +425,13 @@ struct ProfileView: View {
                     spacing: 10
                 ) {
                     ForEach(viewModel.caprices) { caprice in
-                        NavigationLink(value: caprice) {
+                        NavigationLink {
+                            ActivePollView(
+                                caprice: caprice,
+                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                            )
+                            .id(caprice.id)
+                        } label: {
                             ProfileMemoryCard(
                                 caprice: caprice,
                                 isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date,

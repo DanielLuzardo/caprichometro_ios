@@ -12,6 +12,7 @@ import UIKit
 struct CreateCapriceView: View {
     @Bindable var viewModel: CreateCapriceViewModel
     let onReturnHome: (() -> Void)?
+    let onOpenOwnProfile: (() -> Void)?
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPhotoSourcePresented = false
     @State private var pendingPhotoSource: PhotoSource?
@@ -103,9 +104,14 @@ struct CreateCapriceView: View {
         return "Lanzar a \(count) amigos"
     }
 
-    init(viewModel: CreateCapriceViewModel, onReturnHome: (() -> Void)? = nil) {
+    init(
+        viewModel: CreateCapriceViewModel,
+        onReturnHome: (() -> Void)? = nil,
+        onOpenOwnProfile: (() -> Void)? = nil
+    ) {
         self.viewModel = viewModel
         self.onReturnHome = onReturnHome
+        self.onOpenOwnProfile = onOpenOwnProfile
     }
 
     var body: some View {
@@ -115,7 +121,9 @@ struct CreateCapriceView: View {
 
                 inputField(
                     "Tu duda o capricho",
-                    placeholder: "Ej. ¿Me compro estas zapatillas?",
+                    placeholder: viewModel.type == "Plan"
+                        ? "Ej. ¿Voy a correr?"
+                        : "Ej. ¿Me compro estas zapatillas?",
                     text: $viewModel.question,
                     field: .question
                 )
@@ -131,13 +139,13 @@ struct CreateCapriceView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     inputField(
                         "Opción A (Respuesta 1)",
-                        placeholder: "Ej. Sí, te quedan genial",
+                        placeholder: viewModel.type == "Plan" ? "Ej. Sí, hazlo." : "Ej. Sí, cómpratelo",
                         text: $viewModel.answer1,
                         field: .answer1
                     )
                     inputField(
                         "Opción B (Respuesta 2)",
-                        placeholder: "Ej. No, ahorra un poco",
+                        placeholder: viewModel.type == "Plan" ? "Ej. No, no lo hagas" : "Ej. No, no te lo compres",
                         text: $viewModel.answer2,
                         field: .answer2
                     )
@@ -301,7 +309,7 @@ struct CreateCapriceView: View {
             ActivePollView(caprice: caprice, onReturnHome: {
                 viewModel.createdCaprice = nil
                 onReturnHome?()
-            })
+            }, onOpenOwnProfile: onOpenOwnProfile)
         }
     }
 
@@ -319,7 +327,7 @@ struct CreateCapriceView: View {
     private func typeButton(_ title: String, value: String) -> some View {
         let isSelected = viewModel.type == value
         return Button {
-            viewModel.type = value
+            viewModel.selectType(value)
         } label: {
             Text(title)
                 .font(.subheadline.bold())

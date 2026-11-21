@@ -75,6 +75,12 @@ struct ProfileMemoryCard: View {
                                 .foregroundStyle(.black)
                                 .frame(width: 26, height: 26)
                                 .background(ProfileStyle.color(0xD4FF00), in: Circle())
+                        } else if case .tie? = verdict {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(ProfileStyle.color(0x1A2E05))
+                                .frame(width: 26, height: 26)
+                                .background(ProfileStyle.color(0x9EE03A), in: Circle())
                         } else if let verdict, case let .winner(winningOption) = verdict {
                             let followedWinner = caprice.finalDecision == winningOption
                             Image(systemName: followedWinner ? "checkmark" : "xmark")
@@ -120,7 +126,7 @@ struct ProfileMemoryCard: View {
                 ? "Votación cerrada. Ganó la opción que eligió el autor."
                 : "Votación cerrada. El autor eligió una opción distinta a la ganadora."
         case .tie:
-            return "Votación cerrada. Empate y decisión final guardada."
+            return "Votación cerrada. Hubo empate y el autor eligió una de las opciones votadas."
         case .noVotes:
             return "Votación cerrada. Sin votos y decisión final guardada."
         }

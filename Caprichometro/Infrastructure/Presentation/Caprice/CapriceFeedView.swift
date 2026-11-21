@@ -23,6 +23,7 @@ struct CapriceFeedView: View {
     @State private var selectedFriendID: String?
     @State private var selectedSheet: FeedSheetRoute?
     @State private var selectedPoll: PollRoute?
+    @State private var selectedPollAuthor: UserProfile?
     @State private var selectedPhoto: PhotoRoute?
     @State private var selectedFeed: FeedSelection = .friends
     @State private var isLocationBannerDismissed = false
@@ -241,7 +242,13 @@ struct CapriceFeedView: View {
         .navigationDestination(item: $selectedPoll) { route in
             ActivePollView(
                 caprice: route.caprice,
-                authorUsername: route.authorUsername
+                authorUsername: route.authorUsername,
+                onOpenOwnProfile: onOpenProfile,
+                onOpenGeneralAuthorProfile: {
+                    if let selectedPollAuthor {
+                        openAuthorProfile(selectedPollAuthor)
+                    }
+                }
             )
         }
         .onChange(of: friendships.friends.map { $0.id }) { _, friendIDs in
@@ -339,6 +346,7 @@ struct CapriceFeedView: View {
                 OwnCapriceAvatarButton(
                     viewModel: ownCapriceViewModel,
                     onOpenCaprice: { caprice in
+                        selectedPollAuthor = nil
                         selectedPoll = PollRoute(
                             caprice: caprice,
                             authorUsername: nil
@@ -1033,6 +1041,7 @@ struct CapriceFeedView: View {
     }
 
     private func openPoll(_ item: CapriceFeedItem) {
+        selectedPollAuthor = item.author
         selectedPoll = PollRoute(
             caprice: item.caprice,
             authorUsername: item.author.username

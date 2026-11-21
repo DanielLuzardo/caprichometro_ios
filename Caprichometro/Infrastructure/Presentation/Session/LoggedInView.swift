@@ -92,7 +92,14 @@ struct LoggedInView: View {
             .tag(MainTab.home)
 
             NavigationStack {
-                CreateCapriceView(viewModel: viewModel, onReturnHome: { selectedTab = .home })
+                CreateCapriceView(
+                    viewModel: viewModel,
+                    onReturnHome: { selectedTab = .home },
+                    onOpenOwnProfile: {
+                        profilePath = NavigationPath()
+                        selectedTab = .profile
+                    }
+                )
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             FriendsToolbarButton(
@@ -173,7 +180,8 @@ struct LoggedInView: View {
                 tabButton("Perfil", icon: "person", selectedIcon: "person.fill", tab: .profile)
             }
             .padding(.horizontal, 20)
-            .frame(height: 44)
+            .frame(height: 36)
+            .offset(y: 2)
         }
         .background(Color(white: 0.035).ignoresSafeArea(edges: .bottom))
     }

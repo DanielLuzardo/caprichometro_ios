@@ -13,8 +13,8 @@ import Observation
 final class CreateCapriceViewModel {
     var type = "Compra"
     var question = ""
-    var answer1 = "Sí, me lo compro"
-    var answer2 = "No, mejor ahorro"
+    var answer1 = "Sí, cómpratelo"
+    var answer2 = "No, no te lo compres"
     var priceText = ""
 
     var createdCaprice: Caprice?
@@ -40,6 +40,11 @@ final class CreateCapriceViewModel {
     private let locationRepository: (any DeviceLocationRepository)?
     private let currentUserIDProvider: @MainActor () -> String?
 
+    private struct DefaultAnswers {
+        let first: String
+        let second: String
+    }
+
     init(
         saveCapriceUseCase: SaveCapriceUseCase,
         uploadCapriceImageUseCase: UploadCapriceImageUseCase,
@@ -59,6 +64,28 @@ final class CreateCapriceViewModel {
     }
 
     var hasDuplicateAnswers: Bool { draft.hasDuplicateAnswers }
+
+    func selectType(_ selectedType: String) {
+        guard selectedType != type else { return }
+
+        let currentDefaults = Self.defaultAnswers(for: type)
+        let answersAreDefault = answer1 == currentDefaults.first && answer2 == currentDefaults.second
+        type = selectedType
+
+        guard answersAreDefault else { return }
+        let selectedDefaults = Self.defaultAnswers(for: selectedType)
+        answer1 = selectedDefaults.first
+        answer2 = selectedDefaults.second
+    }
+
+    private static func defaultAnswers(for type: String) -> DefaultAnswers {
+        switch type {
+        case "Plan":
+            DefaultAnswers(first: "Sí, hazlo.", second: "No, no lo hagas")
+        default:
+            DefaultAnswers(first: "Sí, cómpratelo", second: "No, no te lo compres")
+        }
+    }
 
     var parsedPrice: Double? {
         let trimmedPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -218,8 +245,9 @@ final class CreateCapriceViewModel {
             createdCaprice = caprice
             successMessage = "Capricho guardado en la nube."
             question = ""
-            answer1 = "Sí, me lo compro"
-            answer2 = "No, mejor ahorro"
+            let defaults = Self.defaultAnswers(for: "Compra")
+            answer1 = defaults.first
+            answer2 = defaults.second
             priceText = ""
             type = "Compra"
             isNearbyDiscoveryEnabled = false
