@@ -21,7 +21,7 @@ struct CapriceFeedView: View {
     @Environment(FriendRequestsViewModel.self) private var friendships
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFriendID: String?
-    @State private var selectedGeneralAuthor: UserProfile?
+    @State private var selectedSheet: FeedSheetRoute?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPhoto: PhotoRoute?
     @State private var selectedFeed: FeedSelection = .friends
@@ -126,6 +126,17 @@ struct CapriceFeedView: View {
         let imageURL: String
     }
 
+    private enum FeedSheetRoute: Identifiable {
+        case generalAuthor(UserProfile)
+        case comments(CapriceFeedItem)
+
+        var id: String {
+            switch self {
+            case .generalAuthor(let profile): "author-\(profile.id)"
+            case .comments(let item): "comments-\(item.id)"
+            }
+        }
+    }
 
     private enum Style {
         static let background = color(0x0D0D0D)
@@ -214,11 +225,18 @@ struct CapriceFeedView: View {
             FriendProfileView(userID: userID)
                 .id(userID)
         }
-        .sheet(item: $selectedGeneralAuthor) { author in
-            GeneralAuthorProfileSheet(profile: author)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(ProfileStyle.background)
+        .sheet(item: $selectedSheet) { route in
+            Group {
+                switch route {
+                case .generalAuthor(let profile):
+                    GeneralAuthorProfileSheet(profile: profile)
+                case .comments(let item):
+                    FeedCommentsPreviewSheet(item: item)
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(ProfileStyle.background)
         }
         .navigationDestination(item: $selectedPoll) { route in
             ActivePollView(
@@ -632,14 +650,14 @@ struct CapriceFeedView: View {
     private func feedCardContent(_ item: CapriceFeedItem, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             cardHeader(item, now: now)
-            .padding(.bottom, 2)
+                .padding(.bottom, 2)
 
             Button {
                 openPoll(item)
             } label: {
                 Text(item.caprice.question)
-                    .font(.system(size: 18, weight: .bold))
-                    .lineSpacing(2)
+                    .font(.system(size: 21, weight: .bold))
+                    .lineSpacing(1)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -647,30 +665,47 @@ struct CapriceFeedView: View {
             .accessibilityLabel("Abrir capricho: \(item.caprice.question)")
             .accessibilityHint("Abrir capricho")
 
-            if let price = item.caprice.price {
-                CapricePriceLabel(price: price)
-            }
-
             if !item.caprice.imageURL.isEmpty {
-                photoButton(item)
+                ZStack(alignment: .bottomTrailing) {
+                    photoButton(item)
+                    if let price = item.caprice.price {
+                        CapricePriceLabel(price: price)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Style.card.opacity(0.96), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(Style.border, lineWidth: 1)
+                            }
+                            .padding(12)
+                            .allowsHitTesting(false)
+                    }
+                }
+            } else if let price = item.caprice.price {
+                CapricePriceLabel(price: price)
+                    .padding(.top, 2)
             }
 
             pollOptions(item, now: now)
+
+            FeedCommentPreviewButton {
+                selectedSheet = .comments(item)
+            }
         }
-        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(15)
         .background {
             // The background opens the poll without nesting the photo/profile buttons.
             Button {
                 openPoll(item)
             } label: {
-                RoundedRectangle(cornerRadius: 18)
+                RoundedRectangle(cornerRadius: 20)
                     .fill(Style.card)
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 18)
+            RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(Style.border, lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -683,39 +718,33 @@ struct CapriceFeedView: View {
         )
 
         if isClosed, let result = pollResultViewModel.results[item.caprice.id] {
-            VStack(alignment: .leading, spacing: 8) {
-                closedResultHeading(result, caprice: item.caprice)
-
-                Button {
-                    openPoll(item)
-                } label: {
-                    VStack(spacing: 8) {
-                        resultOptionPill(
-                            "A",
-                            text: item.caprice.answer1,
-                            option: 1,
-                            result: result
-                        )
-                        resultOptionPill(
-                            "B",
-                            text: item.caprice.answer2,
-                            option: 2,
-                            result: result
-                        )
-                    }
-                    .contentShape(Rectangle())
+            Button {
+                openPoll(item)
+            } label: {
+                VStack(spacing: 8) {
+                    resultOptionPill(
+                        text: item.caprice.answer1,
+                        option: 1,
+                        result: result
+                    )
+                    resultOptionPill(
+                        text: item.caprice.answer2,
+                        option: 2,
+                        result: result
+                    )
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Abrir resultado del capricho")
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abrir resultado del capricho")
         } else {
             VStack(spacing: 8) {
                 Button {
                     openPoll(item)
                 } label: {
                     VStack(spacing: 8) {
-                        optionPill("A", text: item.caprice.answer1)
-                        optionPill("B", text: item.caprice.answer2)
+                        optionPill(text: item.caprice.answer1)
+                        optionPill(text: item.caprice.answer2)
                     }
                     .contentShape(Rectangle())
                 }
@@ -745,30 +774,7 @@ struct CapriceFeedView: View {
         }
     }
 
-    @ViewBuilder
-    private func closedResultHeading(
-        _ result: FeedPollResult,
-        caprice: Caprice
-    ) -> some View {
-        switch result.verdict.outcome {
-        case let .winner(option):
-            let answer = option == 1 ? caprice.answer1 : caprice.answer2
-            Label("Ganó «\(answer)»", systemImage: "trophy.fill")
-                .font(.caption.bold())
-                .foregroundStyle(Style.lime)
-        case .tie:
-            Text("Empate")
-                .font(.caption.bold())
-                .foregroundStyle(Style.secondary)
-        case .noVotes:
-            Text("Nadie votó esta vez")
-                .font(.caption.bold())
-                .foregroundStyle(Style.secondary)
-        }
-    }
-
     private func resultOptionPill(
-        _ label: String,
         text: String,
         option: Int,
         result: FeedPollResult
@@ -776,13 +782,23 @@ struct CapriceFeedView: View {
         let isWinner = result.winningOption == option
         let voteCount = result.verdict.summary.count(for: option)
         let percentage = Int(result.verdict.summary.percentage(for: option).rounded())
+        let outcomeDescription: String
+        switch result.verdict.outcome {
+        case let .winner(winningOption):
+            outcomeDescription = winningOption == option ? ", ganadora" : ""
+        case .tie:
+            outcomeDescription = ", empate"
+        case .noVotes:
+            outcomeDescription = ", sin votos"
+        }
 
         return HStack(spacing: 10) {
-            Text(label)
-                .font(.caption2.bold())
-                .foregroundStyle(isWinner ? .black : Style.lime)
-                .frame(width: 22, height: 22)
-                .background(isWinner ? Style.lime : Style.border, in: Circle())
+            if isWinner {
+                Image(systemName: "trophy.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Style.lime)
+                    .accessibilityHidden(true)
+            }
 
             Text(text)
                 .font(.subheadline.weight(.medium))
@@ -811,7 +827,7 @@ struct CapriceFeedView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "Opción \(label), \(text), \(percentage) por ciento\(isWinner ? ", ganadora" : "")"
+            "\(text), \(percentage) por ciento\(outcomeDescription)"
         )
     }
 
@@ -856,10 +872,8 @@ struct CapriceFeedView: View {
 
     private func cardHeader(_ item: CapriceFeedItem, now: Date) -> some View {
         let caprice = item.caprice
-        let publicationDate = Date(timeIntervalSince1970: Double(caprice.timestamp) / 1_000)
         let closingDate = Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000)
         let isActive = closingDate > now
-        let emoji = caprice.type.localizedCaseInsensitiveContains("compra") ? "🛍️" : "🎉"
 
         return HStack(spacing: 8) {
             HStack(spacing: 10) {
@@ -888,29 +902,24 @@ struct CapriceFeedView: View {
                         authorUsername(item.author.username)
                     }
 
-                    Button {
-                        openPoll(item)
-                    } label: {
-                        Text("\(emoji) \(caprice.type) • \(timeAgo(from: publicationDate, to: now))")
+                    if (selectedFeed == .nearby || selectedFeed == .friends),
+                       let distance = item.approximateDistanceMeters {
+                        Button {
+                            openPoll(item)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .accessibilityHidden(true)
+                                Text(NearbyCellGrid.approximateDistanceLabel(distance))
+                            }
                             .font(.caption)
                             .foregroundStyle(Style.secondary)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Abrir capricho")
-
-                    if (selectedFeed == .nearby || selectedFeed == .friends),
-                       let distance = item.approximateDistanceMeters {
-                        HStack(spacing: 4) {
-                            Image(systemName: "location.fill")
-                                .accessibilityHidden(true)
-                            Text(NearbyCellGrid.approximateDistanceLabel(distance))
                         }
-                        .font(.caption2)
-                        .foregroundStyle(Style.secondary)
-                        .lineLimit(1)
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Abrir capricho")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -947,7 +956,7 @@ struct CapriceFeedView: View {
         if friendships.friends.contains(where: { $0.id == author.id }) {
             selectedFriendID = author.id
         } else {
-            selectedGeneralAuthor = author
+            selectedSheet = .generalAuthor(author)
         }
     }
 
@@ -974,23 +983,18 @@ struct CapriceFeedView: View {
             selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
         } label: {
             CapriceImageView(imageURL: item.caprice.imageURL, contentMode: .fill)
-                .frame(height: 230)
+                .frame(maxWidth: .infinity)
+                .frame(height: 250)
                 .background(Style.photoBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .contentShape(RoundedRectangle(cornerRadius: 14))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Abrir foto del capricho")
     }
 
-    private func optionPill(_ label: String, text: String) -> some View {
+    private func optionPill(text: String) -> some View {
         HStack(spacing: 10) {
-            Text(label)
-                .font(.caption2.bold())
-                .foregroundStyle(Style.lime)
-                .frame(width: 22, height: 22)
-                .background(Style.border, in: Circle())
-
             Text(text)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(2)
