@@ -35,7 +35,8 @@ struct CapriceFeedView: View {
         onSearchFriends: @escaping () -> Void,
         ownCapriceViewModel: OwnActiveCapriceViewModel,
         onOpenProfile: @escaping () -> Void,
-        onRetryOwnCaprice: @escaping () -> Void
+        onRetryOwnCaprice: @escaping () -> Void,
+        feedPollResultViewModel: FeedPollResultViewModel? = nil
     ) {
         self.viewModel = viewModel
         self.nearbyViewModel = nearbyViewModel
@@ -44,7 +45,8 @@ struct CapriceFeedView: View {
         self.onOpenProfile = onOpenProfile
         self.onRetryOwnCaprice = onRetryOwnCaprice
         _pollResultViewModel = State(
-            initialValue: CapriceComposition.makeFeedPollResultViewModel()
+            initialValue: feedPollResultViewModel
+                ?? CapriceComposition.makeFeedPollResultViewModel()
         )
     }
 
