@@ -75,6 +75,30 @@ struct SearchUserView: View {
                 messageCard(errorMessage, isError: true)
             }
 
+            if viewModel.isLoadingSuggestions {
+                HStack(spacing: 9) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(ProfileStyle.lime)
+                    Text("Buscando usuarios…")
+                        .font(.caption)
+                        .foregroundStyle(ProfileStyle.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+            } else if let suggestionsErrorMessage = viewModel.suggestionsErrorMessage {
+                messageCard(suggestionsErrorMessage, isError: true)
+            } else if !viewModel.usernameSuggestions.isEmpty {
+                usernameSuggestions
+            } else if viewModel.hasLoadedSuggestions {
+                emptyCard(
+                    icon: "person.crop.circle.badge.questionmark",
+                    title: "Sin coincidencias",
+                    message: "No hay usuarios que empiecen por @\(UsernameRules.normalize(viewModel.username))."
+                )
+            }
+
             if viewModel.hasSearched {
                 if let result = viewModel.result {
                     searchResult(result)
@@ -86,6 +110,9 @@ struct SearchUserView: View {
                     )
                 }
             }
+        }
+        .task(id: viewModel.username) {
+            await viewModel.loadUsernameSuggestions(for: viewModel.username)
         }
     }
 
@@ -238,6 +265,43 @@ struct SearchUserView: View {
         .background(ProfileStyle.surface, in: Capsule())
         .overlay {
             Capsule().strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
+    }
+
+    private var usernameSuggestions: some View {
+        let suggestions = viewModel.usernameSuggestions
+
+        return VStack(spacing: 0) {
+            ForEach(suggestions, id: \.self) { username in
+                Button {
+                    Task { await viewModel.selectUsernameSuggestion(username) }
+                } label: {
+                    HStack(spacing: 11) {
+                        avatar(username: username, size: 38)
+
+                        Text("@\(username)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+
+                        Spacer()
+
+                        Image(systemName: "arrow.up.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(ProfileStyle.secondary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Buscar a @\(username)")
+            }
+        }
+        .padding(.vertical, 4)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(ProfileStyle.divider, lineWidth: 1)
         }
     }
 

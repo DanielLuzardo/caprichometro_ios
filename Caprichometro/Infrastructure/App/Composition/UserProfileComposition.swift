@@ -71,6 +71,9 @@ enum UserProfileComposition {
 
         return SearchUserViewModel(
             searchUserByUsernameUseCase: searchUseCase,
+            suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase(
+                userProfileRepository: profileRepository
+            ),
             sendFriendRequestUseCase: sendRequestUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid

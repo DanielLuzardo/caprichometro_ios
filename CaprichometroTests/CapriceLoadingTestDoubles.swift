@@ -39,6 +39,9 @@ final class FeedTestProfileRepository: UserProfileRepository {
         if let usernameHandler { return try await usernameHandler(username) }
         return profiles.values.first { $0.username == username }
     }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        Array(profiles.values.map(\.username).filter { $0.hasPrefix(prefix) }.sorted().prefix(limit))
+    }
     func save(_ profile: UserProfile) async throws { profiles[profile.id] = profile }
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }
     func updateBiography(_ biography: String, for userID: String) async throws {

@@ -13,11 +13,16 @@ import Observation
 final class SearchUserViewModel {
     var username = ""
     @ObservationIgnored private var searchVersion = 0
+    @ObservationIgnored private var suggestionsVersion = 0
 
     private(set) var isSearching = false
     private(set) var result: UserProfile?
     private(set) var hasSearched = false
     private(set) var errorMessage: String?
+    private(set) var usernameSuggestions: [String] = []
+    private(set) var isLoadingSuggestions = false
+    private(set) var hasLoadedSuggestions = false
+    private(set) var suggestionsErrorMessage: String?
     private(set) var isSendingFriendRequest = false
     private(set) var hasSentFriendRequest = false
     private(set) var requestAlreadyExists = false
@@ -29,13 +34,16 @@ final class SearchUserViewModel {
     private let currentUserIDProvider: @MainActor () -> String?
 
     private let searchUserByUsernameUseCase: SearchUserByUsernameUseCase
+    private let suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase
 
     init(
         searchUserByUsernameUseCase: SearchUserByUsernameUseCase,
+        suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase,
         sendFriendRequestUseCase: SendFriendRequestUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.searchUserByUsernameUseCase = searchUserByUsernameUseCase
+        self.suggestUsernamesByPrefixUseCase = suggestUsernamesByPrefixUseCase
         self.sendFriendRequestUseCase = sendFriendRequestUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
@@ -48,6 +56,11 @@ final class SearchUserViewModel {
     func search() async {
         let query = username
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        suggestionsVersion += 1
+        usernameSuggestions = []
+        isLoadingSuggestions = false
+        hasLoadedSuggestions = false
+        suggestionsErrorMessage = nil
         searchVersion += 1
         let version = searchVersion
         hasSentFriendRequest = false
@@ -77,6 +90,76 @@ final class SearchUserViewModel {
             errorMessage = "No se pudo buscar el usuario. Inténtalo de nuevo."
         }
     }
+
+    func loadUsernameSuggestions(for rawQuery: String) async {
+        guard rawQuery == username else { return }
+
+        let query = UsernameRules.normalize(rawQuery)
+        if result?.username != query {
+            result = nil
+            hasSearched = false
+            errorMessage = nil
+            hasSentFriendRequest = false
+            requestAlreadyExists = false
+            isFriendRequestBlocked = false
+            friendRequestMessage = nil
+            friendRequestMessageIsError = false
+        }
+
+        suggestionsVersion += 1
+        let version = suggestionsVersion
+        usernameSuggestions = []
+        hasLoadedSuggestions = false
+        suggestionsErrorMessage = nil
+
+        guard !isSearching,
+              query.count >= 3,
+              UsernameRules.isValid(query) else {
+            isLoadingSuggestions = false
+            return
+        }
+
+        isLoadingSuggestions = true
+        defer {
+            if version == suggestionsVersion {
+                isLoadingSuggestions = false
+            }
+        }
+
+        do {
+            try await Task.sleep(nanoseconds: 300_000_000)
+            try Task.checkCancellation()
+            guard version == suggestionsVersion,
+                  rawQuery == username,
+                  !isSearching else {
+                return
+            }
+
+            let suggestions = try await suggestUsernamesByPrefixUseCase.execute(
+                prefix: query
+            )
+            try Task.checkCancellation()
+            guard version == suggestionsVersion,
+                  rawQuery == username,
+                  !isSearching else {
+                return
+            }
+            usernameSuggestions = suggestions
+            hasLoadedSuggestions = true
+        } catch is CancellationError {
+            return
+        } catch {
+            guard version == suggestionsVersion, rawQuery == username else { return }
+            suggestionsErrorMessage = "No se pudieron cargar sugerencias. Puedes buscar el nombre completo."
+            hasLoadedSuggestions = true
+        }
+    }
+
+    func selectUsernameSuggestion(_ suggestion: String) async {
+        username = suggestion
+        await search()
+    }
+
     var isCurrentUserResult: Bool {
         guard let result,
               let currentUserID = currentUserIDProvider() else {

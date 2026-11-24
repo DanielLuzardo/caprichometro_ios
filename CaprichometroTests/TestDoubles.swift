@@ -114,6 +114,15 @@ final class TestUserProfileRepository: UserProfileRepository {
         return usernameSearchResult
     }
 
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        guard let username = usernameSearchResult?.username,
+              username.hasPrefix(prefix) else {
+            return []
+        }
+
+        return Array([username].prefix(limit))
+    }
+
     func save(_ profile: UserProfile) async throws {
         if let profileSaveError {
             throw profileSaveError

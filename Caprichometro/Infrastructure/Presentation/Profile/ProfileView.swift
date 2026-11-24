@@ -457,6 +457,7 @@ private final class PreviewProfileRepository: UserProfileRepository {
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] { [] }
     func save(_ profile: UserProfile) async throws {}
     func findByID(_ userID: String) async throws -> UserProfile? {
         UserProfile(

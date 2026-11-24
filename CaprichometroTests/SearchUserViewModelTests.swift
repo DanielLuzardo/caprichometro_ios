@@ -52,6 +52,7 @@ final class SearchUserViewModelTests: XCTestCase {
     private func makeModel(profiles: FeedTestProfileRepository) -> SearchUserViewModel {
         SearchUserViewModel(
             searchUserByUsernameUseCase: SearchUserByUsernameUseCase(userProfileRepository: profiles),
+            suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase(userProfileRepository: profiles),
             sendFriendRequestUseCase: SendFriendRequestUseCase(friendshipRepository: FeedTestFriendshipRepository()),
             currentUserIDProvider: { "viewer" }
         )
