@@ -12,6 +12,14 @@ import FirebaseFirestore
 enum CapriceComposition {
     private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
 
+    static func makeCapriceMediaStore() -> CapriceMediaStore {
+        CapriceMediaStore(
+            getMediaUseCase: GetCapriceMediaUseCase(
+                repository: FirestoreCapriceMediaRepository(database: Firestore.firestore())
+            )
+        )
+    }
+
     static func makeApproximatePlaceNameViewModel() -> ApproximatePlaceNameViewModel {
         ApproximatePlaceNameViewModel(
             useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository),

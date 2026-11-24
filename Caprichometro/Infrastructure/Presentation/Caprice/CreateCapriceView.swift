@@ -592,9 +592,42 @@ struct CreateCapriceView: View {
             .accessibilityLabel(title)
 
             if field == .question {
-                Text("La pregunta debe tener al menos 6 caracteres.")
+                let count = viewModel.question.trimmingCharacters(in: .whitespacesAndNewlines).count
+                HStack {
+                    if let message = viewModel.questionValidationMessage {
+                        Text(message)
+                            .foregroundStyle(.red)
+                    } else {
+                        Text("Entre \(CapriceDraft.minQuestionLength) y \(CapriceDraft.maxQuestionLength) caracteres.")
+                            .foregroundStyle(Palette.muted)
+                    }
+                    Spacer(minLength: 8)
+                    Text("\(count)/\(CapriceDraft.maxQuestionLength)")
+                        .monospacedDigit()
+                        .foregroundStyle(count > CapriceDraft.maxQuestionLength ? .red : Palette.muted)
+                }
+                .font(.caption)
+            }
+
+            if field == .answer1 || field == .answer2 {
+                let rawValue = field == .answer1 ? viewModel.answer1 : viewModel.answer2
+                let count = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).count
+                let message = field == .answer1
+                    ? viewModel.answer1ValidationMessage
+                    : viewModel.answer2ValidationMessage
+                if message != nil || count > CapriceDraft.maxOptionLength - 10 {
+                    HStack {
+                        if let message {
+                            Text(message)
+                                .foregroundStyle(.red)
+                        }
+                        Spacer(minLength: 8)
+                        Text("\(count)/\(CapriceDraft.maxOptionLength)")
+                            .monospacedDigit()
+                            .foregroundStyle(count > CapriceDraft.maxOptionLength ? .red : Palette.muted)
+                    }
                     .font(.caption)
-                    .foregroundStyle(Palette.muted)
+                }
             }
 
             if field == .price {

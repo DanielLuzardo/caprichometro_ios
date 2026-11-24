@@ -46,8 +46,9 @@ struct GetNearbyCapricesUseCase {
         let locationTask = Task {
             try await locationRepository.currentApproximateLocation()
         }
-        let blockedIDsTask = Task {
-            Set((try? await friendshipRepository?.blockedUserIDs(for: userID)) ?? [])
+        let blockedIDsTask = Task { () -> Set<String> in
+            guard let friendshipRepository else { return [] }
+            return Set(try await friendshipRepository.blockedUserIDs(for: userID))
         }
         defer {
             locationTask.cancel()
@@ -62,7 +63,7 @@ struct GetNearbyCapricesUseCase {
         ) { batch in
             try Task.checkCancellation()
             let location = try await locationTask.value
-            let blockedIDs = await blockedIDsTask.value
+            let blockedIDs = try await blockedIDsTask.value
             let candidates = Self.sortedCandidates(
                 caprices: batch.caprices,
                 currentUserID: userID,
@@ -79,7 +80,8 @@ struct GetNearbyCapricesUseCase {
     }
 
     func hydrateCandidates(
-        _ candidates: [NearbyCapriceCandidate]
+        _ candidates: [NearbyCapriceCandidate],
+        for viewerUserID: String? = nil
     ) async throws -> [CapriceFeedItem] {
         var authorsByID: [String: UserProfile] = [:]
         let authorIDs = Array(Set(candidates.map { $0.caprice.userID })).sorted()
@@ -95,6 +97,13 @@ struct GetNearbyCapricesUseCase {
                     group.addTask { @MainActor in
                         try Task.checkCancellation()
                         do {
+                            if let friendshipRepository,
+                               let viewerUserID,
+                               !viewerUserID.isEmpty,
+                               try await friendshipRepository.isBlocked(between: viewerUserID, and: authorID) {
+                                return (authorID, nil)
+                            }
+                            try Task.checkCancellation()
                             return (authorID, try await userProfileRepository.findByID(authorID))
                         } catch is CancellationError {
                             throw CancellationError()
@@ -137,9 +146,12 @@ struct GetNearbyCapricesUseCase {
         }
 
         let location = try await locationRepository.currentApproximateLocation()
-        let blockedIDs = Set(
-            (try? await friendshipRepository?.blockedUserIDs(for: userID)) ?? []
-        )
+        let blockedIDs: Set<String>
+        if let friendshipRepository {
+            blockedIDs = Set(try await friendshipRepository.blockedUserIDs(for: userID))
+        } else {
+            blockedIDs = []
+        }
         var authorsByID: [String: UserProfile] = [:]
         var attemptedAuthorIDs = Set<String>()
 
@@ -178,8 +190,18 @@ struct GetNearbyCapricesUseCase {
                 let upperBound = min(lowerBound + chunkSize, missingAuthorIDs.count)
                 for authorID in missingAuthorIDs[lowerBound..<upperBound] {
                     attemptedAuthorIDs.insert(authorID)
-                    if let profile = try? await userProfileRepository.findByID(authorID) {
-                        authorsByID[authorID] = profile
+                    do {
+                        if let friendshipRepository,
+                           try await friendshipRepository.isBlocked(between: userID, and: authorID) {
+                            continue
+                        }
+                        if let profile = try await userProfileRepository.findByID(authorID) {
+                            authorsByID[authorID] = profile
+                        }
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        // Fail closed on block/profile read errors for an individual author.
                     }
                 }
 

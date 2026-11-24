@@ -144,8 +144,9 @@ struct FeedCommentsPreviewSheet: View {
             .padding(.bottom, 12)
 
             HStack(spacing: 10) {
-                if !item.caprice.imageURL.isEmpty {
+                if item.caprice.hasImage {
                     CapriceImageView(
+                        capriceID: item.caprice.id,
                         imageURL: item.caprice.imageURL,
                         contentMode: .fill
                     )

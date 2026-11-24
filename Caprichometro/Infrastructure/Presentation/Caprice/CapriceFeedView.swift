@@ -222,7 +222,7 @@ struct CapriceFeedView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .fullScreenCover(item: $selectedPhoto) { photo in
-            FullScreenImageViewer(imageURL: photo.imageURL)
+            FullScreenImageViewer(capriceID: photo.id, imageURL: photo.imageURL)
         }
         .navigationDestination(item: $selectedFriendID) { userID in
             FriendProfileView(userID: userID)
@@ -675,7 +675,7 @@ struct CapriceFeedView: View {
             .accessibilityLabel("Abrir capricho: \(item.caprice.question)")
             .accessibilityHint("Abrir capricho")
 
-            if !item.caprice.imageURL.isEmpty {
+            if item.caprice.hasImage {
                 ZStack(alignment: .bottomTrailing) {
                     photoButton(item)
                     if let price = item.caprice.price {
@@ -992,7 +992,7 @@ struct CapriceFeedView: View {
         Button {
             selectedPhoto = PhotoRoute(id: item.caprice.id, imageURL: item.caprice.imageURL)
         } label: {
-            CapriceImageView(imageURL: item.caprice.imageURL, contentMode: .fill)
+            CapriceImageView(capriceID: item.caprice.id, imageURL: item.caprice.imageURL, contentMode: .fill)
                 .frame(maxWidth: .infinity)
                 .frame(height: 250)
                 .background(Style.photoBackground)

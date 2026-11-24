@@ -115,39 +115,11 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
     }
 
     private static func decodeCaprice(_ document: QueryDocumentSnapshot) -> Caprice? {
-        let data = document.data()
-        guard let userID = data["userId"] as? String, !userID.isEmpty,
-              let nearbyCell = data["nearbyCell"] as? String, !nearbyCell.isEmpty,
-              let type = data["type"] as? String,
-              let question = data["question"] as? String,
-              let answer1 = data["answer1"] as? String,
-              let answer2 = data["answer2"] as? String,
-              let timestamp = data["timestamp"] as? Int64,
-              timestamp > 0,
-              timestamp <= Int64.max - 300_000 else {
-            return nil
-        }
-
-        let rawVisibleToUserIDs = data["visibleToUserIds"]
-        let visibleToUserIDs = rawVisibleToUserIDs == nil
-            ? []
-            : (rawVisibleToUserIDs as? [String] ?? [userID])
-
-        return Caprice(
+        FirestoreCapriceDecoder.decode(
             id: document.documentID,
-            userID: userID,
-            type: type,
-            question: question,
-            answer1: answer1,
-            answer2: answer2,
-            price: data["price"] as? Double,
-            timestamp: timestamp,
-            imageURL: data["imageUrl"] as? String ?? "",
-            visibleToUserIDs: visibleToUserIDs,
-            nearbyCell: nearbyCell,
-            locationCell: data["locationCell"] as? String,
-            finalDecision: data["finalDecision"] as? Int,
-            finalDecisionAt: data["finalDecisionAt"] as? Int64
+            data: document.data(),
+            requireValidTimestamp: true,
+            requireNonEmptyNearbyCell: true
         )
     }
 }

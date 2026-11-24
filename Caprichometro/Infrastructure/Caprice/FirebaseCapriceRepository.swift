@@ -107,9 +107,6 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             "visibleToUserIds": caprice.visibleToUserIDs
         ]
 
-        if !caprice.imageURL.isEmpty {
-            data["imageUrl"] = caprice.imageURL
-        }
         if let price = caprice.price {
             data["price"] = price
         }
@@ -120,9 +117,22 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             data["locationCell"] = locationCell
         }
 
-        let document = try await database
-            .collection("caprices")
-            .addDocument(data: data)
+        let document = database.collection("caprices").document()
+        if !caprice.imageURL.isEmpty {
+            data["hasImage"] = true
+            let mediaReference = document.collection("media").document("image")
+            let mediaData: [String: Any] = [
+                "imageUrl": caprice.imageURL,
+                "userId": caprice.userID,
+                "createdAt": caprice.timestamp
+            ]
+            let batch = database.batch()
+            batch.setData(data, forDocument: document)
+            batch.setData(mediaData, forDocument: mediaReference)
+            try await batch.commit()
+        } else {
+            try await document.setData(data)
+        }
 
         CapriceReadCache.shared.invalidate(userID: caprice.userID)
         return document.documentID
@@ -156,8 +166,9 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             guard !snapshot.isEmpty else { return }
 
             for document in snapshot.documents {
-                // El padre debe seguir existiendo si falla la limpieza de sus votos.
-                try await deleteVotes(in: document.reference, for: userID)
+                // El padre debe seguir existiendo si falla la limpieza de sus subcolecciones.
+                try await deleteSubcollection("votes", in: document.reference, for: userID)
+                try await deleteSubcollection("media", in: document.reference, for: userID)
                 try ensureDeletionSession(userID)
                 // Las fotos Base64 pueden ser grandes: no agrupar todos los padres.
                 try await document.reference.delete()
@@ -165,10 +176,14 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         }
     }
 
-    private func deleteVotes(in caprice: DocumentReference, for userID: String) async throws {
+    private func deleteSubcollection(
+        _ name: String,
+        in caprice: DocumentReference,
+        for userID: String
+    ) async throws {
         while true {
             try ensureDeletionSession(userID)
-            let snapshot = try await caprice.collection("votes")
+            let snapshot = try await caprice.collection(name)
                 .limit(to: 450).getDocuments(source: .server)
             try ensureDeletionSession(userID)
             guard !snapshot.isEmpty else { return }
@@ -213,28 +228,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         try Task.checkCancellation()
 
         let caprices = snapshot.documents.map { document in
-            let data = document.data()
-            let rawVisibleToUserIDs = data["visibleToUserIds"]
-            let visibleToUserIDs = rawVisibleToUserIDs == nil
-                ? []
-                : (rawVisibleToUserIDs as? [String] ?? [data["userId"] as? String ?? ""])
-
-            return Caprice(
-                id: document.documentID,
-                userID: data["userId"] as? String ?? "",
-                type: data["type"] as? String ?? "",
-                question: data["question"] as? String ?? "",
-                answer1: data["answer1"] as? String ?? "",
-                answer2: data["answer2"] as? String ?? "",
-                price: data["price"] as? Double,
-                timestamp: data["timestamp"] as? Int64 ?? 0,
-                imageURL: data["imageUrl"] as? String ?? "",
-                visibleToUserIDs: visibleToUserIDs,
-                nearbyCell: data["nearbyCell"] as? String,
-                locationCell: data["locationCell"] as? String,
-                finalDecision: data["finalDecision"] as? Int,
-                finalDecisionAt: data["finalDecisionAt"] as? Int64
-            )
+            FirestoreCapriceDecoder.decodePermissive(id: document.documentID, data: document.data())
         }
         // El límite se aplica después de ordenar, para conservar los más recientes.
         return caprices.sorted {

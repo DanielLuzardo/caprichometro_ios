@@ -95,6 +95,21 @@ final class CreateCapriceViewModel {
         return price
     }
 
+    var questionValidationMessage: String? {
+        guard draft.question.count > CapriceDraft.maxQuestionLength else { return nil }
+        return "La pregunta no puede superar \(CapriceDraft.maxQuestionLength) caracteres."
+    }
+
+    var answer1ValidationMessage: String? {
+        guard draft.answer1.count > CapriceDraft.maxOptionLength else { return nil }
+        return "La opción no puede superar \(CapriceDraft.maxOptionLength) caracteres."
+    }
+
+    var answer2ValidationMessage: String? {
+        guard draft.answer2.count > CapriceDraft.maxOptionLength else { return nil }
+        return "La opción no puede superar \(CapriceDraft.maxOptionLength) caracteres."
+    }
+
     var priceValidationMessage: String? {
         let trimmedPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPrice.isEmpty else { return nil }
@@ -102,6 +117,9 @@ final class CreateCapriceViewModel {
             return "Escribe un precio válido, por ejemplo 49,99."
         }
         guard price >= 0 else { return "El precio no puede ser negativo." }
+        guard price <= CapriceDraft.maxPrice else {
+            return "El precio no puede superar 1.000.000 €."
+        }
         return nil
     }
 

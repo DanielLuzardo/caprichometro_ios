@@ -63,4 +63,47 @@ final class CapriceBuilderTests: XCTestCase {
         XCTAssertEqual(saved.expirationTimestamp, initial.expirationTimestamp)
         XCTAssertEqual(saved.question, initial.question)
     }
+
+    func testBuilderRejectsOutOfRangePriceAndAcceptsBounds() throws {
+        for invalidPrice in [-0.01, 1_000_000.01, .infinity, .nan] {
+            XCTAssertThrowsError(
+                try Caprice.Builder()
+                    .setUserID("author")
+                    .setQuestion("123456")
+                    .setOptions("Sí", "No")
+                    .setPrice(invalidPrice)
+                    .build()
+            ) {
+                XCTAssertEqual($0 as? CapriceValidationError, .invalidPrice)
+            }
+        }
+
+        let zeroCaprice = try Caprice.Builder()
+            .setUserID("author").setQuestion("123456").setOptions("Sí", "No").setPrice(0).build()
+        XCTAssertEqual(zeroCaprice.price, 0)
+
+        let maxCaprice = try Caprice.Builder()
+            .setUserID("author").setQuestion("123456").setOptions("Sí", "No").setPrice(1_000_000).build()
+        XCTAssertEqual(maxCaprice.price, 1_000_000)
+    }
+
+    func testHasImageReflectsMediaFlagOrLegacyImageURL() {
+        let subcollectionOnly = Caprice(
+            id: "c1", userID: "u1", type: "Compra", question: "123456",
+            answer1: "Sí", answer2: "No", timestamp: 1_000, imageURL: "", hasImage: true
+        )
+        XCTAssertTrue(subcollectionOnly.hasImage)
+
+        let legacyOnly = Caprice(
+            id: "c2", userID: "u1", type: "Compra", question: "123456",
+            answer1: "Sí", answer2: "No", timestamp: 1_000, imageURL: "data:image/webp;base64,abc"
+        )
+        XCTAssertTrue(legacyOnly.hasImage)
+
+        let noImage = Caprice(
+            id: "c3", userID: "u1", type: "Compra", question: "123456",
+            answer1: "Sí", answer2: "No", timestamp: 1_000
+        )
+        XCTAssertFalse(noImage.hasImage)
+    }
 }

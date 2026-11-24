@@ -12,6 +12,7 @@ final class NearbyCapriceFeedViewModel {
     private(set) var needsLocationSettings = false
 
     private let getNearbyCapricesUseCase: GetNearbyCapricesUseCase
+    @ObservationIgnored private var activeUserID: String?
     @ObservationIgnored private var loadedUserID: String?
     @ObservationIgnored private var loadedFriendIDs: Set<String>?
     @ObservationIgnored private var loadedAt: Date?
@@ -85,6 +86,7 @@ final class NearbyCapriceFeedViewModel {
         }
 
         let currentFriendIDs = Set(friendIDs)
+        activeUserID = userID
         let isRefreshingLoadedFeed = hasLoadedFeed
             && loadedUserID == userID
             && loadedFriendIDs == currentFriendIDs
@@ -189,7 +191,10 @@ final class NearbyCapriceFeedViewModel {
                     }
                 }
                 do {
-                    let hydratedItems = try await self.getNearbyCapricesUseCase.hydrateCandidates(batch)
+                    let hydratedItems = try await self.getNearbyCapricesUseCase.hydrateCandidates(
+                        batch,
+                        for: self.activeUserID
+                    )
                     guard !Task.isCancelled, version == self.loadVersion else { return }
                     self.attemptedCandidateIDs.formUnion(batch.map(\.id))
                     for item in hydratedItems {
@@ -247,6 +252,7 @@ final class NearbyCapriceFeedViewModel {
 
     private func reset() {
         loadVersion += 1
+        activeUserID = nil
         clearFeed()
         isLoading = false
         errorMessage = nil

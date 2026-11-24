@@ -74,6 +74,20 @@ final class SaveCapriceUseCaseTests: XCTestCase {
         XCTAssertEqual(returned.expirationTimestamp, stored.expirationTimestamp)
     }
 
+    func testInvalidPriceIsRejectedBeforeRepositoryWrite() async {
+        let repository = TestCapriceRepository()
+        do {
+            _ = try await SaveCapriceUseCase(repository: repository).execute(
+                type: "Compra", question: "123456", answer1: "Sí", answer2: "No",
+                userID: "author", price: 1_000_001
+            )
+            XCTFail("Expected validation failure")
+        } catch {
+            XCTAssertEqual(error as? CapriceValidationError, .invalidPrice)
+        }
+        XCTAssertTrue(repository.savedCaprices.isEmpty)
+    }
+
     func testRepositoryFailureIsPropagatedAfterSuccessfulValidation() async {
         let repository = TestCapriceRepository()
         repository.saveError = TestFailure.expected

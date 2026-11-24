@@ -29,41 +29,15 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                             guard change.type == .added else { return nil }
 
                             let document = change.document
-                            let data = document.data()
-                            guard
-                                let authorID = data["userId"] as? String,
-                                authorID == userID,
-                                let type = data["type"] as? String,
-                                let question = data["question"] as? String,
-                                let answer1 = data["answer1"] as? String,
-                                let answer2 = data["answer2"] as? String,
-                                let createdAt = data["timestamp"] as? Int64,
-                                createdAt > timestamp,
-                                createdAt <= Int64.max - 300_000
-                            else {
+                            guard let caprice = FirestoreCapriceDecoder.decode(
+                                id: document.documentID,
+                                data: document.data(),
+                                requireValidTimestamp: true,
+                                expectedUserID: userID
+                            ), caprice.timestamp > timestamp else {
                                 return nil
                             }
-                            let rawVisibleToUserIDs = data["visibleToUserIds"]
-                            let visibleToUserIDs = rawVisibleToUserIDs == nil
-                                ? []
-                                : (rawVisibleToUserIDs as? [String] ?? [authorID])
-
-                            return Caprice(
-                                id: document.documentID,
-                                userID: authorID,
-                                type: type,
-                                question: question,
-                                answer1: answer1,
-                                answer2: answer2,
-                                price: data["price"] as? Double,
-                                timestamp: createdAt,
-                                imageURL: data["imageUrl"] as? String ?? "",
-                                visibleToUserIDs: visibleToUserIDs,
-                                nearbyCell: data["nearbyCell"] as? String,
-                                locationCell: data["locationCell"] as? String,
-                                finalDecision: data["finalDecision"] as? Int,
-                                finalDecisionAt: data["finalDecisionAt"] as? Int64
-                            )
+                            return caprice
                         }
 
                         if !caprices.isEmpty {
@@ -107,40 +81,16 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
                                 let finalDecision = data["finalDecision"] as? Int,
                                 finalDecision == 1 || finalDecision == 2,
                                 let finalDecisionAt = data["finalDecisionAt"] as? Int64,
-                                finalDecisionAt > timestamp,
-                                let authorID = data["userId"] as? String,
-                                authorID == userID,
-                                let type = data["type"] as? String,
-                                let question = data["question"] as? String,
-                                let answer1 = data["answer1"] as? String,
-                                let answer2 = data["answer2"] as? String,
-                                let createdAt = data["timestamp"] as? Int64,
-                                createdAt > 0,
-                                createdAt <= Int64.max - 300_000
+                                finalDecisionAt > timestamp
                             else {
                                 return nil
                             }
 
-                            let rawVisibleToUserIDs = data["visibleToUserIds"]
-                            let visibleToUserIDs = rawVisibleToUserIDs == nil
-                                ? []
-                                : (rawVisibleToUserIDs as? [String] ?? [authorID])
-
-                            return Caprice(
+                            return FirestoreCapriceDecoder.decode(
                                 id: change.document.documentID,
-                                userID: authorID,
-                                type: type,
-                                question: question,
-                                answer1: answer1,
-                                answer2: answer2,
-                                price: data["price"] as? Double,
-                                timestamp: createdAt,
-                                imageURL: data["imageUrl"] as? String ?? "",
-                                visibleToUserIDs: visibleToUserIDs,
-                                nearbyCell: data["nearbyCell"] as? String,
-                                locationCell: data["locationCell"] as? String,
-                                finalDecision: finalDecision,
-                                finalDecisionAt: finalDecisionAt
+                                data: data,
+                                requireValidTimestamp: true,
+                                expectedUserID: userID
                             )
                         }
 

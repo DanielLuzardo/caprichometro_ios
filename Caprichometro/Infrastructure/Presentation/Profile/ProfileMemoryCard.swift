@@ -24,8 +24,12 @@ struct ProfileMemoryCard: View {
                     endPoint: .bottom
                 )
 
-                if !caprice.imageURL.isEmpty {
-                    CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                if caprice.hasImage {
+                    CapriceImageView(
+                        capriceID: caprice.id,
+                        imageURL: caprice.imageURL,
+                        contentMode: .fill
+                    )
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
 
@@ -37,7 +41,7 @@ struct ProfileMemoryCard: View {
                 }
 
                 VStack(spacing: 6) {
-                    if caprice.imageURL.isEmpty {
+                    if !caprice.hasImage {
                         Text(emoji)
                             .font(.system(size: 34))
                     }
@@ -45,7 +49,7 @@ struct ProfileMemoryCard: View {
                         .font(.system(size: 11, weight: .bold))
                         .lineLimit(2)
 
-                    if caprice.imageURL.isEmpty {
+                    if !caprice.hasImage {
                         Text("\(caprice.answer1) / \(caprice.answer2)")
                             .font(.system(size: 9))
                             .foregroundStyle(.white.opacity(0.7))
@@ -58,7 +62,7 @@ struct ProfileMemoryCard: View {
                 .frame(
                     width: geometry.size.width,
                     height: geometry.size.height,
-                    alignment: caprice.imageURL.isEmpty ? .center : .bottom
+                    alignment: caprice.hasImage ? .bottom : .center
                 )
 
                 VStack {

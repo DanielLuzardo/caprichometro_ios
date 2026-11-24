@@ -1,9 +1,15 @@
 import SwiftUI
 
 struct FullScreenImageViewer: View {
+    let capriceID: String?
     let imageURL: String
     @State private var zoomScale: CGFloat = 1
     @Environment(\.dismiss) private var dismiss
+
+    init(capriceID: String? = nil, imageURL: String) {
+        self.capriceID = capriceID
+        self.imageURL = imageURL
+    }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -11,7 +17,12 @@ struct FullScreenImageViewer: View {
                 .ignoresSafeArea()
                 .onTapGesture { if zoomScale <= 1.01 { dismiss() } }
 
-            CapriceImageView(imageURL: imageURL, zoomScale: $zoomScale, onCloseZoom: { dismiss() })
+            CapriceImageView(
+                capriceID: capriceID,
+                imageURL: imageURL,
+                zoomScale: $zoomScale,
+                onCloseZoom: { dismiss() }
+            )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 60)

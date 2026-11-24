@@ -51,7 +51,7 @@ struct ResultView: View {
                             ProgressView("Cargando el veredicto…").tint(lime)
                         }
 
-                        if caprice.imageURL.isEmpty,
+                        if !caprice.hasImage,
                            !viewModel.isAuthor,
                            let finalDecision = viewModel.finalDecision {
                             finalDecisionSummary(finalDecision)
@@ -205,10 +205,14 @@ struct ResultView: View {
                 Spacer(minLength: 0)
             }
 
-            if !caprice.imageURL.isEmpty {
+            if caprice.hasImage {
                 Button(action: onOpenPhoto) {
                     ZStack(alignment: .topLeading) {
-                        CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                        CapriceImageView(
+                            capriceID: caprice.id,
+                            imageURL: caprice.imageURL,
+                            contentMode: .fill
+                        )
                             .frame(maxWidth: .infinity)
                             .frame(height: 320)
                             .clipped()

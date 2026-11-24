@@ -178,7 +178,12 @@ final class ProfileViewModel {
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == userID,
                   profile?.id == userID else { return false }
-            biographyErrorMessage = "No se pudo guardar la biografía. Inténtalo de nuevo."
+            switch error {
+            case UpdateUserBiographyError.biographyTooLong:
+                biographyErrorMessage = "La biografía no puede superar los \(UpdateUserBiographyUseCase.maxLength) caracteres."
+            default:
+                biographyErrorMessage = "No se pudo guardar la biografía. Inténtalo de nuevo."
+            }
             let error = error as NSError
             print("[ProfileBiography] \(error.domain) (\(error.code)): \(error.localizedDescription)")
             return false

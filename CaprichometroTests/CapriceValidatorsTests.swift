@@ -19,6 +19,36 @@ final class CapriceValidatorsTests: XCTestCase {
         assertRejected(question: " 12345 ", expected: .questionTooShort)
     }
 
+    func testQuestionAtMaxLengthIsAcceptedAndOverMaxIsRejected() throws {
+        let maxQuestion = String(repeating: "a", count: CapriceDraft.maxQuestionLength)
+        XCTAssertNoThrow(
+            try CapriceValidators.makeChain().validate(
+                CapriceDraft(question: " \(maxQuestion) ", answer1: "Sí", answer2: "No")
+            )
+        )
+        assertRejected(
+            question: String(repeating: "a", count: CapriceDraft.maxQuestionLength + 1),
+            expected: .questionTooLong
+        )
+    }
+
+    func testOptionsAtMaxLengthAreAcceptedAndOverMaxAreRejected() throws {
+        let maxOption = String(repeating: "x", count: CapriceDraft.maxOptionLength)
+        XCTAssertNoThrow(
+            try CapriceValidators.makeChain().validate(
+                CapriceDraft(question: "123456", answer1: maxOption, answer2: String(repeating: "y", count: CapriceDraft.maxOptionLength))
+            )
+        )
+        assertRejected(
+            answer1: String(repeating: "x", count: CapriceDraft.maxOptionLength + 1),
+            expected: .firstAnswerTooLong
+        )
+        assertRejected(
+            answer2: String(repeating: "y", count: CapriceDraft.maxOptionLength + 1),
+            expected: .secondAnswerTooLong
+        )
+    }
+
     func testBlankFirstOptionIsRejectedBeforeSecondOption() {
         assertRejected(answer1: " ", answer2: "", expected: .firstAnswerRequired)
     }

@@ -17,6 +17,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
     let price: Double?
     let timestamp: Int64
     let imageURL: String
+    let hasImage: Bool
     let visibleToUserIDs: [String]
     let nearbyCell: String?
     let locationCell: String?
@@ -33,6 +34,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         price: Double? = nil,
         timestamp: Int64,
         imageURL: String = "",
+        hasImage: Bool? = nil,
         visibleToUserIDs: [String] = [],
         nearbyCell: String? = nil,
         locationCell: String? = nil,
@@ -48,6 +50,7 @@ struct Caprice: Identifiable, Hashable, Sendable {
         self.price = price
         self.timestamp = timestamp
         self.imageURL = imageURL
+        self.hasImage = hasImage ?? !imageURL.isEmpty
         self.visibleToUserIDs = visibleToUserIDs
         self.nearbyCell = nearbyCell
         self.locationCell = locationCell
@@ -161,6 +164,9 @@ extension Caprice {
         func build() throws -> Caprice {
             let draft = CapriceDraft(question: question, answer1: answer1, answer2: answer2)
             try CapriceValidators.makeChain().validate(draft)
+            if let price, !price.isFinite || price < 0 || price > CapriceDraft.maxPrice {
+                throw CapriceValidationError.invalidPrice
+            }
             return Caprice(
                 id: id, userID: userID, type: type,
                 question: draft.question, answer1: draft.answer1, answer2: draft.answer2,

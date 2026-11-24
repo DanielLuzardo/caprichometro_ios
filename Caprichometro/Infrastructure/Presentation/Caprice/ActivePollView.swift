@@ -167,7 +167,7 @@ struct ActivePollView: View {
                 }
         )
         .fullScreenCover(isPresented: $showsPhoto) {
-            FullScreenImageViewer(imageURL: caprice.imageURL)
+            FullScreenImageViewer(capriceID: caprice.id, imageURL: caprice.imageURL)
         }
         .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
         .navigationBarTitleDisplayMode(.inline)
@@ -225,9 +225,13 @@ struct ActivePollView: View {
                     pollAuthor
                     pollQuestion
 
-                    if !caprice.imageURL.isEmpty {
+                    if caprice.hasImage {
                         Button { showsPhoto = true } label: {
-                            CapriceImageView(imageURL: caprice.imageURL, contentMode: .fill)
+                            CapriceImageView(
+                                capriceID: caprice.id,
+                                imageURL: caprice.imageURL,
+                                contentMode: .fill
+                            )
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 260)
                                 .clipped()

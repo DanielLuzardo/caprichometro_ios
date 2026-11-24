@@ -15,12 +15,14 @@ struct CaprichometroApp: App {
 
     @State private var authViewModel = AuthComposition.makeViewModel()
     @State private var userAvatarStore = UserAvatarStore()
+    @State private var capriceMediaStore = CapriceComposition.makeCapriceMediaStore()
 
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: authViewModel)
                 .environment(appDelegate.notificationRouter)
                 .environment(userAvatarStore)
+                .environment(capriceMediaStore)
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)
                 }
