@@ -46,7 +46,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>API_KEY</key>
-            <string>ci-placeholder-api-key</string>
+            <string>AIzaSy000000000000000000000000000000000</string>
             <key>BUNDLE_ID</key>
             <string>pamn2026.Caprichometro</string>
             <key>GCM_SENDER_ID</key>
@@ -72,6 +72,7 @@ jobs:
           </dict>
           </plist>
           PLIST
+          plutil -lint Caprichometro/GoogleService-Info.plist
 
       - name: Show Xcode version
         run: |
@@ -84,6 +85,17 @@ jobs:
             -project Caprichometro.xcodeproj \
             -scheme Caprichometro \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.0' \
+            -destination-timeout 90 \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/Caprichometro.xcresult" \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: ${{ runner.temp }}/Caprichometro.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
