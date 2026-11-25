@@ -19,6 +19,7 @@ struct LoggedInView: View {
     @State private var notificationsViewModel =
         CapriceComposition.makeFriendNotificationsViewModel()
     @State private var notificationRetryVersion = 0
+    @State private var connectivityMonitor = NetworkConnectivityMonitor()
 
     private struct ObservationID: Equatable {
         let isInBackground: Bool
@@ -132,6 +133,9 @@ struct LoggedInView: View {
             bottomNavigationBar
         }
         .preferredColorScheme(.dark)
+        .task {
+            connectivityMonitor.start()
+        }
         .task(id: ownObservationID) {
             guard !ownObservationID.isInBackground else { return }
             await ownCapriceViewModel.observe()
@@ -143,17 +147,32 @@ struct LoggedInView: View {
             if let caprice { ownCapriceViewModel.recordCreatedCaprice(caprice) }
         }
         .safeAreaInset(edge: .top) {
-            if let message = notificationsViewModel.errorMessage {
-                HStack {
-                    Text(message)
-                        .font(.caption)
-                    Button("Reintentar") {
-                        notificationRetryVersion += 1
+            VStack(spacing: 0) {
+                if !connectivityMonitor.isConnected {
+                    HStack(spacing: 8) {
+                        Image(systemName: "wifi.slash")
+                            .accessibilityHidden(true)
+                        Text("Sin conexión. El contenido puede no estar actualizado.")
+                            .font(.caption)
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.orange.opacity(0.18))
                 }
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(.bar)
+
+                if let message = notificationsViewModel.errorMessage {
+                    HStack {
+                        Text(message)
+                            .font(.caption)
+                        Button("Reintentar") {
+                            notificationRetryVersion += 1
+                        }
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                }
             }
         }
         .task(id: observationID) {

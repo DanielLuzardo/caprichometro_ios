@@ -188,9 +188,21 @@ struct CreateCapriceView: View {
                 }
 
                 if let errorMessage = viewModel.errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Button("Reintentar") {
+                            Task {
+                                await viewModel.save(visibleToUserIDs: Array(selectedFriendIDs))
+                            }
+                        }
+                        .font(.footnote.bold())
+                        .foregroundStyle(Palette.lime)
+                        .disabled(!viewModel.canSave || viewModel.isSaving)
+                    }
                 }
             }
             .padding(.horizontal, 16)
