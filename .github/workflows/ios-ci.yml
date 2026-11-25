@@ -32,7 +32,7 @@ jobs:
   unit-tests:
     name: Build and test on iOS Simulator
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
@@ -79,16 +79,27 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
 
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-27.2-swiftpm-
+
       - name: Run unit tests
+        timeout-minutes: 55
         run: |
           xcodebuild test \
             -project Caprichometro.xcodeproj \
             -scheme Caprichometro \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.0' \
             -destination-timeout 90 \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/Caprichometro.xcresult" \
             -parallel-testing-enabled NO \
+            -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Upload test reports
