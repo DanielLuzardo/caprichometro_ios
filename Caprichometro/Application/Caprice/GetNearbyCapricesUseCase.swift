@@ -56,13 +56,15 @@ struct GetNearbyCapricesUseCase {
         }
 
         try Task.checkCancellation()
+        let location = try await locationTask.value
+        try Task.checkCancellation()
         try await capriceRepository.streamDiscoverableCaprices(
+            around: location,
             initialBatchSize: 5,
             pageSize: 20,
             includeCache: true
         ) { batch in
             try Task.checkCancellation()
-            let location = try await locationTask.value
             let blockedIDs = try await blockedIDsTask.value
             let candidates = Self.sortedCandidates(
                 caprices: batch.caprices,
@@ -157,6 +159,7 @@ struct GetNearbyCapricesUseCase {
 
         try Task.checkCancellation()
         try await capriceRepository.streamDiscoverableCaprices(
+            around: location,
             initialBatchSize: 5,
             pageSize: 20,
             includeCache: true

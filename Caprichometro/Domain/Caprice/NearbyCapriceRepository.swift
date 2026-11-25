@@ -23,9 +23,32 @@ protocol NearbyCapriceRepository: AnyObject {
         includeCache: Bool,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws
+
+    func streamDiscoverableCaprices(
+        around location: ApproximateLocation,
+        initialBatchSize: Int,
+        pageSize: Int,
+        includeCache: Bool,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws
 }
 
 extension NearbyCapriceRepository {
+    func streamDiscoverableCaprices(
+        around location: ApproximateLocation,
+        initialBatchSize: Int = 5,
+        pageSize: Int = 20,
+        includeCache: Bool = true,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        try await streamDiscoverableCaprices(
+            initialBatchSize: initialBatchSize,
+            pageSize: pageSize,
+            includeCache: includeCache,
+            onBatch: onBatch
+        )
+    }
+
     func streamDiscoverableCaprices(
         initialBatchSize: Int = 5,
         pageSize: Int = 20,

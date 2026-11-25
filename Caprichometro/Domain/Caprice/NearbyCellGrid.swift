@@ -3,6 +3,23 @@ import Foundation
 enum NearbyCellGrid {
     static let cellSizeDegrees = 0.05
 
+    static func nearbyCellIDs(around location: ApproximateLocation) -> [String] {
+        let centerLatitude = min(3599, Int(floor((location.latitude + 90) / cellSizeDegrees)))
+        let longitudeCellCount = Int(360 / cellSizeDegrees)
+        let centerLongitude = Int(floor((location.longitude + 180) / cellSizeDegrees))
+
+        return (-2...2).flatMap { latitudeOffset in
+            (-2...2).compactMap { longitudeOffset -> String? in
+                let latitudeIndex = centerLatitude + latitudeOffset
+                guard (0..<3600).contains(latitudeIndex) else { return nil }
+                let rawLongitudeIndex = centerLongitude + longitudeOffset
+                let longitudeIndex = ((rawLongitudeIndex % longitudeCellCount) + longitudeCellCount)
+                    % longitudeCellCount
+                return "v1_\(latitudeIndex)_\(longitudeIndex)"
+            }
+        }
+    }
+
     static func cellID(for location: ApproximateLocation) -> String {
         let latitudeIndex = min(3599, Int(floor((location.latitude + 90) / cellSizeDegrees)))
         let rawLongitudeIndex = Int(floor((location.longitude + 180) / cellSizeDegrees))

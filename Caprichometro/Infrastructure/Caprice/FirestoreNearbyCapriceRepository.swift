@@ -42,14 +42,53 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
         includeCache: Bool = true,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws {
-        let baseQuery = database.collection("caprices")
+        try await streamDiscoverableCaprices(
+            nearbyCellIDs: [],
+            initialBatchSize: initialBatchSize,
+            pageSize: pageSize,
+            includeCache: includeCache,
+            onBatch: onBatch
+        )
+    }
+
+    func streamDiscoverableCaprices(
+        around location: ApproximateLocation,
+        initialBatchSize: Int = 5,
+        pageSize: Int = 20,
+        includeCache: Bool = true,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        try await streamDiscoverableCaprices(
+            nearbyCellIDs: NearbyCellGrid.nearbyCellIDs(around: location),
+            initialBatchSize: initialBatchSize,
+            pageSize: pageSize,
+            includeCache: includeCache,
+            onBatch: onBatch
+        )
+    }
+
+    private func streamDiscoverableCaprices(
+        nearbyCellIDs: [String],
+        initialBatchSize: Int,
+        pageSize: Int,
+        includeCache: Bool,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        let caprices = database.collection("caprices")
+        let baseQuery = caprices
             .whereField("nearbyCell", isNotEqualTo: "")
             .order(by: "nearbyCell")
+        let nearbyQuery: Query? = nearbyCellIDs.isEmpty ? nil : caprices
+            .whereField("nearbyCell", in: nearbyCellIDs)
+            .order(by: "timestamp", descending: true)
 
         var cachedCaprices: [Caprice] = []
         if includeCache {
             do {
-                let cachedSnapshot = try await baseQuery.getDocuments(source: .cache)
+                let cachedQuery = nearbyQuery ?? baseQuery
+                let cachedSnapshot = try await cachedQuery
+                    .limit(to: max(1, initialBatchSize))
+                    .getDocuments(source: .cache)
                 cachedCaprices = cachedSnapshot.documents.compactMap(Self.decodeCaprice)
                 if !cachedCaprices.isEmpty {
                     try Task.checkCancellation()
@@ -70,6 +109,45 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
 
         var collected: [Caprice] = []
         var collectedIDs = Set<String>()
+
+        if let nearbyQuery {
+            let nearbyDocuments: [QueryDocumentSnapshot]
+            do {
+                try Task.checkCancellation()
+                let nearbySnapshot = try await nearbyQuery
+                    .limit(to: max(1, initialBatchSize))
+                    .getDocuments(source: .server)
+                nearbyDocuments = nearbySnapshot.documents
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // If the local-cell composite index is unavailable, the global query still works.
+                nearbyDocuments = []
+            }
+
+            for document in nearbyDocuments {
+                guard let caprice = Self.decodeCaprice(document),
+                      collectedIDs.insert(caprice.id).inserted else {
+                    continue
+                }
+                collected.append(caprice)
+            }
+
+            if !collected.isEmpty {
+                let nearbyCaprices = collected + cachedCaprices.filter {
+                    !collectedIDs.contains($0.id)
+                }
+                try Task.checkCancellation()
+                try await onBatch(
+                    NearbyCapriceBatch(
+                        caprices: nearbyCaprices,
+                        isFromCache: false,
+                        isComplete: false
+                    )
+                )
+            }
+        }
+
         var lastDocument: QueryDocumentSnapshot?
         var isFirstPage = true
 
