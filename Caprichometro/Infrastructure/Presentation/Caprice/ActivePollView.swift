@@ -19,6 +19,7 @@ struct ActivePollView: View {
     @State private var observationRetryVersion = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
+    @Environment(NetworkConnectivityMonitor.self) private var connectivityMonitor: NetworkConnectivityMonitor?
 
     private let pollBackground = Color(red: 15.0 / 255, green: 15.0 / 255, blue: 15.0 / 255)
     private let pollCardBackground = Color(white: 0.08)
@@ -205,7 +206,18 @@ struct ActivePollView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            Task { await placeNameViewModel.load(cellID: effectiveLocationCell) }
+            Task {
+                await placeNameViewModel.load(cellID: effectiveLocationCell)
+                if connectivityMonitor?.isConnected == true {
+                    await viewModel.retryPendingVote()
+                }
+            }
+        }
+        .onChange(of: connectivityMonitor?.isConnected) { wasConnected, isConnected in
+            guard wasConnected == false, isConnected == true,
+                  scenePhase == .active,
+                  viewModel.pendingVoteOption != nil else { return }
+            Task { await viewModel.retryPendingVote() }
         }
         .task(id: requestedOption) {
             guard let requestedOption else { return }
@@ -263,7 +275,19 @@ struct ActivePollView: View {
                             Text(message)
                                 .font(.subheadline)
                                 .foregroundStyle(.red)
-                            if !viewModel.hasLoadedVote {
+                            if viewModel.pendingVoteOption != nil {
+                                if connectivityMonitor?.isConnected == false {
+                                    Text("Se reintentará al recuperar la conexión.")
+                                        .font(.caption)
+                                        .foregroundStyle(pollSecondary)
+                                } else {
+                                    Button("Reintentar voto") {
+                                        Task { await viewModel.retryPendingVote() }
+                                    }
+                                    .tint(pollLime)
+                                    .disabled(viewModel.isCastingVote)
+                                }
+                            } else if !viewModel.hasLoadedVote {
                                 Button("Reintentar") { loadRetryVersion += 1 }
                                     .disabled(viewModel.isLoadingVote || viewModel.isCastingVote)
                             }

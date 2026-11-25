@@ -12,6 +12,7 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
     private var authorizationContinuation: CheckedContinuation<Void, Error>?
     private var locationContinuation: CheckedContinuation<ApproximateLocation, Error>?
     private var cachedLocation: CachedLocation?
+    private var inFlightLocationRequest: Task<ApproximateLocation, Error>?
 
     private let cachedLocationMaximumAge: TimeInterval = 10 * 60
     private let maximumAcceptedAccuracy: CLLocationAccuracy = 20_000
@@ -36,46 +37,54 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
     }
 
     func currentApproximateLocation() async throws -> ApproximateLocation {
-        try await withTaskCancellationHandler {
-            guard CLLocationManager.locationServicesEnabled() else {
-                throw DeviceLocationError.locationUnavailable
-            }
-            guard authorizationContinuation == nil, locationContinuation == nil else {
-                throw DeviceLocationError.requestInProgress
-            }
+        if let inFlightLocationRequest {
+            return try await inFlightLocationRequest.value
+        }
 
-            switch manager.authorizationStatus {
-            case .notDetermined:
-                try await requestWhenInUseAuthorization()
-            case .authorizedWhenInUse, .authorizedAlways:
-                break
-            case .denied, .restricted:
-                throw DeviceLocationError.permissionDenied
-            @unknown default:
-                throw DeviceLocationError.permissionDenied
-            }
+        let request = Task<ApproximateLocation, Error> { @MainActor [weak self] in
+            guard let self else { throw CancellationError() }
+            defer { self.inFlightLocationRequest = nil }
+            return try await self.requestApproximateLocation()
+        }
+        inFlightLocationRequest = request
+        return try await request.value
+    }
 
-            try Task.checkCancellation()
+    private func requestApproximateLocation() async throws -> ApproximateLocation {
+        guard CLLocationManager.locationServicesEnabled() else {
+            throw DeviceLocationError.locationUnavailable
+        }
+        guard authorizationContinuation == nil, locationContinuation == nil else {
+            throw DeviceLocationError.requestInProgress
+        }
 
-            if let cachedLocation,
-               isFresh(cachedLocation.timestamp, relativeTo: Date()) {
-                return cachedLocation.value
-            }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            try await requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            break
+        case .denied, .restricted:
+            throw DeviceLocationError.permissionDenied
+        @unknown default:
+            throw DeviceLocationError.permissionDenied
+        }
 
-            if let lastKnownLocation = manager.location,
-               let cached = approximateLocation(from: lastKnownLocation, now: Date()) {
-                cachedLocation = cached
-                return cached.value
-            }
+        try Task.checkCancellation()
 
-            return try await withCheckedThrowingContinuation { continuation in
-                locationContinuation = continuation
-                manager.requestLocation()
-            }
-        } onCancel: { [weak self] in
-            Task { @MainActor in
-                self?.cancelPendingRequests()
-            }
+        if let cachedLocation,
+           isFresh(cachedLocation.timestamp, relativeTo: Date()) {
+            return cachedLocation.value
+        }
+
+        if let lastKnownLocation = manager.location,
+           let cached = approximateLocation(from: lastKnownLocation, now: Date()) {
+            cachedLocation = cached
+            return cached.value
+        }
+
+        return try await withCheckedThrowingContinuation { continuation in
+            locationContinuation = continuation
+            manager.requestLocation()
         }
     }
 
@@ -83,20 +92,6 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
         try await withCheckedThrowingContinuation { continuation in
             authorizationContinuation = continuation
             manager.requestWhenInUseAuthorization()
-        }
-    }
-
-    private func cancelPendingRequests() {
-        manager.stopUpdatingLocation()
-
-        if let authorizationContinuation {
-            self.authorizationContinuation = nil
-            authorizationContinuation.resume(throwing: CancellationError())
-        }
-
-        if let locationContinuation {
-            self.locationContinuation = nil
-            locationContinuation.resume(throwing: CancellationError())
         }
     }
 

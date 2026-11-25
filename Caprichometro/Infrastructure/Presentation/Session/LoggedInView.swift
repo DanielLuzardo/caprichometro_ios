@@ -23,6 +23,8 @@ struct LoggedInView: View {
 
     private struct ObservationID: Equatable {
         let isInBackground: Bool
+        let userID: String?
+        let initialFeedReady: Bool
         let friends: [UserProfile]
         let retryVersion: Int
     }
@@ -30,6 +32,8 @@ struct LoggedInView: View {
     private var observationID: ObservationID {
         ObservationID(
             isInBackground: scenePhase == .background,
+            userID: feedViewModel.currentUserID,
+            initialFeedReady: feedViewModel.hasSettledInitialLoadForCurrentUser,
             friends: friendRequestsViewModel?.friends ?? [],
             retryVersion: notificationRetryVersion
         )
@@ -133,6 +137,7 @@ struct LoggedInView: View {
             bottomNavigationBar
         }
         .preferredColorScheme(.dark)
+        .environment(connectivityMonitor)
         .task {
             connectivityMonitor.start()
         }
@@ -178,7 +183,7 @@ struct LoggedInView: View {
         .task(id: observationID) {
             if scenePhase == .background {
                 notificationsViewModel.reset()
-            } else {
+            } else if observationID.initialFeedReady {
                 await notificationsViewModel.observe(
                     friends: friendRequestsViewModel?.friends ?? []
                 )

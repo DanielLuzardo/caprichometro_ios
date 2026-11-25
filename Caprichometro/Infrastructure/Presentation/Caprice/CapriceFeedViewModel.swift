@@ -16,9 +16,14 @@ final class CapriceFeedViewModel {
     private(set) var isRevealingItems = false
     private(set) var errorMessage: String?
     private(set) var hasLoadedFeed = false
+    private(set) var initialFeedReadyUserID: String?
     private(set) var shouldShowLocationPermissionBanner = false
     private(set) var locationAuthorizationStatus: DeviceLocationAuthorizationStatus = .notDetermined
     var currentUserID: String? { currentUserIDProvider() }
+    var hasSettledInitialLoadForCurrentUser: Bool {
+        guard let userID = currentUserID, !userID.isEmpty else { return false }
+        return initialFeedReadyUserID == userID
+    }
 
     @ObservationIgnored private var loadedUserID: String?
     @ObservationIgnored private var loadedFriendIDs: [String] = []
@@ -119,6 +124,9 @@ final class CapriceFeedViewModel {
         friendProfiles: [UserProfile]?
     ) async {
         let friendIDs = Array(Set(friendIDs)).sorted()
+        if initialFeedReadyUserID != currentUserIDProvider() {
+            initialFeedReadyUserID = nil
+        }
         if let loadedUserID, loadedUserID != currentUserIDProvider() {
             applyViewerLocation(nil)
         }
@@ -164,6 +172,7 @@ final class CapriceFeedViewModel {
         let friendIDs = requestedFriendIDs
         let friendProfiles = requestedFriendProfiles
         guard let userID = currentUserIDProvider(), !userID.isEmpty else {
+            initialFeedReadyUserID = nil
             loadedUserID = nil
             loadedFriendIDs = []
             loadedFriendProfiles = []
@@ -172,6 +181,10 @@ final class CapriceFeedViewModel {
             isLoading = false
             errorMessage = "Inicia sesión para ver los caprichos."
             return
+        }
+
+        if initialFeedReadyUserID != userID {
+            initialFeedReadyUserID = nil
         }
 
         if loadedUserID != userID {
@@ -198,6 +211,9 @@ final class CapriceFeedViewModel {
                     // Durante el refresco conserva la lista actual hasta completar la ronda.
                     guard !isRefreshingLoadedFeed || isComplete else { return }
                     self.allItems = self.addingDistances(to: loadedItems)
+                    if !loadedItems.isEmpty || isComplete {
+                        self.initialFeedReadyUserID = userID
+                    }
                     if isComplete {
                         self.loadedUserID = userID
                         self.loadedFriendIDs = friendIDs
@@ -248,6 +264,7 @@ final class CapriceFeedViewModel {
             let nsError = error as NSError
             print("[CapriceFeed] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
             errorMessage = "No se pudieron cargar los caprichos. Inténtalo de nuevo."
+            initialFeedReadyUserID = userID
         }
     }
 

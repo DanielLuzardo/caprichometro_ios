@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class ActivePollViewModel {
     private(set) var userVote: Vote?
+    private(set) var pendingVoteOption: Int?
     private(set) var isLoadingVote = false
     private(set) var isCastingVote = false
     private(set) var hasLoadedVote = false
@@ -145,6 +146,8 @@ final class ActivePollViewModel {
                     self.votes = updates.filter { $0.capriceID == capriceID && ($0.option == 1 || $0.option == 2) }
                     if let myVote = self.votes.first(where: { $0.voterID == userID }) {
                         self.userVote = myVote
+                        self.pendingVoteOption = nil
+                        self.errorMessage = nil
                     }
                     if !self.hasLoadedVote { self.errorMessage = nil }
                     self.loadedUserID = userID
@@ -214,6 +217,7 @@ final class ActivePollViewModel {
             let vote = try await repository.getUserVote(capriceID: caprice.id, voterID: userID)
             guard !Task.isCancelled, version == loadVersion, currentUserIDProvider() == userID else { return }
             if userVote == nil { userVote = vote }
+            if vote != nil { pendingVoteOption = nil }
             loadedUserID = userID
             hasLoadedVote = true
         } catch is CancellationError {
@@ -236,16 +240,23 @@ final class ActivePollViewModel {
             let vote = try await castVoteUseCase.execute(caprice: caprice, voterID: userID, option: option)
             guard !Task.isCancelled, currentUserIDProvider() == userID, loadedUserID == userID else { return }
             userVote = vote
+            pendingVoteOption = nil
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
             // La escucha puede confirmar el voto antes de que termine la petición.
             if userVote == nil {
+                pendingVoteOption = option
                 errorMessage = message(for: error)
                 log(error)
             }
         }
+    }
+
+    func retryPendingVote(at date: Date = Date()) async {
+        guard let option = pendingVoteOption, canVote(at: date) else { return }
+        await castVote(option: option, at: date)
     }
 
     func confirmFinalDecision(option: Int) async {

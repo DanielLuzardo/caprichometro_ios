@@ -11,6 +11,7 @@ import FirebaseFirestore
 @MainActor
 enum CapriceComposition {
     private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
+    private static let deviceLocationRepository = CoreLocationLocationRepository()
 
     static func makeCapriceMediaStore() -> CapriceMediaStore {
         CapriceMediaStore(
@@ -23,7 +24,7 @@ enum CapriceComposition {
     static func makeApproximatePlaceNameViewModel() -> ApproximatePlaceNameViewModel {
         ApproximatePlaceNameViewModel(
             useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository),
-            locationRepository: CoreLocationLocationRepository()
+            locationRepository: deviceLocationRepository
         )
     }
 
@@ -80,7 +81,7 @@ enum CapriceComposition {
             saveCapriceUseCase: useCase,
             uploadCapriceImageUseCase: uploadImageUseCase,
             scheduleNotificationsUseCase: scheduleNotificationsUseCase,
-            locationRepository: CoreLocationLocationRepository(),
+            locationRepository: deviceLocationRepository,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }
@@ -139,7 +140,7 @@ enum CapriceComposition {
             )
         )
 
-        let locationRepository = CoreLocationLocationRepository()
+        let locationRepository = deviceLocationRepository
         let profileRepository = CachedUserProfileRepository(
             repository: FirestoreUserProfileRepository(),
             currentUserIDProvider: { auth.currentUser?.uid }
@@ -188,7 +189,7 @@ enum CapriceComposition {
         let useCase = GetNearbyCapricesUseCase(
             capriceRepository: FirestoreNearbyCapriceRepository(database: database),
             userProfileRepository: profileRepository,
-            locationRepository: CoreLocationLocationRepository(),
+            locationRepository: deviceLocationRepository,
             friendshipRepository: FirestoreFriendshipRepository()
         )
         return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
