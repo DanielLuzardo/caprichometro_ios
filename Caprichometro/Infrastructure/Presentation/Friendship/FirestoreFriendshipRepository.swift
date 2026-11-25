@@ -377,12 +377,16 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
     }
 
     func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool {
-        let outgoing = try await Self.blockReference(
+        let outgoingReference = Self.blockReference(
             from: userID, to: otherUserID, in: database
-        ).getDocument()
-        let incoming = try await Self.blockReference(
+        )
+        let incomingReference = Self.blockReference(
             from: otherUserID, to: userID, in: database
-        ).getDocument()
+        )
+
+        async let outgoingSnapshot = outgoingReference.getDocument()
+        async let incomingSnapshot = incomingReference.getDocument()
+        let (outgoing, incoming) = try await (outgoingSnapshot, incomingSnapshot)
         return outgoing.exists || incoming.exists
     }
 

@@ -14,10 +14,26 @@ struct ProfileView: View {
     @State private var showsSettings = false
     @State private var showsFriends = false
     @State private var pendingSettingsAction: SettingsAction?
+    @State private var resultsRetryRequested = false
     @Environment(\.dismiss) private var dismiss
     @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
 
     private enum ProfileSection { case memories, statistics }
+
+    private struct ResultsLoadID: Equatable {
+        let profileID: String?
+        let closedIDs: [String]
+        let isLoadingMemories: Bool
+    }
+
+    private func resultsLoadID(at date: Date) -> ResultsLoadID {
+        let now = Int64(date.timeIntervalSince1970 * 1_000)
+        return ResultsLoadID(
+            profileID: viewModel.profile?.id,
+            closedIDs: viewModel.caprices.filter { $0.expirationTimestamp <= now }.map(\.id),
+            isLoadingMemories: viewModel.isLoadingMemories
+        )
+    }
 
     private enum SettingsAction {
         case editProfile
@@ -127,12 +143,24 @@ struct ProfileView: View {
                 }
 
                 if viewModel.profile != nil {
-                    VStack(spacing: 16) {
-                        profileTabs
-                        if selectedSection == .memories {
-                            memoriesSection
-                        } else {
-                            ProfileStatisticsView(viewModel: viewModel)
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        VStack(spacing: 16) {
+                            profileTabs
+                            if selectedSection == .memories {
+                                memoriesSection(at: context.date)
+                            } else {
+                                ProfileStatisticsView(viewModel: viewModel) {
+                                    resultsRetryRequested = true
+                                }
+                            }
+                        }
+                        .task(id: resultsLoadID(at: context.date)) {
+                            await viewModel.loadStatistics(at: context.date)
+                        }
+                        .task(id: resultsRetryRequested) {
+                            guard resultsRetryRequested else { return }
+                            defer { resultsRetryRequested = false }
+                            await viewModel.loadStatistics(at: Date(), forceRefresh: true)
                         }
                     }
                 }
@@ -191,13 +219,6 @@ struct ProfileView: View {
                 SearchUserView(viewModel: searchViewModel)
                     .toolbar(.visible, for: .navigationBar)
             }
-        }
-        .navigationDestination(for: Caprice.self) { caprice in
-            ActivePollView(
-                caprice: caprice,
-                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
-            )
-                .toolbar(.visible, for: .navigationBar)
         }
         .task {
             await viewModel.load()
@@ -343,7 +364,7 @@ struct ProfileView: View {
         .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
     }
 
-    private var memoriesSection: some View {
+    private func memoriesSection(at date: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if viewModel.isLoadingMemories && !viewModel.caprices.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
@@ -382,20 +403,42 @@ struct ProfileView: View {
             }
 
             if !viewModel.caprices.isEmpty {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    LazyVGrid(
-                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
-                        spacing: 10
-                    ) {
-                        ForEach(viewModel.caprices) { caprice in
-                            NavigationLink(value: caprice) {
-                                ProfileMemoryCard(
-                                    caprice: caprice,
-                                    isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > context.date
-                                )
-                            }
-                            .buttonStyle(.plain)
+                if viewModel.isLoadingStatistics {
+                    ProgressView("Cargando resultados…")
+                        .font(.system(size: 13))
+                        .tint(ProfileStyle.lime)
+                        .frame(maxWidth: .infinity)
+                }
+                if let message = viewModel.statisticsErrorMessage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(message)
+                            .foregroundStyle(ProfileStyle.secondary)
+                        Button("Reintentar resultados") { resultsRetryRequested = true }
+                            .foregroundStyle(ProfileStyle.lime)
+                            .disabled(viewModel.isLoadingStatistics || resultsRetryRequested)
+                    }
+                    .font(.system(size: 13))
+                }
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                    spacing: 10
+                ) {
+                    ForEach(viewModel.caprices) { caprice in
+                        NavigationLink {
+                            ActivePollView(
+                                caprice: caprice,
+                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                            )
+                            .id(caprice.id)
+                        } label: {
+                            ProfileMemoryCard(
+                                caprice: caprice,
+                                isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date,
+                                verdict: viewModel.decisionStatistics?.verdicts[caprice.id]?.outcome
+                            )
                         }
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -411,6 +454,7 @@ struct ProfileView: View {
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
@@ -451,6 +495,9 @@ private final class PreviewMemoryRepository: CapriceRepository {
 
 @MainActor
 private final class PreviewProfileVoteRepository: VoteRepository {
+    func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> { AsyncThrowingStream { $0.finish() } }
+    func castVote(_ vote: Vote) async throws -> Vote { vote }
+    func getUserVote(capriceID: String, voterID: String) async throws -> Vote? { nil }
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }
 

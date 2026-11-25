@@ -2,6 +2,7 @@ import Foundation
 
 enum RegisterUserError: Error {
     case invalidUsername
+    case accountCleanupFailed
 }
 
 @MainActor
@@ -28,22 +29,37 @@ struct RegisterUserUseCase {
             throw RegisterUserError.invalidUsername
         }
 
-        guard try await userProfileRepository
-            .isUsernameAvailable(normalizedUsername) else {
-            throw UserProfileRepositoryError.usernameAlreadyTaken
-        }
-
         let userID = try await authUseCases.register(
             email: email,
             password: password
         )
 
-        let profile = UserProfile(
-            id: userID,
-            username: normalizedUsername,
-            createdAt: Date()
-        )
+        do {
+            guard try await userProfileRepository
+                .isUsernameAvailable(normalizedUsername) else {
+                throw UserProfileRepositoryError.usernameAlreadyTaken
+            }
 
-        try await userProfileRepository.save(profile)
+            let profile = UserProfile(
+                id: userID,
+                username: normalizedUsername,
+                createdAt: Date()
+            )
+
+            try await userProfileRepository.save(profile)
+        } catch {
+            let registrationError = error
+
+            do {
+                try await authUseCases.deleteAccount(userID: userID)
+            } catch {
+                // If Firebase cannot delete the new account, avoid leaving an
+                // incomplete registration signed in.
+                try? authUseCases.signOut()
+                throw RegisterUserError.accountCleanupFailed
+            }
+
+            throw registrationError
+        }
     }
 }

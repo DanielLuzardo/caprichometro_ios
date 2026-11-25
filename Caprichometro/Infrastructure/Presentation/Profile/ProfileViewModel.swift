@@ -169,7 +169,8 @@ final class ProfileViewModel {
                 id: currentProfile.id,
                 username: currentProfile.username,
                 createdAt: currentProfile.createdAt,
-                bio: biography
+                bio: biography,
+                locationCell: currentProfile.locationCell
             )
             return true
         } catch is CancellationError {
@@ -177,7 +178,12 @@ final class ProfileViewModel {
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == userID,
                   profile?.id == userID else { return false }
-            biographyErrorMessage = "No se pudo guardar la biografía. Inténtalo de nuevo."
+            switch error {
+            case UpdateUserBiographyError.biographyTooLong:
+                biographyErrorMessage = "La biografía no puede superar los \(UpdateUserBiographyUseCase.maxLength) caracteres."
+            default:
+                biographyErrorMessage = "No se pudo guardar la biografía. Inténtalo de nuevo."
+            }
             let error = error as NSError
             print("[ProfileBiography] \(error.domain) (\(error.code)): \(error.localizedDescription)")
             return false
@@ -232,7 +238,11 @@ final class ProfileViewModel {
             let loadedCaprices = try await getCapricesUseCase.execute(userID: userID, limit: 50)
             try Task.checkCancellation()
             guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
-            caprices = loadedCaprices
+            caprices = isOwnProfile
+                ? loadedCaprices
+                : loadedCaprices.filter {
+                    $0.isVisibleInFriendsFeed(to: sessionUserID)
+                }
         } catch is CancellationError {
             // La cancelación conserva los recuerdos ya visibles.
         } catch {

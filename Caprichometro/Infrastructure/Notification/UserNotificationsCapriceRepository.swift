@@ -67,6 +67,32 @@ final class UserNotificationsCapriceRepository:
         try await notificationCenter.add(request)
     }
 
+    func showFinalDecision(
+        for caprice: Caprice,
+        authorUsername: String,
+        recipientUserID: String
+    ) async throws {
+        try Task.checkCancellation()
+        guard let option = caprice.finalDecision,
+              option == 1 || option == 2,
+              let decidedAt = caprice.finalDecisionAt else { return }
+
+        let answer = option == 1 ? caprice.answer1 : caprice.answer2
+        let content = UNMutableNotificationContent()
+        content.title = "@\(authorUsername) decidió al final"
+        content.body = "\(caprice.question)\nEligió «\(answer)»."
+        content.sound = .default
+        content.threadIdentifier = "friend-caprices"
+        content.userInfo = ["capriceID": caprice.id, "recipientUserID": recipientUserID]
+
+        let request = UNNotificationRequest(
+            identifier: "friend-final-decision-\(caprice.id)-\(decidedAt)",
+            content: content,
+            trigger: nil
+        )
+        try await notificationCenter.add(request)
+    }
+
     func schedulePollExpiration(
         for caprice: Caprice
     ) async throws {

@@ -69,6 +69,20 @@ final class SearchUserViewModel {
             errorMessage = "No se pudo buscar el usuario. Inténtalo de nuevo."
         }
     }
+
+    func prepareResult(for profile: UserProfile) {
+        username = profile.username
+        result = profile
+        hasSearched = true
+        errorMessage = nil
+        isSendingFriendRequest = false
+        hasSentFriendRequest = false
+        requestAlreadyExists = false
+        isFriendRequestBlocked = false
+        friendRequestMessage = nil
+        friendRequestMessageIsError = false
+    }
+
     var isCurrentUserResult: Bool {
         guard let result,
               let currentUserID = currentUserIDProvider() else {
