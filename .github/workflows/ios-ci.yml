@@ -74,7 +74,9 @@ jobs:
           PLIST
 
       - name: Show Xcode version
-        run: xcodebuild -version
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
 
       - name: Run unit tests
         run: |
