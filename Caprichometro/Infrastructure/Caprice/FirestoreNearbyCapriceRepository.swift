@@ -8,6 +8,7 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
     }
 
     private let database: Firestore
+    private let localCacheLimit = 50
     private var pageStates: [String: PageState] = [:]
 
     init(database: Firestore) {
@@ -202,7 +203,7 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
             do {
                 let cachedQuery = nearbyQuery ?? baseQuery
                 let cachedSnapshot = try await cachedQuery
-                    .limit(to: max(1, initialBatchSize))
+                    .limit(to: localCacheLimit)
                     .getDocuments(source: .cache)
                 cachedCaprices = cachedSnapshot.documents.compactMap(Self.decodeCaprice)
                 if !cachedCaprices.isEmpty {
