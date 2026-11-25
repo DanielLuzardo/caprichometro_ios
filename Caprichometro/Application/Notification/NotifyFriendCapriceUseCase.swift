@@ -41,6 +41,7 @@ final class NotifyFriendCapriceUseCase {
     ) async throws -> Bool {
         try Task.checkCancellation()
         guard caprice.userID != recipientUserID,
+              caprice.isVisibleInFriendsFeed(to: recipientUserID),
               !caprice.id.isEmpty,
               caprice.timestamp > 0,
               caprice.timestamp <= Int64.max - 300_000,
@@ -90,7 +91,7 @@ final class NotifyFriendCapriceUseCase {
               caprice.expirationTimestamp <= currentTimestampProvider(),
               decidedAt >= caprice.expirationTimestamp,
               decidedAt <= currentTimestampProvider(),
-              caprice.isVisible(to: recipientUserID),
+              caprice.isVisibleInFriendsFeed(to: recipientUserID),
               !historyRepository.hasNotifiedFinalDecision(caprice, for: recipientUserID) else {
             return false
         }

@@ -76,7 +76,9 @@ final class FriendCapriceNotificationsViewModel {
                                 userID: friend.id,
                                 limit: Int.max
                             )
-                            let visibleCaprices = latest.filter { $0.isVisible(to: userID) }
+                            let visibleCaprices = latest.filter {
+                                $0.isVisibleInFriendsFeed(to: userID)
+                            }
                             if let caprice = visibleCaprices.first {
                                 try await self.notify(
                                     caprice,
@@ -216,7 +218,7 @@ final class FriendCapriceNotificationsViewModel {
         guard observationVersion == version,
               currentUserIDProvider() == userID,
               caprice.userID == friend.id,
-              caprice.isVisible(to: userID) else {
+              caprice.isVisibleInFriendsFeed(to: userID) else {
             return
         }
 
@@ -249,7 +251,7 @@ final class FriendCapriceNotificationsViewModel {
         guard observationVersion == version,
               currentUserIDProvider() == userID,
               caprice.userID == friend.id,
-              caprice.isVisible(to: userID) else {
+              caprice.isVisibleInFriendsFeed(to: userID) else {
             return
         }
 

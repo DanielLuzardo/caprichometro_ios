@@ -240,7 +240,9 @@ final class ProfileViewModel {
             guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
             caprices = isOwnProfile
                 ? loadedCaprices
-                : loadedCaprices.filter { $0.isVisible(to: sessionUserID) }
+                : loadedCaprices.filter {
+                    $0.isVisibleInFriendsFeed(to: sessionUserID)
+                }
         } catch is CancellationError {
             // La cancelación conserva los recuerdos ya visibles.
         } catch {

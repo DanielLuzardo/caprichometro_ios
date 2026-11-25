@@ -125,7 +125,7 @@ struct GetFriendsCapricesUseCase {
                     )
                     try Task.checkCancellation()
                     return caprices
-                        .filter { $0.isVisible(to: viewerID) }
+                        .filter { $0.isVisibleInFriendsFeed(to: viewerID) }
                         .map { CapriceFeedItem(caprice: $0, author: friend) }
                 }
             }

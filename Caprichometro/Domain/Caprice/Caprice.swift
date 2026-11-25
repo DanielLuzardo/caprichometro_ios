@@ -76,6 +76,14 @@ struct Caprice: Identifiable, Hashable, Sendable {
         // Una lista ausente o vacía conserva la visibilidad de los documentos antiguos.
         return visibleToUserIDs.isEmpty || visibleToUserIDs.contains(viewerUserID)
     }
+
+    func isVisibleInFriendsFeed(to viewerUserID: String) -> Bool {
+        guard !viewerUserID.isEmpty else { return false }
+        guard viewerUserID != userID else { return true }
+        // Publicar en General no amplía la audiencia que el autor eligió para Amigos.
+        // Los documentos antiguos sin lista mantienen la visibilidad entre amigos.
+        return visibleToUserIDs.isEmpty || visibleToUserIDs.contains(viewerUserID)
+    }
 }
 
 
