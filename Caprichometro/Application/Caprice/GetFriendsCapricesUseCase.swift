@@ -113,25 +113,33 @@ struct GetFriendsCapricesUseCase {
     ) async throws -> [CapriceFeedItem] {
         let perFriendLimit = min(limit, 100)
         let getCaprices = getCapricesUseCase
+        let friendBatches = stride(from: 0, to: friends.count, by: 30).map { lowerBound in
+            Array(friends[lowerBound..<min(lowerBound + 30, friends.count)])
+        }
         let feedItems = try await withThrowingTaskGroup(of: [CapriceFeedItem].self) { group in
-            var pendingFriends = friends.makeIterator()
+            var pendingBatches = friendBatches.makeIterator()
 
-            func addRequest(for friend: UserProfile) {
+            func addRequest(for friendBatch: [UserProfile]) {
                 group.addTask { @MainActor in
                     try Task.checkCancellation()
                     let caprices = try await getCaprices.execute(
-                        userID: friend.id,
-                        limit: perFriendLimit
+                        userIDs: friendBatch.map(\.id),
+                        limitPerUser: perFriendLimit
                     )
                     try Task.checkCancellation()
                     return caprices
                         .filter { $0.isVisibleInFriendsFeed(to: viewerID) }
-                        .map { CapriceFeedItem(caprice: $0, author: friend) }
+                        .compactMap { caprice in
+                            guard let author = friendBatch.first(where: { $0.id == caprice.userID }) else {
+                                return nil
+                            }
+                            return CapriceFeedItem(caprice: caprice, author: author)
+                        }
                 }
             }
 
-            for _ in 0..<min(8, friends.count) {
-                if let friend = pendingFriends.next() { addRequest(for: friend) }
+            for _ in 0..<min(8, friendBatches.count) {
+                if let friendBatch = pendingBatches.next() { addRequest(for: friendBatch) }
             }
 
             var items: [CapriceFeedItem] = []
@@ -141,7 +149,7 @@ struct GetFriendsCapricesUseCase {
                 if !friendItems.isEmpty, let onPartialUpdate {
                     await onPartialUpdate(sortedFeedItems(items, limit: limit))
                 }
-                if let friend = pendingFriends.next() { addRequest(for: friend) }
+                if let friendBatch = pendingBatches.next() { addRequest(for: friendBatch) }
             }
             return items
         }
