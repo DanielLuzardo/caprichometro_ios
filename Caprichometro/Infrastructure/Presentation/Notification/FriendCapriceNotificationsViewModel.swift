@@ -61,12 +61,8 @@ final class FriendCapriceNotificationsViewModel {
 
                 group.addTask { @MainActor in
                     do {
-                        // La escucha ya queda preparada mientras consultamos el último.
-                        let updates = self.observeUseCase.execute(
-                            friendID: friend.id,
-                            since: startedAt
-                        )
-                        let finalDecisionUpdates = self.observeUseCase.observeFinalDecisions(
+                        // Una única escucha por amigo recoge altas y decisiones finales.
+                        let updates = self.observeUseCase.observeAllUpdates(
                             friendID: friend.id,
                             since: startedAt
                         )
@@ -109,26 +105,13 @@ final class FriendCapriceNotificationsViewModel {
                             )
                         }
 
-                        await withTaskGroup(of: Void.self) { listeners in
-                            listeners.addTask { @MainActor in
-                                await self.observeNewCapriceUpdates(
-                                    updates,
-                                    friend: friend,
-                                    userID: userID,
-                                    startedAt: startedAt,
-                                    version: version
-                                )
-                            }
-                            listeners.addTask { @MainActor in
-                                await self.observeFinalDecisionUpdates(
-                                    finalDecisionUpdates,
-                                    friend: friend,
-                                    userID: userID,
-                                    startedAt: startedAt,
-                                    version: version
-                                )
-                            }
-                        }
+                        await self.observeFriendUpdates(
+                            updates,
+                            friend: friend,
+                            userID: userID,
+                            startedAt: startedAt,
+                            version: version
+                        )
                     } catch is CancellationError {
                         // La tarea de SwiftUI cancela las escuchas al salir.
                     } catch {
@@ -144,24 +127,37 @@ final class FriendCapriceNotificationsViewModel {
         }
     }
 
-    private func observeNewCapriceUpdates(
-        _ updates: AsyncThrowingStream<[Caprice], Error>,
+    private func observeFriendUpdates(
+        _ updates: AsyncThrowingStream<[FriendCapriceUpdate], Error>,
         friend: UserProfile,
         userID: String,
         startedAt: Int64,
         version: Int
     ) async {
         do {
-            for try await caprices in updates {
-                for caprice in caprices {
-                    guard caprice.timestamp > startedAt else { continue }
-                    try await notify(
-                        caprice,
-                        from: friend,
-                        to: userID,
-                        version: version,
-                        allowClosed: false
-                    )
+            for try await updatesBatch in updates {
+                for update in updatesBatch {
+                    switch update {
+                    case .newCaprice(let caprice):
+                        guard caprice.timestamp > startedAt else { continue }
+                        try await notify(
+                            caprice,
+                            from: friend,
+                            to: userID,
+                            version: version,
+                            allowClosed: false
+                        )
+
+                    case .finalDecision(let caprice):
+                        guard let decidedAt = caprice.finalDecisionAt,
+                              decidedAt > startedAt else { continue }
+                        try await notifyFinalDecision(
+                            caprice,
+                            from: friend,
+                            to: userID,
+                            version: version
+                        )
+                    }
                 }
             }
         } catch is CancellationError {
@@ -170,38 +166,6 @@ final class FriendCapriceNotificationsViewModel {
             reportError(
                 error,
                 message: "No se pudieron activar los avisos de algunos amigos.",
-                version: version,
-                userID: userID
-            )
-        }
-    }
-
-    private func observeFinalDecisionUpdates(
-        _ updates: AsyncThrowingStream<[Caprice], Error>,
-        friend: UserProfile,
-        userID: String,
-        startedAt: Int64,
-        version: Int
-    ) async {
-        do {
-            for try await caprices in updates {
-                for caprice in caprices {
-                    guard let decidedAt = caprice.finalDecisionAt,
-                          decidedAt > startedAt else { continue }
-                    try await notifyFinalDecision(
-                        caprice,
-                        from: friend,
-                        to: userID,
-                        version: version
-                    )
-                }
-            }
-        } catch is CancellationError {
-            // La tarea de SwiftUI cancela las escuchas al salir.
-        } catch {
-            reportError(
-                error,
-                message: "No se pudieron activar los avisos de decisiones de algunos amigos.",
                 version: version,
                 userID: userID
             )
