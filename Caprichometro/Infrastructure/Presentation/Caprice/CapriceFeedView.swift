@@ -106,7 +106,9 @@ struct CapriceFeedView: View {
             ? (viewModel.isLoading
                 || viewModel.isRevealingItems
                 || (!friendships.hasLoadedFriends && friendships.errorMessage == nil))
-            : (nearbyViewModel.isLoading || nearbyViewModel.isRevealingItems)
+            : (nearbyViewModel.isLoading
+                || nearbyViewModel.isLoadingNextPage
+                || nearbyViewModel.isRevealingItems)
     }
 
     private var feedErrorMessage: String? {
@@ -198,6 +200,14 @@ struct CapriceFeedView: View {
                                 ForEach(distantNearbyItems) { item in
                                     pagedFeedCard(item)
                                 }
+                            }
+
+                            if nearbyViewModel.isLoadingNextPage {
+                                ProgressView()
+                                    .tint(Style.lime)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 18)
+                                    .accessibilityLabel("Cargando más caprichos")
                             }
                         } else {
                             ForEach(visibleItems) { item in

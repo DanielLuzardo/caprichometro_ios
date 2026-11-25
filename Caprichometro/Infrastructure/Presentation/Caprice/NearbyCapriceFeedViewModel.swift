@@ -6,6 +6,7 @@ import Observation
 final class NearbyCapriceFeedViewModel {
     private(set) var items: [CapriceFeedItem] = []
     private(set) var isLoading = false
+    private(set) var isLoadingNextPage = false
     private(set) var isRevealingItems = false
     private(set) var errorMessage: String?
     private(set) var hasLoadedFeed = false
@@ -23,8 +24,10 @@ final class NearbyCapriceFeedViewModel {
     @ObservationIgnored private var visibleCandidateCount = 0
     @ObservationIgnored private var pageLimit = 10
     @ObservationIgnored private var candidatesAreComplete = false
-    @ObservationIgnored private var shouldLoadNextPageWhenFeedCompletes = false
+    @ObservationIgnored private var nextPageRequest: NearbyCapricePageRequest?
+    @ObservationIgnored private var shouldLoadNextPageWhenInitialPageArrives = false
     @ObservationIgnored private var revealTask: Task<Void, Never>?
+    @ObservationIgnored private var nextPageTask: Task<Void, Never>?
 
     private let pageSize = 10
     private let prefetchThreshold = 5
@@ -59,22 +62,34 @@ final class NearbyCapriceFeedViewModel {
     }
 
     func loadNextPageIfNeeded(appearingCapriceID: String) {
-        guard let index = candidates.firstIndex(where: { $0.caprice.id == appearingCapriceID }),
-              index >= max(0, pageLimit - prefetchThreshold) else {
+        guard let index = candidates.firstIndex(where: { $0.caprice.id == appearingCapriceID }) else {
             return
         }
 
-        guard candidatesAreComplete else {
-            shouldLoadNextPageWhenFeedCompletes = true
+        let visibleLimit = min(pageLimit, candidates.count)
+        guard index >= max(0, visibleLimit - prefetchThreshold) else { return }
+
+        if candidates.count > pageLimit {
+            advancePageIfAvailable()
             return
         }
 
-        advancePageIfAvailable()
+        guard !candidatesAreComplete else { return }
+        guard nextPageRequest != nil else {
+            shouldLoadNextPageWhenInitialPageArrives = true
+            return
+        }
+        requestNextPage()
     }
 
     func load(userID: String?, friendIDs: [String] = []) async {
         loadVersion += 1
         let currentVersion = loadVersion
+        nextPageTask?.cancel()
+        nextPageTask = nil
+        isLoadingNextPage = false
+        nextPageRequest = nil
+        shouldLoadNextPageWhenInitialPageArrives = false
         revealTask?.cancel()
         revealTask = nil
         isRevealingItems = false
@@ -99,26 +114,24 @@ final class NearbyCapriceFeedViewModel {
 
         do {
             try await getNearbyCapricesUseCase.observeCandidates(userID: userID) {
-                [weak self] loadedCandidates, isFromCache, isComplete in
+                [weak self] loadedCandidates, isFromCache, isComplete, nextPageRequest in
                 guard let self, currentVersion == self.loadVersion else { return }
 
-                // En un refresco manual conserva la página visible hasta recibir el lote final.
-                if isRefreshingLoadedFeed && !isFromCache && !isComplete {
-                    return
-                }
                 if isRefreshingLoadedFeed && isFromCache {
                     return
                 }
 
                 self.applyCandidates(loadedCandidates, isComplete: isComplete)
-                if isComplete {
+                self.nextPageRequest = nextPageRequest
+                if !isFromCache {
                     self.loadedUserID = userID
                     self.loadedFriendIDs = currentFriendIDs
                     self.loadedAt = Date()
                     self.hasLoadedFeed = true
-                    if self.shouldLoadNextPageWhenFeedCompletes {
-                        self.shouldLoadNextPageWhenFeedCompletes = false
-                        self.advancePageIfAvailable()
+                    let shouldPrefetch = self.shouldLoadNextPageWhenInitialPageArrives
+                    self.shouldLoadNextPageWhenInitialPageArrives = false
+                    if shouldPrefetch, nextPageRequest != nil {
+                        self.requestNextPage()
                     }
                 }
                 self.revealCandidates(for: currentVersion)
@@ -236,7 +249,72 @@ final class NearbyCapriceFeedViewModel {
         revealCandidates(for: loadVersion)
     }
 
+    private func requestNextPage() {
+        guard !isLoadingNextPage,
+              nextPageTask == nil,
+              let pageRequest = nextPageRequest else {
+            return
+        }
+
+        nextPageTask = Task { @MainActor [weak self] in
+            await self?.loadNextPage(after: pageRequest)
+        }
+    }
+
+    private func loadNextPage(after pageRequest: NearbyCapricePageRequest) async {
+        let currentVersion = loadVersion
+        isLoadingNextPage = true
+        errorMessage = nil
+        defer {
+            if currentVersion == loadVersion {
+                isLoadingNextPage = false
+                nextPageTask = nil
+            }
+        }
+
+        do {
+            let page = try await getNearbyCapricesUseCase.loadNextCandidates(
+                userID: pageRequest.viewerUserID,
+                pageRequest: pageRequest
+            )
+            try Task.checkCancellation()
+            guard currentVersion == loadVersion else { return }
+
+            var candidatesByID = Dictionary(
+                uniqueKeysWithValues: candidates.map { ($0.id, $0) }
+            )
+            for candidate in page.candidates {
+                candidatesByID[candidate.id] = candidate
+            }
+            candidates = candidatesByID.values.sorted { left, right in
+                if left.distanceMeters != right.distanceMeters {
+                    return left.distanceMeters < right.distanceMeters
+                }
+                if left.caprice.timestamp != right.caprice.timestamp {
+                    return left.caprice.timestamp > right.caprice.timestamp
+                }
+                return left.caprice.id < right.caprice.id
+            }
+            nextPageRequest = page.nextPageRequest
+            candidatesAreComplete = page.isComplete
+            if !page.candidates.isEmpty {
+                pageLimit += pageSize
+            }
+            revealCandidates(for: currentVersion)
+        } catch is CancellationError {
+            // A cancelled page request is not presented as an error.
+        } catch {
+            guard currentVersion == loadVersion, !Task.isCancelled else { return }
+            let nsError = error as NSError
+            print("[NearbyCapriceFeed] next page \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            errorMessage = "No se pudieron cargar más caprichos de General. Inténtalo de nuevo."
+        }
+    }
+
     private func clearFeed() {
+        nextPageTask?.cancel()
+        nextPageTask = nil
+        isLoadingNextPage = false
         revealTask?.cancel()
         revealTask = nil
         isRevealingItems = false
@@ -246,7 +324,8 @@ final class NearbyCapriceFeedViewModel {
         visibleCandidateCount = 0
         pageLimit = 10
         candidatesAreComplete = false
-        shouldLoadNextPageWhenFeedCompletes = false
+        nextPageRequest = nil
+        shouldLoadNextPageWhenInitialPageArrives = false
         items = []
     }
 

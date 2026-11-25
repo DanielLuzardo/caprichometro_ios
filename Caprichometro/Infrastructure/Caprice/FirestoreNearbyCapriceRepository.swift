@@ -2,7 +2,13 @@ import FirebaseFirestore
 
 @MainActor
 final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
+    private struct PageState {
+        let lastDocument: QueryDocumentSnapshot
+        let seenDocumentIDs: Set<String>
+    }
+
     private let database: Firestore
+    private var pageStates: [String: PageState] = [:]
 
     init(database: Firestore) {
         self.database = database
@@ -42,7 +48,7 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
         includeCache: Bool = true,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws {
-        try await streamDiscoverableCaprices(
+        try await streamAllPages(
             nearbyCellIDs: [],
             initialBatchSize: initialBatchSize,
             pageSize: pageSize,
@@ -58,7 +64,7 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
         includeCache: Bool = true,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws {
-        try await streamDiscoverableCaprices(
+        try await streamAllPages(
             nearbyCellIDs: NearbyCellGrid.nearbyCellIDs(around: location),
             initialBatchSize: initialBatchSize,
             pageSize: pageSize,
@@ -67,13 +73,122 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
         )
     }
 
-    private func streamDiscoverableCaprices(
+    func streamFirstDiscoverableCapricePage(
+        around location: ApproximateLocation,
+        initialBatchSize: Int,
+        pageSize: Int,
+        includeCache: Bool,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        try await streamFirstPage(
+            nearbyCellIDs: NearbyCellGrid.nearbyCellIDs(around: location),
+            initialBatchSize: initialBatchSize,
+            pageSize: pageSize,
+            includeCache: includeCache,
+            onBatch: onBatch
+        )
+    }
+
+    func loadNextDiscoverableCapricePage(
+        after pageToken: String,
+        pageSize: Int
+    ) async throws -> NearbyCapriceBatch {
+        guard let initialState = pageStates[pageToken] else {
+            return NearbyCapriceBatch(caprices: [], isFromCache: false, isComplete: true)
+        }
+
+        let baseQuery = database.collection("caprices")
+            .whereField("nearbyCell", isNotEqualTo: "")
+            .order(by: "nearbyCell")
+        var currentState = initialState
+        let limit = max(1, pageSize)
+
+        while true {
+            try Task.checkCancellation()
+            let snapshot = try await baseQuery
+                .start(afterDocument: currentState.lastDocument)
+                .limit(to: limit)
+                .getDocuments(source: .server)
+
+            var seenDocumentIDs = currentState.seenDocumentIDs
+            let caprices = snapshot.documents.compactMap { document -> Caprice? in
+                guard seenDocumentIDs.insert(document.documentID).inserted else { return nil }
+                return Self.decodeCaprice(document)
+            }
+            let hasMorePages = snapshot.documents.count >= limit
+                && snapshot.documents.last != nil
+
+            if !caprices.isEmpty || !hasMorePages {
+                let nextPageToken: String?
+                if hasMorePages, let lastDocument = snapshot.documents.last {
+                    let token = UUID().uuidString
+                    pageStates[token] = PageState(
+                        lastDocument: lastDocument,
+                        seenDocumentIDs: seenDocumentIDs
+                    )
+                    nextPageToken = token
+                } else {
+                    nextPageToken = nil
+                }
+                pageStates[pageToken] = nil
+
+                return NearbyCapriceBatch(
+                    caprices: caprices,
+                    isFromCache: false,
+                    isComplete: nextPageToken == nil,
+                    nextPageToken: nextPageToken
+                )
+            }
+
+            guard let lastDocument = snapshot.documents.last else {
+                return NearbyCapriceBatch(caprices: [], isFromCache: false, isComplete: true)
+            }
+            currentState = PageState(
+                lastDocument: lastDocument,
+                seenDocumentIDs: seenDocumentIDs
+            )
+        }
+    }
+
+    private func streamAllPages(
         nearbyCellIDs: [String],
         initialBatchSize: Int,
         pageSize: Int,
         includeCache: Bool,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws {
+        var nextPageToken: String?
+        try await streamFirstPage(
+            nearbyCellIDs: nearbyCellIDs,
+            initialBatchSize: initialBatchSize,
+            pageSize: pageSize,
+            includeCache: includeCache
+        ) { batch in
+            if !batch.isFromCache {
+                nextPageToken = batch.nextPageToken
+            }
+            try await onBatch(batch)
+        }
+
+        while let pageToken = nextPageToken {
+            try Task.checkCancellation()
+            let batch = try await loadNextDiscoverableCapricePage(
+                after: pageToken,
+                pageSize: pageSize
+            )
+            nextPageToken = batch.nextPageToken
+            try await onBatch(batch)
+        }
+    }
+
+    private func streamFirstPage(
+        nearbyCellIDs: [String],
+        initialBatchSize: Int,
+        pageSize: Int,
+        includeCache: Bool,
+        onBatch: @escaping NearbyCapriceBatchHandler
+    ) async throws {
+        pageStates.removeAll()
         let caprices = database.collection("caprices")
         let baseQuery = caprices
             .whereField("nearbyCell", isNotEqualTo: "")
@@ -133,63 +248,47 @@ final class FirestoreNearbyCapriceRepository: NearbyCapriceRepository {
                 collected.append(caprice)
             }
 
-            if !collected.isEmpty {
-                let nearbyCaprices = collected + cachedCaprices.filter {
-                    !collectedIDs.contains($0.id)
-                }
-                try Task.checkCancellation()
-                try await onBatch(
-                    NearbyCapriceBatch(
-                        caprices: nearbyCaprices,
-                        isFromCache: false,
-                        isComplete: false
-                    )
-                )
-            }
         }
 
-        var lastDocument: QueryDocumentSnapshot?
-        var isFirstPage = true
-
-        while true {
-            try Task.checkCancellation()
-            let currentLimit = max(1, isFirstPage ? initialBatchSize : pageSize)
-            var query = baseQuery.limit(to: currentLimit)
-            if let lastDocument {
-                query = query.start(afterDocument: lastDocument)
+        try Task.checkCancellation()
+        let firstPageLimit = max(1, min(initialBatchSize, pageSize))
+        let snapshot = try await baseQuery
+            .limit(to: firstPageLimit)
+            .getDocuments(source: .server)
+        for document in snapshot.documents {
+            guard let caprice = Self.decodeCaprice(document),
+                  collectedIDs.insert(caprice.id).inserted else {
+                continue
             }
+            collected.append(caprice)
+        }
 
-            let snapshot = try await query.getDocuments(source: .server)
-            for document in snapshot.documents {
-                guard let caprice = Self.decodeCaprice(document),
-                      collectedIDs.insert(caprice.id).inserted else {
-                    continue
-                }
-                collected.append(caprice)
-            }
-
-            let hasMorePages = snapshot.documents.count >= currentLimit
-                && snapshot.documents.last != nil
-            let pageCaprices: [Caprice]
-            if hasMorePages && !cachedCaprices.isEmpty {
-                pageCaprices = collected + cachedCaprices.filter { !collectedIDs.contains($0.id) }
-            } else {
-                pageCaprices = collected
-            }
-
-            try Task.checkCancellation()
-            try await onBatch(
-                NearbyCapriceBatch(
-                    caprices: pageCaprices,
-                    isFromCache: false,
-                    isComplete: !hasMorePages
-                )
+        let hasMorePages = snapshot.documents.count >= firstPageLimit
+            && snapshot.documents.last != nil
+        let nextPageToken: String?
+        if hasMorePages, let lastDocument = snapshot.documents.last {
+            let token = UUID().uuidString
+            pageStates[token] = PageState(
+                lastDocument: lastDocument,
+                seenDocumentIDs: collectedIDs.union(cachedCaprices.map(\.id))
             )
-
-            guard hasMorePages, let nextLastDocument = snapshot.documents.last else { break }
-            lastDocument = nextLastDocument
-            isFirstPage = false
+            nextPageToken = token
+        } else {
+            nextPageToken = nil
         }
+
+        let pageCaprices = collected + cachedCaprices.filter {
+            !collectedIDs.contains($0.id)
+        }
+        try Task.checkCancellation()
+        try await onBatch(
+            NearbyCapriceBatch(
+                caprices: pageCaprices,
+                isFromCache: false,
+                isComplete: nextPageToken == nil,
+                nextPageToken: nextPageToken
+            )
+        )
     }
 
     private static func decodeCaprice(_ document: QueryDocumentSnapshot) -> Caprice? {

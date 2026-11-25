@@ -34,10 +34,15 @@ struct GetNearbyCapricesUseCase {
 
     func observeCandidates(
         userID: String,
-        onUpdate: @escaping @MainActor ([NearbyCapriceCandidate], Bool, Bool) async -> Void
+        onUpdate: @escaping @MainActor (
+            [NearbyCapriceCandidate],
+            Bool,
+            Bool,
+            NearbyCapricePageRequest?
+        ) async -> Void
     ) async throws {
         guard !userID.isEmpty else {
-            await onUpdate([], false, true)
+            await onUpdate([], false, true, nil)
             return
         }
 
@@ -58,7 +63,7 @@ struct GetNearbyCapricesUseCase {
         try Task.checkCancellation()
         let location = try await locationTask.value
         try Task.checkCancellation()
-        try await capriceRepository.streamDiscoverableCaprices(
+        try await capriceRepository.streamFirstDiscoverableCapricePage(
             around: location,
             initialBatchSize: 5,
             pageSize: 20,
@@ -66,19 +71,93 @@ struct GetNearbyCapricesUseCase {
         ) { batch in
             try Task.checkCancellation()
             let blockedIDs = try await blockedIDsTask.value
-            let candidates = Self.sortedCandidates(
-                caprices: batch.caprices,
-                currentUserID: userID,
+            var latestBatch = batch
+            var candidates = Self.makeNearbyCandidates(
+                caprices: latestBatch.caprices,
+                userID: userID,
                 blockedIDs: blockedIDs,
                 location: location
-            ).map {
-                NearbyCapriceCandidate(
-                    caprice: $0.caprice,
-                    distanceMeters: $0.distanceMeters
+            )
+
+            while candidates.isEmpty,
+                  !latestBatch.isFromCache,
+                  let repositoryToken = latestBatch.nextPageToken {
+                try Task.checkCancellation()
+                latestBatch = try await capriceRepository.loadNextDiscoverableCapricePage(
+                    after: repositoryToken,
+                    pageSize: 20
+                )
+                candidates = Self.makeNearbyCandidates(
+                    caprices: latestBatch.caprices,
+                    userID: userID,
+                    blockedIDs: blockedIDs,
+                    location: location
                 )
             }
-            await onUpdate(candidates, batch.isFromCache, batch.isComplete)
+
+            let pageRequest = latestBatch.nextPageToken.map {
+                NearbyCapricePageRequest(
+                    viewerUserID: userID,
+                    location: location,
+                    blockedUserIDs: blockedIDs,
+                    repositoryToken: $0
+                )
+            }
+            await onUpdate(
+                candidates,
+                latestBatch.isFromCache,
+                latestBatch.isComplete,
+                pageRequest
+            )
         }
+    }
+
+    func loadNextCandidates(
+        userID: String,
+        pageRequest: NearbyCapricePageRequest
+    ) async throws -> NearbyCapriceCandidatePage {
+        guard !userID.isEmpty, userID == pageRequest.viewerUserID else {
+            return NearbyCapriceCandidatePage(candidates: [], nextPageRequest: nil)
+        }
+
+        var batch = try await capriceRepository.loadNextDiscoverableCapricePage(
+            after: pageRequest.repositoryToken,
+            pageSize: 20
+        )
+        var candidates = Self.makeNearbyCandidates(
+            caprices: batch.caprices,
+            userID: userID,
+            blockedIDs: pageRequest.blockedUserIDs,
+            location: pageRequest.location
+        )
+
+        // Skip pages containing only the viewer's posts, blocked authors or malformed records.
+        while candidates.isEmpty, let repositoryToken = batch.nextPageToken {
+            try Task.checkCancellation()
+            batch = try await capriceRepository.loadNextDiscoverableCapricePage(
+                after: repositoryToken,
+                pageSize: 20
+            )
+            candidates = Self.makeNearbyCandidates(
+                caprices: batch.caprices,
+                userID: userID,
+                blockedIDs: pageRequest.blockedUserIDs,
+                location: pageRequest.location
+            )
+        }
+
+        let nextPageRequest = batch.nextPageToken.map {
+            NearbyCapricePageRequest(
+                viewerUserID: userID,
+                location: pageRequest.location,
+                blockedUserIDs: pageRequest.blockedUserIDs,
+                repositoryToken: $0
+            )
+        }
+        return NearbyCapriceCandidatePage(
+            candidates: candidates,
+            nextPageRequest: nextPageRequest
+        )
     }
 
     func hydrateCandidates(
@@ -241,6 +320,25 @@ struct GetNearbyCapricesUseCase {
                 return left.caprice.timestamp > right.caprice.timestamp
             }
             return left.caprice.id < right.caprice.id
+        }
+    }
+
+    private static func makeNearbyCandidates(
+        caprices: [Caprice],
+        userID: String,
+        blockedIDs: Set<String>,
+        location: ApproximateLocation
+    ) -> [NearbyCapriceCandidate] {
+        sortedCandidates(
+            caprices: caprices,
+            currentUserID: userID,
+            blockedIDs: blockedIDs,
+            location: location
+        ).map {
+            NearbyCapriceCandidate(
+                caprice: $0.caprice,
+                distanceMeters: $0.distanceMeters
+            )
         }
     }
 
