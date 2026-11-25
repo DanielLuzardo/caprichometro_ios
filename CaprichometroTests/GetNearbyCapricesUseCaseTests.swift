@@ -33,7 +33,7 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
         )
 
         var collectedCandidates: [NearbyCapriceCandidate] = []
-        try await useCase.observeCandidates(userID: "viewer") { candidates, _, isComplete in
+        try await useCase.observeCandidates(userID: "viewer") { candidates, _, isComplete, _ in
             if isComplete { collectedCandidates = candidates }
         }
         XCTAssertEqual(collectedCandidates.map(\.id), ["c-visible", "c-incoming"])
@@ -59,7 +59,7 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
         )
 
         do {
-            try await useCase.observeCandidates(userID: "viewer") { _, _, _ in }
+            try await useCase.observeCandidates(userID: "viewer") { _, _, _, _ in }
             XCTFail("Expected block query failure")
         } catch {
             XCTAssertTrue(error is TestFailure)
