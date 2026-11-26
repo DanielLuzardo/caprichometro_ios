@@ -88,6 +88,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
 
+      - name: Restore Xcode build cache
+        id: xcode-build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/DerivedData/Build
+            ${{ runner.temp }}/DerivedData/ModuleCache.noindex
+            ${{ runner.temp }}/DerivedData/SDKStatCaches.noindex
+          key: ${{ runner.os }}-xcode-27.2-deriveddata-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-27.2-deriveddata-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+
       - name: Run unit tests
         timeout-minutes: 55
         run: |
@@ -109,6 +121,16 @@ jobs:
         with:
           path: ${{ runner.temp }}/SourcePackages
           key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
+
+      - name: Save Xcode build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/DerivedData/Build
+            ${{ runner.temp }}/DerivedData/ModuleCache.noindex
+            ${{ runner.temp }}/DerivedData/SDKStatCaches.noindex
+          key: ${{ steps.xcode-build-cache.outputs.cache-primary-key }}
 
       - name: Upload test reports
         if: always()
