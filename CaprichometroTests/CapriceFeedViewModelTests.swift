@@ -9,7 +9,7 @@ final class CapriceFeedViewModelTests: XCTestCase {
         let viewModel = fixture.viewModel()
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
-        XCTAssertEqual(fixture.caprices.requestedUsers.count, 1)
+        XCTAssertEqual(fixture.caprices.requestedBatches.count, 1)
         XCTAssertEqual(viewModel.items.count, 1)
         XCTAssertTrue(viewModel.hasLoadedFeed)
     }
@@ -19,7 +19,7 @@ final class CapriceFeedViewModelTests: XCTestCase {
         let viewModel = fixture.viewModel()
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
-        XCTAssertEqual(fixture.caprices.requestedUsers.count, 1)
+        XCTAssertEqual(fixture.caprices.requestedBatches.count, 1)
         XCTAssertTrue(viewModel.hasLoadedFeed)
         XCTAssertTrue(viewModel.items.isEmpty)
     }
@@ -31,7 +31,7 @@ final class CapriceFeedViewModelTests: XCTestCase {
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
         fixture.caprices.caprices["friend-1"] = [FeedFixture.caprice(id: "second")]
         await viewModel.load()
-        XCTAssertEqual(fixture.caprices.requestedUsers.count, 2)
+        XCTAssertEqual(fixture.caprices.requestedBatches.count, 2)
         XCTAssertEqual(viewModel.items.map(\.id), ["second"])
     }
 
@@ -82,8 +82,8 @@ final class CapriceFeedViewModelTests: XCTestCase {
         let fixture = FeedFixture()
         let gate = FeedLoadGate()
         let started = expectation(description: "Request started")
-        gate.onStarted = { _ in started.fulfill() }
-        fixture.caprices.handler = { try await gate.load($0) }
+        gate.onStarted = { started.fulfill() }
+        fixture.caprices.batchHandler = gate.load
         let viewModel = fixture.viewModel()
         let task = Task { await viewModel.loadIfNeeded(friendIDs: ["friend-1"]) }
         await fulfillment(of: [started], timeout: 2)
@@ -92,7 +92,7 @@ final class CapriceFeedViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.hasLoadedFeed)
         XCTAssertNil(viewModel.errorMessage)
 
-        fixture.caprices.handler = nil
+        fixture.caprices.batchHandler = nil
         fixture.caprices.caprices["friend-1"] = [FeedFixture.caprice()]
         await viewModel.loadIfNeeded(friendIDs: ["friend-1"])
         XCTAssertEqual(viewModel.items.count, 1)

@@ -5,17 +5,25 @@ import Foundation
 final class FeedTestCapriceRepository: CapriceRepository {
     var caprices: [String: [Caprice]] = [:]
     var error: Error?
-    var handler: (@MainActor (String) async throws -> [Caprice])?
+    var batchHandler: (@MainActor () async throws -> [Caprice])?
     private(set) var requestedUsers: [String] = []
-    private(set) var requestedLimits: [Int] = []
+    private(set) var requestedBatches: [[String]] = []
+    private(set) var requestedBatchLimits: [Int] = []
 
     func getCaprices(userID: String, limit: Int) async throws -> [Caprice] {
         requestedUsers.append(userID)
-        requestedLimits.append(limit)
         if let error { throw error }
-        if let handler { return try await handler(userID) }
         return Array(caprices[userID, default: []].prefix(limit))
     }
+
+    func getCaprices(userIDs: [String], limitPerUser: Int) async throws -> [Caprice] {
+        requestedBatches.append(userIDs)
+        requestedBatchLimits.append(limitPerUser)
+        if let error { throw error }
+        if let batchHandler { return try await batchHandler() }
+        return userIDs.flatMap { caprices[$0, default: []].prefix(limitPerUser) }
+    }
+
     func save(_ caprice: Caprice) async throws -> String { caprice.id }
     func deleteCaprices(for userID: String) async throws { caprices[userID] = nil }
 }
@@ -83,24 +91,27 @@ final class FeedTestFriendshipRepository: FriendshipRepository {
 // Permite terminar las peticiones en cualquier orden, sin esperar a la red ni usar sleep.
 @MainActor
 final class FeedLoadGate {
-    var onStarted: ((String) -> Void)?
-    private var pending: [String: CheckedContinuation<[Caprice], Error>] = [:]
-    var pendingIDs: [String] { Array(pending.keys) }
+    var onStarted: (() -> Void)?
+    private var pending: [UUID: CheckedContinuation<[Caprice], Error>] = [:]
+    var pendingRequestIDs: [UUID] { Array(pending.keys) }
 
-    func load(_ id: String) async throws -> [Caprice] {
-        try await withTaskCancellationHandler {
+    func load() async throws -> [Caprice] {
+        let requestID = UUID()
+        return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await withCheckedThrowingContinuation { continuation in
-                pending[id] = continuation
-                onStarted?(id)
+                pending[requestID] = continuation
+                onStarted?()
             }
         } onCancel: {
-            Task { @MainActor in self.pending.removeValue(forKey: id)?.resume(throwing: CancellationError()) }
+            Task { @MainActor in
+                self.pending.removeValue(forKey: requestID)?.resume(throwing: CancellationError())
+            }
         }
     }
 
-    func finish(_ id: String, with caprices: [Caprice] = []) {
-        pending.removeValue(forKey: id)?.resume(returning: caprices)
+    func finish(_ requestID: UUID) {
+        pending.removeValue(forKey: requestID)?.resume(returning: [])
     }
 }
 

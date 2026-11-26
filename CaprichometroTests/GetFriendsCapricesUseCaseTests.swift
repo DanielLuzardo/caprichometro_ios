@@ -3,31 +3,42 @@ import XCTest
 
 @MainActor
 final class GetFriendsCapricesUseCaseTests: XCTestCase {
-    func testStartsFourRequestsBeforeWaitingAndSchedulesRemainingFriendAsOneFinishes() async throws {
-        let fixture = FeedFixture(friendCount: 5)
+    func testLoadsFriendsInBatchesOfThirtyWithAtMostEightRequestsInFlight() async throws {
+        let friendCount = 241
+        let fixture = FeedFixture(friendCount: friendCount)
         let gate = FeedLoadGate()
-        let firstFour = expectation(description: "Four concurrent requests")
-        firstFour.expectedFulfillmentCount = 4
-        let fifth = expectation(description: "Fifth request started after a free slot")
-        gate.onStarted = { _ in
-            if fixture.caprices.requestedUsers.count <= 4 { firstFour.fulfill() }
-            else { fifth.fulfill() }
+        let firstEight = expectation(description: "Eight concurrent batch requests")
+        firstEight.expectedFulfillmentCount = 8
+        let ninth = expectation(description: "Ninth batch starts after a slot frees up")
+        var startedCount = 0
+        gate.onStarted = {
+            startedCount += 1
+            if startedCount <= 8 { firstEight.fulfill() }
+            if startedCount == 9 { ninth.fulfill() }
         }
-        fixture.caprices.handler = { try await gate.load($0) }
+        fixture.caprices.batchHandler = gate.load
         let task = Task { try await fixture.useCase().execute(userID: "viewer", limit: 20) }
         defer { task.cancel() }
-        await fulfillment(of: [firstFour], timeout: 2)
-        XCTAssertEqual(fixture.caprices.requestedUsers.count, 4)
-        XCTAssertEqual(gate.pendingIDs.count, 4)
+        await fulfillment(of: [firstEight], timeout: 5)
+        XCTAssertEqual(fixture.caprices.requestedBatches.count, 8)
+        XCTAssertEqual(gate.pendingRequestIDs.count, 8)
+        guard gate.pendingRequestIDs.count == 8 else { return }
 
-        if let first = gate.pendingIDs.first { gate.finish(first) }
-        await fulfillment(of: [fifth], timeout: 2)
-        XCTAssertEqual(fixture.caprices.requestedUsers.count, 5)
-        XCTAssertEqual(gate.pendingIDs.count, 4)
-        for id in gate.pendingIDs { gate.finish(id) }
+        let completedBatch = try XCTUnwrap(gate.pendingRequestIDs.first)
+        gate.finish(completedBatch)
+        await fulfillment(of: [ninth], timeout: 5)
+        XCTAssertEqual(fixture.caprices.requestedBatches.count, 9)
+        XCTAssertEqual(gate.pendingRequestIDs.count, 8)
+        guard gate.pendingRequestIDs.count == 8 else { return }
+
+        for requestID in gate.pendingRequestIDs { gate.finish(requestID) }
         let result = try await task.value
         XCTAssertTrue(result.isEmpty)
-        XCTAssertEqual(fixture.caprices.requestedLimits, [20, 20, 20, 20, 20])
+        let batches = fixture.caprices.requestedBatches
+        XCTAssertEqual(batches.map(\.count), Array(repeating: 30, count: 8) + [1])
+        XCTAssertEqual(batches.flatMap { $0 }.sorted(), (1...friendCount).map { "friend-\($0)" }.sorted())
+        XCTAssertEqual(fixture.caprices.requestedBatchLimits, Array(repeating: 20, count: 9))
+        XCTAssertTrue(fixture.caprices.requestedUsers.isEmpty)
     }
 
     func testMergesFriendsAndReturnsNewestItemsWithGlobalLimit() async throws {
@@ -45,6 +56,7 @@ final class GetFriendsCapricesUseCaseTests: XCTestCase {
         let fixture = FeedFixture()
         let result = try await fixture.useCase().execute(userID: "viewer", limit: 0)
         XCTAssertTrue(result.isEmpty)
+        XCTAssertTrue(fixture.caprices.requestedBatches.isEmpty)
         XCTAssertTrue(fixture.caprices.requestedUsers.isEmpty)
     }
 
@@ -57,20 +69,21 @@ final class GetFriendsCapricesUseCaseTests: XCTestCase {
         } catch { XCTAssertTrue(error is TestFailure) }
     }
 
-    func testCancellingParentCancelsAllPendingRequests() async {
-        let fixture = FeedFixture(friendCount: 3)
+    func testCancellingParentCancelsAllPendingBatches() async {
+        let fixture = FeedFixture(friendCount: 61)
         let gate = FeedLoadGate()
-        let started = expectation(description: "Requests started")
+        let started = expectation(description: "Three batch requests started")
         started.expectedFulfillmentCount = 3
-        gate.onStarted = { _ in started.fulfill() }
-        fixture.caprices.handler = { try await gate.load($0) }
+        gate.onStarted = { started.fulfill() }
+        fixture.caprices.batchHandler = gate.load
         let task = Task { try await fixture.useCase().execute(userID: "viewer", limit: 20) }
-        await fulfillment(of: [started], timeout: 2)
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertEqual(gate.pendingRequestIDs.count, 3)
         task.cancel()
         do {
             _ = try await task.value
             XCTFail("Expected cancellation")
         } catch { XCTAssertTrue(error is CancellationError) }
-        XCTAssertTrue(gate.pendingIDs.isEmpty)
+        XCTAssertTrue(gate.pendingRequestIDs.isEmpty)
     }
 }
