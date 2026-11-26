@@ -79,13 +79,14 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
 
-      - name: Cache Swift packages
-        uses: actions/cache@v4
+      - name: Restore Swift package cache
+        id: swiftpm-cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/SourcePackages
-          key: ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ runner.os }}-xcode-27.2-swiftpm-
+            ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
 
       - name: Run unit tests
         timeout-minutes: 55
@@ -101,6 +102,13 @@ jobs:
             -parallel-testing-enabled NO \
             -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Save Swift package cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
 
       - name: Upload test reports
         if: always()
