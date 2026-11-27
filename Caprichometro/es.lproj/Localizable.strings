@@ -290,10 +290,10 @@
 "notification.caprice.closed.title" = "¡Votación cerrada!";
 "notification.caprice.created.body" = "Ya queda menos para saber si es un capricho o no. ¡Tus amigos tienen 5 min!";
 "notification.caprice.created.title" = "¡Duda en marcha! ⏳";
-"notification.friend.active.body" = "%@\\nPuedes votar hasta las %@.";
-"notification.friend.closed.body" = "%@\\nLa votación cerró el %@.";
+"notification.friend.active.body" = "%@\nPuedes votar hasta las %@.";
+"notification.friend.closed.body" = "%@\nLa votación cerró el %@.";
 "notification.friend.created.title" = "@%@ ha subido un capricho";
-"notification.friend.decision.body" = "%@\\nEligió «%@».";
+"notification.friend.decision.body" = "%@\nEligió «%@».";
 "notification.friend.decision.title" = "@%@ decidió al final";
 "Rectificar mi voto" = "Rectificar mi voto";
 "RECTIFICANDO TU VOTO" = "RECTIFICANDO TU VOTO";
