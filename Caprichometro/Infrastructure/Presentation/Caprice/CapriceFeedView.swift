@@ -384,7 +384,7 @@ struct CapriceFeedView: View {
 
             if let message = ownCapriceViewModel.errorMessage {
                 HStack(spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.caption)
                         .foregroundStyle(Style.secondary)
                     Button("Reintentar", action: onRetryOwnCaprice)
@@ -434,7 +434,7 @@ struct CapriceFeedView: View {
         return Button {
             selectedFeed = selection
         } label: {
-            Text(title)
+            Text(AppLanguage.localized(title))
                 .font(.subheadline.bold())
                 .foregroundStyle(isSelected ? .black : Style.secondary)
                 .frame(maxWidth: .infinity, minHeight: 38)
@@ -493,7 +493,7 @@ struct CapriceFeedView: View {
             VStack(spacing: 12) {
                 Text("No se pudo cargar el feed")
                     .font(.headline)
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .font(.subheadline)
                     .foregroundStyle(Style.secondary)
                     .multilineTextAlignment(.center)
@@ -553,7 +553,7 @@ struct CapriceFeedView: View {
                      : "No se pudo cargar General")
                     .font(.headline)
                     .multilineTextAlignment(.center)
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .font(.subheadline)
                     .foregroundStyle(Style.secondary)
                     .multilineTextAlignment(.center)
@@ -598,7 +598,7 @@ struct CapriceFeedView: View {
     }
 
     private func nearbySectionHeader(_ title: String) -> some View {
-        Text(title)
+        Text(AppLanguage.localized(title))
             .font(.system(size: 20, weight: .bold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -611,7 +611,7 @@ struct CapriceFeedView: View {
         Button {
             refreshFeed()
         } label: {
-            Text(title)
+            Text(AppLanguage.localized(title))
                 .font(.subheadline.bold())
                 .foregroundStyle(filled ? .black : .white)
                 .padding(.horizontal, 16)
@@ -633,7 +633,7 @@ struct CapriceFeedView: View {
 
     private func errorBanner(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(message)
+            Text(AppLanguage.localized(message))
                 .font(.subheadline)
                 .foregroundStyle(.red)
             refreshButton("Reintentar", filled: true)
@@ -779,7 +779,7 @@ struct CapriceFeedView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else if let message = pollResultViewModel.errorMessages[item.caprice.id] {
                         HStack(spacing: 8) {
-                            Text(message)
+                            Text(AppLanguage.localized(message))
                                 .font(.caption)
                                 .foregroundStyle(Style.secondary)
                             Button("Reintentar") {

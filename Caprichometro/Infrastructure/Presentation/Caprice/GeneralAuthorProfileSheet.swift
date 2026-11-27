@@ -46,7 +46,7 @@ struct GeneralAuthorProfileSheet: View {
                 friendRequestAction
 
                 if let message = viewModel.friendRequestMessage {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.system(size: 13))
                         .foregroundStyle(
                             viewModel.friendRequestMessageIsError

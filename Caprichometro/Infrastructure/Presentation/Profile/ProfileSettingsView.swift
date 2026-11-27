@@ -12,6 +12,8 @@ struct ProfileSettingsView: View {
 
     @Environment(\.openURL) private var openURL
     @State private var showsPrivacy = false
+    @State private var showsLanguage = false
+    @AppStorage(AppLanguage.storageKey) private var appLanguage = AppLanguage.system.rawValue
     @State private var loadRetryVersion = 0
     @State private var userToUnblock: UserProfile?
     @State private var showsNotificationSettingsError = false
@@ -26,6 +28,8 @@ struct ProfileSettingsView: View {
             VStack(spacing: 0) {
                 if showsPrivacy {
                     privacyContent
+                } else if showsLanguage {
+                    languageContent
                 } else {
                     settingsContent
                 }
@@ -71,10 +75,11 @@ struct ProfileSettingsView: View {
             .disabled(viewModel.requiresPasswordForDeletion && deletionPassword.isEmpty)
             Button("Cancelar", role: .cancel) { deletionPassword = "" }
         } message: {
-            Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer."
-                 + (viewModel.requiresPasswordForDeletion
-                    ? " Confirma tu contraseña para continuar."
-                    : " Confirma tu identidad con Google para continuar."))
+            if viewModel.requiresPasswordForDeletion {
+                Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu contraseña para continuar.")
+            } else {
+                Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu identidad con Google para continuar.")
+            }
         }
         .alert("Ajustes de notificaciones", isPresented: $showsNotificationSettingsError) {
             Button("Entendido", role: .cancel) {}
@@ -105,7 +110,57 @@ struct ProfileSettingsView: View {
                 showsPrivacy = true
             }
             divider
+            settingsRow("Idioma", icon: "globe") {
+                showsLanguage = true
+            }
+            divider
             settingsRow("Cerrar sesión", icon: "rectangle.portrait.and.arrow.right", isDestructive: true, action: onSignOut)
+        }
+    }
+
+    private var languageContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Button {
+                    showsLanguage = false
+                } label: {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 20))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Volver a ajustes")
+                Text("Idioma")
+                    .font(.system(size: 18, weight: .bold))
+            }
+            .foregroundStyle(.white)
+
+            VStack(spacing: 0) {
+                ForEach(AppLanguage.allCases) { language in
+                    Button {
+                        appLanguage = language.rawValue
+                    } label: {
+                        HStack {
+                            Text(LocalizedStringKey(language.title))
+                                .font(.system(size: 16, weight: .medium))
+                            Spacer()
+                            if appLanguage == language.rawValue {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(ProfileStyle.lime)
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.vertical, 18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if language != AppLanguage.allCases.last {
+                        divider
+                    }
+                }
+            }
         }
     }
 
@@ -139,7 +194,7 @@ struct ProfileSettingsView: View {
 
             if let message = viewModel.errorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.secondary)
                     Button("Reintentar") {
@@ -188,7 +243,7 @@ struct ProfileSettingsView: View {
             .disabled(viewModel.unblockingUserID != nil || userToUnblock != nil)
 
             if let message = viewModel.accountDeletionErrorMessage {
-                Text(message)
+                Text(AppLanguage.localized(message))
                     .font(.system(size: 13))
                     .foregroundStyle(ProfileStyle.color(0xE5484D))
             }
@@ -235,7 +290,7 @@ struct ProfileSettingsView: View {
     }
 
     private func settingsRow(
-        _ title: String,
+        _ title: LocalizedStringKey,
         icon: String,
         isDestructive: Bool = false,
         action: @escaping () -> Void

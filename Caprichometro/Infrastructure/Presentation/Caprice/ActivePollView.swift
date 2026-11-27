@@ -272,7 +272,7 @@ struct ActivePollView: View {
                         }
 
                         if let message = viewModel.errorMessage {
-                            Text(message)
+                            Text(AppLanguage.localized(message))
                                 .font(.subheadline)
                                 .foregroundStyle(.red)
                             if viewModel.pendingVoteOption != nil {
@@ -366,7 +366,7 @@ struct ActivePollView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
-                Text(caprice.type)
+                Text(AppLanguage.localized(caprice.type))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 11)
@@ -489,7 +489,7 @@ struct ActivePollView: View {
                 }
             }
             if let message = viewModel.votesErrorMessage {
-                Text(message).font(.subheadline).foregroundStyle(.red)
+                Text(AppLanguage.localized(message)).font(.subheadline).foregroundStyle(.red)
                 Button("Reintentar actualización") { observationRetryVersion += 1 }
                     .tint(pollLime)
             }

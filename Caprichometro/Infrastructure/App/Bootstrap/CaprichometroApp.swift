@@ -16,6 +16,7 @@ struct CaprichometroApp: App {
     @State private var authViewModel = AuthComposition.makeViewModel()
     @State private var userAvatarStore = UserAvatarStore()
     @State private var capriceMediaStore = CapriceComposition.makeCapriceMediaStore()
+    @AppStorage(AppLanguage.storageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some Scene {
         WindowGroup {
@@ -23,6 +24,7 @@ struct CaprichometroApp: App {
                 .environment(appDelegate.notificationRouter)
                 .environment(userAvatarStore)
                 .environment(capriceMediaStore)
+                .environment(\.locale, AppLanguage(rawValue: appLanguage)?.locale ?? .autoupdatingCurrent)
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)
                 }

@@ -22,8 +22,8 @@ final class UserNotificationsCapriceRepository:
         for caprice: Caprice
     ) async throws {
         let content = UNMutableNotificationContent()
-        content.title = "¡Duda en marcha! ⏳"
-        content.body = "Ya queda menos para saber si es un capricho o no. ¡Tus amigos tienen 5 min!"
+        content.title = AppLanguage.localized("notification.caprice.created.title")
+        content.body = AppLanguage.localized("notification.caprice.created.body")
         content.sound = .default
         content.userInfo = ["capriceID": caprice.id, "recipientUserID": caprice.userID]
 
@@ -48,12 +48,12 @@ final class UserNotificationsCapriceRepository:
         let closingTime = expirationDate.formatted(date: .omitted, time: .shortened)
 
         let content = UNMutableNotificationContent()
-        content.title = "@\(authorUsername) ha subido un capricho"
+        content.title = String.localizedStringWithFormat(AppLanguage.localized("notification.friend.created.title"), authorUsername)
         if Date() < expirationDate {
-            content.body = "\(caprice.question)\nPuedes votar hasta las \(closingTime)."
+            content.body = String.localizedStringWithFormat(AppLanguage.localized("notification.friend.active.body"), caprice.question, closingTime)
         } else {
             let closedAt = expirationDate.formatted(date: .abbreviated, time: .shortened)
-            content.body = "\(caprice.question)\nLa votación cerró el \(closedAt)."
+            content.body = String.localizedStringWithFormat(AppLanguage.localized("notification.friend.closed.body"), caprice.question, closedAt)
         }
         content.sound = .default
         content.threadIdentifier = "friend-caprices"
@@ -79,8 +79,8 @@ final class UserNotificationsCapriceRepository:
 
         let answer = option == 1 ? caprice.answer1 : caprice.answer2
         let content = UNMutableNotificationContent()
-        content.title = "@\(authorUsername) decidió al final"
-        content.body = "\(caprice.question)\nEligió «\(answer)»."
+        content.title = String.localizedStringWithFormat(AppLanguage.localized("notification.friend.decision.title"), authorUsername)
+        content.body = String.localizedStringWithFormat(AppLanguage.localized("notification.friend.decision.body"), caprice.question, answer)
         content.sound = .default
         content.threadIdentifier = "friend-caprices"
         content.userInfo = ["capriceID": caprice.id, "recipientUserID": recipientUserID]
@@ -97,8 +97,8 @@ final class UserNotificationsCapriceRepository:
         for caprice: Caprice
     ) async throws {
         let content = UNMutableNotificationContent()
-        content.title = "¡Votación cerrada!"
-        content.body = "Ha terminado el plazo de 5 minutos para: \"\(caprice.question)\"."
+        content.title = AppLanguage.localized("notification.caprice.closed.title")
+        content.body = String.localizedStringWithFormat(AppLanguage.localized("notification.caprice.closed.body"), caprice.question)
         content.sound = .default
         content.userInfo = ["capriceID": caprice.id, "recipientUserID": caprice.userID]
 

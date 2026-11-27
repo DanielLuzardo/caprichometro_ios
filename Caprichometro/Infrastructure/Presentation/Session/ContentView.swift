@@ -77,7 +77,7 @@ struct ContentView: View {
                 viewModel.showsSignOutError = false
             }
         } message: {
-            Text(viewModel.signOutError ?? "")
+            Text(AppLanguage.localized(viewModel.signOutError ?? ""))
         }
     }
 }

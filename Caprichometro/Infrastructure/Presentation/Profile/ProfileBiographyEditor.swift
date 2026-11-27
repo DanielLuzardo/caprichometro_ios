@@ -77,7 +77,7 @@ struct ProfileBiographyEditor: View {
                 }
 
                 if let errorMessage {
-                    Text(errorMessage)
+                    Text(AppLanguage.localized(errorMessage))
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.color(0xE5484D))
                         .fixedSize(horizontal: false, vertical: true)

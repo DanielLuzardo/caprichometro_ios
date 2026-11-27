@@ -272,7 +272,7 @@ private struct PollVotersSheet: View {
                 } else {
                     List {
                         if let errorMessage = viewModel.errorMessage {
-                            Text(errorMessage)
+                            Text(AppLanguage.localized(errorMessage))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }

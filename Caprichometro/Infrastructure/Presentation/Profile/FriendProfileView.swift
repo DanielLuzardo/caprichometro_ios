@@ -118,11 +118,11 @@ struct FriendProfileView: View {
             switch alert {
             case let .confirmation(action, friend):
                 Alert(
-                    title: Text(action.title),
+                    title: Text(AppLanguage.localized(action.title)),
                     message: Text(action == .remove
                         ? "Ya no verás los caprichos de @\(friend.username) ni podrá ver los tuyos."
                         : "Se eliminará la amistad y no podréis enviaros solicitudes hasta desbloquear."),
-                    primaryButton: .destructive(Text(action.buttonTitle)) {
+                    primaryButton: .destructive(Text(AppLanguage.localized(action.buttonTitle))) {
                         guard !friendships.isProcessingFriendship, !isPerformingAction else { return }
                         requestedAction = action
                     },
@@ -131,14 +131,14 @@ struct FriendProfileView: View {
             case let .failure(message):
                 Alert(
                     title: Text("No se pudo completar la acción"),
-                    message: Text(message),
+                    message: Text(AppLanguage.localized(message)),
                     dismissButton: .default(Text("Aceptar"))
                 )
             }
         }
         .overlay {
             if let requestedAction {
-                ProgressView(requestedAction.progressTitle)
+                ProgressView(AppLanguage.localized(requestedAction.progressTitle))
                     .tint(ProfileStyle.lime)
                     .foregroundStyle(.white)
                     .padding(24)

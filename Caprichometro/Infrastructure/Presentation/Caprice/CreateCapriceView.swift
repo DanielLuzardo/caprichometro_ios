@@ -80,7 +80,7 @@ struct CreateCapriceView: View {
         if hasAudienceLoadError { return "No se pudieron cargar los amigos" }
         guard !availableFriends.isEmpty else { return "Solo tú" }
         if selectsAllFriends { return "Todos tus amigos" }
-        return "\(selectedFriendIDs.count) de \(availableFriends.count) amigos"
+        return String.localizedStringWithFormat(AppLanguage.localized("audience.selected.friends"), selectedFriendIDs.count, availableFriends.count)
     }
 
     private var audienceDescription: String {
@@ -101,7 +101,7 @@ struct CreateCapriceView: View {
         let count = selectedFriendIDs.count
         if count == 0 { return "Publicar solo para mí" }
         if count == 1 { return "Lanzar a 1 amigo" }
-        return "Lanzar a \(count) amigos"
+        return String.localizedStringWithFormat(AppLanguage.localized("audience.publish.friends"), count)
     }
 
     init(
@@ -189,7 +189,7 @@ struct CreateCapriceView: View {
 
                 if let errorMessage = viewModel.errorMessage {
                     HStack(alignment: .top, spacing: 10) {
-                        Text(errorMessage)
+                        Text(AppLanguage.localized(errorMessage))
                             .font(.footnote)
                             .foregroundStyle(.red)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -341,7 +341,7 @@ struct CreateCapriceView: View {
         return Button {
             viewModel.selectType(value)
         } label: {
-            Text(title)
+            Text(AppLanguage.localized(title))
                 .font(.subheadline.bold())
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .foregroundStyle(isSelected ? .black : .white)
@@ -355,7 +355,7 @@ struct CreateCapriceView: View {
     }
 
     private func sectionTitle(_ title: String) -> some View {
-        Text(title)
+        Text(AppLanguage.localized(title))
             .font(.subheadline.bold())
     }
 
@@ -372,10 +372,10 @@ struct CreateCapriceView: View {
                         .foregroundStyle(Palette.lime)
                         .frame(width: 26)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(audienceTitle)
+                        Text(AppLanguage.localized(audienceTitle))
                             .font(.subheadline.bold())
                             .foregroundStyle(.white)
-                        Text(audienceDescription)
+                        Text(AppLanguage.localized(audienceDescription))
                             .font(.caption)
                             .foregroundStyle(Palette.muted)
                     }
@@ -533,7 +533,7 @@ struct CreateCapriceView: View {
 
             if let message = viewModel.nearbyLocationErrorMessage {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.caption)
                         .foregroundStyle(.red)
                     Spacer(minLength: 0)
@@ -579,7 +579,7 @@ struct CreateCapriceView: View {
             TextField(
                 "",
                 text: text,
-                prompt: Text(placeholder).foregroundStyle(Palette.muted),
+                prompt: Text(AppLanguage.localized(placeholder)).foregroundStyle(Palette.muted),
                 axis: .vertical
             )
             .font(.body)
@@ -607,7 +607,7 @@ struct CreateCapriceView: View {
                 let count = viewModel.question.trimmingCharacters(in: .whitespacesAndNewlines).count
                 HStack {
                     if let message = viewModel.questionValidationMessage {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(.red)
                     } else {
                         Text("Entre \(CapriceDraft.minQuestionLength) y \(CapriceDraft.maxQuestionLength) caracteres.")
@@ -630,7 +630,7 @@ struct CreateCapriceView: View {
                 if message != nil || count > CapriceDraft.maxOptionLength - 10 {
                     HStack {
                         if let message {
-                            Text(message)
+                            Text(AppLanguage.localized(message))
                                 .foregroundStyle(.red)
                         }
                         Spacer(minLength: 8)
@@ -644,7 +644,7 @@ struct CreateCapriceView: View {
 
             if field == .price {
                 if let message = viewModel.priceValidationMessage {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.caption)
                         .foregroundStyle(.red)
                 } else {
@@ -730,7 +730,7 @@ struct CreateCapriceView: View {
             }
 
             if let message = viewModel.imageErrorMessage {
-                Text(message)
+                Text(AppLanguage.localized(message))
                     .font(.caption)
                     .foregroundStyle(.red)
             }
@@ -745,9 +745,9 @@ struct CreateCapriceView: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(AppLanguage.localized(title))
                     .font(.footnote.bold())
-                Text(message)
+                Text(AppLanguage.localized(message))
                     .font(.caption)
                     .foregroundStyle(Palette.muted)
             }
@@ -772,9 +772,9 @@ struct CreateCapriceView: View {
                 } else if isLoadingFriends {
                     ProgressView()
                         .tint(Palette.muted)
-                    Text(publishTitle)
+                    Text(AppLanguage.localized(publishTitle))
                 } else {
-                    Text(publishTitle)
+                    Text(AppLanguage.localized(publishTitle))
                     Image(systemName: "arrow.right")
                         .accessibilityHidden(true)
                 }
@@ -838,7 +838,7 @@ struct CreateCapriceView: View {
                     .foregroundStyle(isDestructive ? .red : Palette.lime)
                     .frame(width: 24)
                     .accessibilityHidden(true)
-                Text(title)
+                Text(AppLanguage.localized(title))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(isDestructive ? .red : .white)
             }

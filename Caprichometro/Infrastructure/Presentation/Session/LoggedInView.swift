@@ -168,7 +168,7 @@ struct LoggedInView: View {
 
                 if let message = notificationsViewModel.errorMessage {
                     HStack {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .font(.caption)
                         Button("Reintentar") {
                             notificationRetryVersion += 1

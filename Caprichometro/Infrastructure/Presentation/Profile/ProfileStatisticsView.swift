@@ -21,7 +21,7 @@ struct ProfileStatisticsView: View {
 
             if let message = viewModel.memoriesErrorMessage {
                 VStack(spacing: 8) {
-                    Text(message).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
+                    Text(AppLanguage.localized(message)).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
                     Button("Reintentar caprichos") { Task { await viewModel.load() } }
                         .tint(ProfileStyle.lime)
                 }
@@ -68,7 +68,7 @@ struct ProfileStatisticsView: View {
 
             if let message = viewModel.statisticsErrorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.secondary)
                     Button("Reintentar", action: onRetryResults)
@@ -106,7 +106,7 @@ struct ProfileStatisticsView: View {
                             .frame(width: 54, height: 54)
                             .background(ProfileStyle.color(category.backgroundColor), in: Circle())
                             .accessibilityHidden(true)
-                        Text(category.title)
+                        Text(AppLanguage.localized(category.title))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(ProfileStyle.secondary)
                             .padding(.top, 8)
@@ -155,7 +155,7 @@ private struct ProfileCategoryCapricesSheet: View {
                             Button {
                                 selectedFilter = filter
                             } label: {
-                                Text(filter.title)
+                                Text(AppLanguage.localized(filter.title))
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(selectedFilter == filter ? .black : .white)
                                     .padding(.horizontal, 14)
@@ -237,7 +237,7 @@ private struct ProfileCategoryCapricesSheet: View {
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(ProfileCategory(capriceType: caprice.type).title)
+                Text(AppLanguage.localized(ProfileCategory(capriceType: caprice.type).title))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(ProfileStyle.secondary)
             }

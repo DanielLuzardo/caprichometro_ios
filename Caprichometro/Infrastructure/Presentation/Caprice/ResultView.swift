@@ -85,17 +85,17 @@ struct ResultView: View {
                             ProgressView("Confirmando tu voto…").tint(lime)
                         }
                         if let message = viewModel.errorMessage {
-                            Text(message).font(.subheadline).foregroundStyle(.red)
+                            Text(AppLanguage.localized(message)).font(.subheadline).foregroundStyle(.red)
                         }
                         if let message = viewModel.finalDecisionErrorMessage {
-                            Text(message)
+                            Text(AppLanguage.localized(message))
                                 .font(.subheadline)
                                 .foregroundStyle(.red)
                                 .multilineTextAlignment(.center)
                         }
                         if let message = viewModel.votesErrorMessage {
                             VStack(spacing: 10) {
-                                Text(message).font(.subheadline).foregroundStyle(.red)
+                                Text(AppLanguage.localized(message)).font(.subheadline).foregroundStyle(.red)
                                 if verdict != nil {
                                     Text("Se muestra el último recuento recibido.")
                                         .font(.caption).foregroundStyle(secondary)
@@ -191,7 +191,7 @@ struct ResultView: View {
     private var questionCard: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                Text(caprice.type)
+                Text(AppLanguage.localized(caprice.type))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
@@ -263,7 +263,7 @@ struct ResultView: View {
             Task { await viewModel.confirmFinalDecision(option: option) }
         } label: {
             HStack(spacing: 12) {
-                Text(title)
+                Text(AppLanguage.localized(title))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.leading)

@@ -129,7 +129,7 @@ struct ProfileView: View {
 
                 if let message = viewModel.errorMessage {
                     VStack(spacing: 12) {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Button("Reintentar") {
@@ -372,7 +372,7 @@ struct ProfileView: View {
 
             if let message = viewModel.memoriesErrorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .foregroundStyle(.secondary)
                     Button("Reintentar recuerdos") {
                         Task { await viewModel.load() }
@@ -411,7 +411,7 @@ struct ProfileView: View {
                 }
                 if let message = viewModel.statisticsErrorMessage {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(ProfileStyle.secondary)
                         Button("Reintentar resultados") { resultsRetryRequested = true }
                             .foregroundStyle(ProfileStyle.lime)
