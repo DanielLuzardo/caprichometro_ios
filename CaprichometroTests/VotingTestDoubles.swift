@@ -31,6 +31,16 @@ final class TestVoteRepository: VoteRepository {
         return vote
     }
 
+    func updateVote(_ vote: Vote) async throws -> Vote {
+        castVoteCallCount += 1
+        if let castVoteError { throw castVoteError }
+        guard let index = votes.firstIndex(where: {
+            $0.capriceID == vote.capriceID && $0.voterID == vote.voterID
+        }) else { throw CastVoteError.voteNotFound }
+        votes[index] = vote
+        return vote
+    }
+
     func getUserVote(capriceID: String, voterID: String) async throws -> Vote? {
         getUserVoteCallCount += 1
         if let getUserVoteError { throw getUserVoteError }

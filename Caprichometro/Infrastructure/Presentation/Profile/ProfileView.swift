@@ -497,6 +497,7 @@ private final class PreviewMemoryRepository: CapriceRepository {
 private final class PreviewProfileVoteRepository: VoteRepository {
     func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> { AsyncThrowingStream { $0.finish() } }
     func castVote(_ vote: Vote) async throws -> Vote { vote }
+    func updateVote(_ vote: Vote) async throws -> Vote { vote }
     func getUserVote(capriceID: String, voterID: String) async throws -> Vote? { nil }
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }

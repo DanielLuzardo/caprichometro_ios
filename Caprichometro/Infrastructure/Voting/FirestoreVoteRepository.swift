@@ -7,6 +7,14 @@ final class FirestoreVoteRepository: VoteRepository {
     private nonisolated static let transactionErrorDomain = "Caprichometro.VoteRepository"
 
     func castVote(_ vote: Vote) async throws -> Vote {
+        try await writeVote(vote, allowChange: false)
+    }
+
+    func updateVote(_ vote: Vote) async throws -> Vote {
+        try await writeVote(vote, allowChange: true)
+    }
+
+    private func writeVote(_ vote: Vote, allowChange: Bool) async throws -> Vote {
         try ensureSession(vote.voterID)
         try Task.checkCancellation()
         guard !vote.capriceID.isEmpty else { throw CastVoteError.invalidCaprice }
@@ -38,8 +46,12 @@ final class FirestoreVoteRepository: VoteRepository {
                     let previousVote = try transaction.getDocument(voteReference)
                     if previousVote.exists {
                         let previousData = previousVote.data() ?? [:]
-                        _ = try Self.decodeVote(previousData, capriceID: vote.capriceID, voterID: vote.voterID)
-                        return previousData // Un reintento conserva la primera opción guardada.
+                        let existingVote = try Self.decodeVote(previousData, capriceID: vote.capriceID, voterID: vote.voterID)
+                        if !allowChange || existingVote.option == vote.option {
+                            return previousData // El reintento inicial conserva su voto; rectificar la misma opción no escribe.
+                        }
+                    } else if allowChange {
+                        throw CastVoteError.voteNotFound
                     }
 
                     let now = Int64(Date().timeIntervalSince1970 * 1_000)

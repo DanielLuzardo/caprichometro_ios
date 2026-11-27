@@ -295,6 +295,9 @@
 "notification.friend.created.title" = "@%@ ha subido un capricho";
 "notification.friend.decision.body" = "%@\\nEligió «%@».";
 "notification.friend.decision.title" = "@%@ decidió al final";
+"Rectificar mi voto" = "Rectificar mi voto";
+"RECTIFICANDO TU VOTO" = "RECTIFICANDO TU VOTO";
+"No se encontró tu voto para rectificarlo. Actualiza e inténtalo de nuevo." = "No se encontró tu voto para rectificarlo. Actualiza e inténtalo de nuevo.";
 "usuario" = "usuario";
 "¡La gente ha hablado!" = "¡La gente ha hablado!";
 "¡Tus amigos han hablado!" = "¡Tus amigos han hablado!";

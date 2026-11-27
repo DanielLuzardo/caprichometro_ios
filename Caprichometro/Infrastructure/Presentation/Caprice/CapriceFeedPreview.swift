@@ -286,6 +286,13 @@ private final class CapriceFeedPreviewRepository: CapriceRepository,
         votes[vote.capriceID, default: []].append(vote)
         return vote
     }
+    func updateVote(_ vote: Vote) async throws -> Vote {
+        guard let index = votes[vote.capriceID]?.firstIndex(where: { $0.voterID == vote.voterID }) else {
+            throw CastVoteError.voteNotFound
+        }
+        votes[vote.capriceID]?[index] = vote
+        return vote
+    }
     func getUserVote(capriceID: String, voterID: String) async throws -> Vote? {
         votes[capriceID]?.first { $0.voterID == voterID }
     }

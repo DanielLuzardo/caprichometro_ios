@@ -295,6 +295,9 @@
 "notification.friend.created.title" = "@%@ posted a caprice";
 "notification.friend.decision.body" = "%@\nThey chose “%@”.";
 "notification.friend.decision.title" = "@%@ made their final decision";
+"Rectificar mi voto" = "Change my vote";
+"RECTIFICANDO TU VOTO" = "CHANGING YOUR VOTE";
+"No se encontró tu voto para rectificarlo. Actualiza e inténtalo de nuevo." = "Your vote could not be found. Refresh and try again.";
 "usuario" = "user";
 "¡La gente ha hablado!" = "The people have spoken!";
 "¡Tus amigos han hablado!" = "Your friends have spoken!";

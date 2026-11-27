@@ -260,6 +260,36 @@ struct ActivePollView: View {
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(.white)
 
+                        if viewModel.isCorrectingVote {
+                            HStack(spacing: 12) {
+                                Text("RECTIFICANDO TU VOTO")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .tracking(1)
+                                    .foregroundStyle(pollLime)
+                                Spacer(minLength: 8)
+                                Button("Cancelar") { viewModel.cancelVoteCorrection() }
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(pollSecondary)
+                                    .disabled(viewModel.isCastingVote)
+                            }
+                            .padding(12)
+                            .background(pollCardBackground, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(pollLime.opacity(0.45), lineWidth: 1)
+                            }
+                        } else if !viewModel.isAuthor, case .some(.voted) = state {
+                            Button {
+                                viewModel.beginVoteCorrection(at: context.date)
+                            } label: {
+                                Label("Rectificar mi voto", systemImage: "arrow.uturn.backward")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(pollLime)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         option(caprice.answer1, number: 1, state: state, at: context.date)
                         option(caprice.answer2, number: 2, state: state, at: context.date)
 
@@ -455,7 +485,7 @@ struct ActivePollView: View {
             text: title,
             percentage: summary?.percentage(for: number),
             voteCount: summary?.count(for: number),
-            isSelected: (state?.selectedOption ?? viewModel.userVote?.option) == number,
+            isSelected: (viewModel.pendingVoteOption ?? state?.selectedOption ?? viewModel.userVote?.option) == number,
             isWinner: false,
             canVote: requestedOption == nil && viewModel.canVote(at: date) && canAccessVotes,
             action: { requestedOption = number }
@@ -526,6 +556,11 @@ private final class PreviewPollVoteRepository: VoteRepository {
     }
     func castVote(_ vote: Vote) async throws -> Vote {
         if let previous = self.vote { return previous }
+        self.vote = vote
+        return vote
+    }
+    func updateVote(_ vote: Vote) async throws -> Vote {
+        guard self.vote != nil else { throw CastVoteError.voteNotFound }
         self.vote = vote
         return vote
     }
