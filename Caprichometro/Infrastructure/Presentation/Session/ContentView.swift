@@ -82,6 +82,7 @@ struct ContentView: View {
             } else {
                 friendRequestsViewModel?.stopObserving()
                 friendRequestsViewModel = nil
+                FirestoreFriendshipRepository.clearBlockCache()
             }
         }
         .alert(
