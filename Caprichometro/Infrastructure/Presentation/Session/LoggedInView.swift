@@ -15,6 +15,8 @@ struct LoggedInView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel: FriendRequestsViewModel?
+    @Environment(InviteNavigationRouter.self)
+    private var inviteNavigationRouter: InviteNavigationRouter?
 
     @State private var notificationsViewModel =
         CapriceComposition.makeFriendNotificationsViewModel()
@@ -144,6 +146,14 @@ struct LoggedInView: View {
         .task(id: ownObservationID) {
             guard !ownObservationID.isInBackground else { return }
             await ownCapriceViewModel.observe()
+        }
+        .task(id: inviteNavigationRouter?.pendingUsername) {
+            guard let username = inviteNavigationRouter?.pendingUsername else { return }
+            selectedTab = .home
+            searchViewModel.username = username
+            showsFeedFriendsSearch = true
+            await searchViewModel.search()
+            inviteNavigationRouter?.clearPendingInvite()
         }
         .task(id: ownCapriceViewModel.activeCaprice) {
             await ownCapriceViewModel.waitForExpiration()

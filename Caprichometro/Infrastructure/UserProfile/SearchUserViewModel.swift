@@ -14,6 +14,7 @@ final class SearchUserViewModel {
     var username = ""
 
     private(set) var isSearching = false
+    private(set) var currentUsername: String?
     private(set) var result: UserProfile?
     private(set) var hasSearched = false
     private(set) var errorMessage: String?
@@ -25,16 +26,19 @@ final class SearchUserViewModel {
     private(set) var friendRequestMessageIsError = false
 
     private let sendFriendRequestUseCase: SendFriendRequestUseCase
+    private let getCurrentUserProfileUseCase: GetUserProfileUseCase
     private let currentUserIDProvider: @MainActor () -> String?
 
     private let searchUserByUsernameUseCase: SearchUserByUsernameUseCase
 
     init(
         searchUserByUsernameUseCase: SearchUserByUsernameUseCase,
+        getCurrentUserProfileUseCase: GetUserProfileUseCase,
         sendFriendRequestUseCase: SendFriendRequestUseCase,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.searchUserByUsernameUseCase = searchUserByUsernameUseCase
+        self.getCurrentUserProfileUseCase = getCurrentUserProfileUseCase
         self.sendFriendRequestUseCase = sendFriendRequestUseCase
         self.currentUserIDProvider = currentUserIDProvider
     }
@@ -42,6 +46,19 @@ final class SearchUserViewModel {
     var canSearch: Bool {
         !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !isSearching
+    }
+
+    func loadCurrentUsername() async {
+        guard currentUsername == nil,
+              let userID = currentUserIDProvider() else {
+            return
+        }
+
+        do {
+            currentUsername = try await getCurrentUserProfileUseCase.execute(userID: userID).username
+        } catch {
+            // The invite action remains hidden if the signed-in profile cannot be loaded.
+        }
     }
 
     func search() async {

@@ -7,6 +7,7 @@
 
 import SwiftUI
 import GoogleSignIn
+import Observation
 
 @main
 
@@ -16,6 +17,7 @@ struct CaprichometroApp: App {
     @State private var authViewModel = AuthComposition.makeViewModel()
     @State private var userAvatarStore = UserAvatarStore()
     @State private var capriceMediaStore = CapriceComposition.makeCapriceMediaStore()
+    @State private var inviteNavigationRouter = InviteNavigationRouter()
     @AppStorage(AppLanguage.storageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some Scene {
@@ -24,10 +26,29 @@ struct CaprichometroApp: App {
                 .environment(appDelegate.notificationRouter)
                 .environment(userAvatarStore)
                 .environment(capriceMediaStore)
+                .environment(inviteNavigationRouter)
                 .environment(\.locale, AppLanguage(rawValue: appLanguage)?.locale ?? .autoupdatingCurrent)
                 .onOpenURL { url in
+                    if inviteNavigationRouter.handle(url) { return }
                     _ = GIDSignIn.sharedInstance.handle(url)
                 }
         }
+    }
+}
+
+@MainActor
+@Observable
+final class InviteNavigationRouter {
+    private(set) var pendingUsername: String?
+
+    @discardableResult
+    func handle(_ url: URL) -> Bool {
+        guard let username = InviteDeepLink.extractUsername(from: url) else { return false }
+        pendingUsername = username
+        return true
+    }
+
+    func clearPendingInvite() {
+        pendingUsername = nil
     }
 }
