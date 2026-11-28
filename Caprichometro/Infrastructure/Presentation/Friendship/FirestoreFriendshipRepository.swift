@@ -522,7 +522,7 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
 
     func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool {
         let database = self.database
-        try await FriendshipBlockCache.shared.isBlocked(
+        return try await FriendshipBlockCache.shared.isBlocked(
             between: userID,
             and: otherUserID
         ) { [database] in
