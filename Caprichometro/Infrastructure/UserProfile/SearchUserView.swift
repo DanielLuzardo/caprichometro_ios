@@ -355,11 +355,22 @@ struct SearchUserView: View {
                 Text("Tú")
                     .font(.caption.bold())
                     .foregroundStyle(ProfileStyle.secondary)
+            } else if viewModel.isSendingFriendRequest {
+                ProgressView()
+                    .tint(ProfileStyle.lime)
+                    .frame(width: 36, height: 36)
+            } else if let status = relationshipStatus(for: result) {
+                statusPill(status.title, icon: status.icon)
             } else {
                 Button {
                     Task { await viewModel.sendFriendRequest() }
                 } label: {
-                    searchResultButtonLabel
+                    Text("Añadir")
+                        .font(.caption.bold())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(ProfileStyle.lime, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(!viewModel.canSendFriendRequest)
@@ -373,25 +384,27 @@ struct SearchUserView: View {
         }
     }
 
-    @ViewBuilder
-    private var searchResultButtonLabel: some View {
-        if viewModel.isSendingFriendRequest {
-            ProgressView().tint(ProfileStyle.lime)
-                .frame(width: 36, height: 36)
-        } else if viewModel.isFriendRequestBlocked {
-            statusPill("Bloqueado", icon: "hand.raised")
-        } else if viewModel.hasSentFriendRequest {
-            statusPill("Enviada", icon: "checkmark")
-        } else if viewModel.requestAlreadyExists {
-            statusPill("Existente", icon: "person.2")
-        } else {
-            Text("Añadir")
-                .font(.caption.bold())
-                .foregroundStyle(.black)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(ProfileStyle.lime, in: Capsule())
+    private func relationshipStatus(
+        for user: UserProfile
+    ) -> (title: String, icon: String)? {
+        if viewModel.isFriendRequestBlocked
+            || friendRequestsViewModel.blockedUserIDs.contains(user.id) {
+            return ("Bloqueado", "hand.raised")
         }
+        if friendRequestsViewModel.friends.contains(where: { $0.id == user.id }) {
+            return ("Amigos", "person.2.fill")
+        }
+        if friendRequestsViewModel.requests.contains(where: { $0.sender.id == user.id }) {
+            return ("Recibida", "arrow.down.left")
+        }
+        if viewModel.hasSentFriendRequest
+            || friendRequestsViewModel.sentFriendRequestUserIDs.contains(user.id) {
+            return ("Enviada", "checkmark")
+        }
+        if viewModel.requestAlreadyExists {
+            return ("Existente", "person.2")
+        }
+        return nil
     }
 
     private func friendRequestRow(_ request: IncomingFriendRequest) -> some View {

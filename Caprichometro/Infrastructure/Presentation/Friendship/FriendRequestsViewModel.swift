@@ -14,6 +14,8 @@ import Observation
 final class FriendRequestsViewModel {
     private(set) var requests: [IncomingFriendRequest] = []
     private(set) var friends: [UserProfile] = []
+    private(set) var sentFriendRequestUserIDs: Set<String> = []
+    private(set) var blockedUserIDs: Set<String> = []
     private(set) var isLoading = false
     private(set) var processingRequestID: String?
     private(set) var removingFriendID: String?
@@ -135,6 +137,17 @@ final class FriendRequestsViewModel {
                             from: friendships,
                             for: userID
                         )
+                    let updatedSentFriendRequestUserIDs = Set(
+                        friendships.compactMap { friendship -> String? in
+                            guard friendship.status == .pending,
+                                  friendship.requestedBy == userID,
+                                  friendship.memberIDs.count == 2 else {
+                                return nil
+                            }
+
+                            return friendship.memberIDs.first { $0 != userID }
+                        }
+                    )
 
                     try Task.checkCancellation()
 
@@ -148,6 +161,7 @@ final class FriendRequestsViewModel {
 
                     self.requests = updatedRequests
                     self.friends = updatedFriends
+                    self.sentFriendRequestUserIDs = updatedSentFriendRequestUserIDs
                     self.isLoading = false
                     self.errorMessage = nil
                 }
@@ -183,6 +197,8 @@ final class FriendRequestsViewModel {
 
         requests = []
         friends = []
+        sentFriendRequestUserIDs = []
+        blockedUserIDs = []
         isLoading = false
         errorMessage = nil
     }
@@ -287,6 +303,8 @@ final class FriendRequestsViewModel {
             guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }
             friends.removeAll { $0.id == user.id }
             requests.removeAll { $0.sender.id == user.id }
+            sentFriendRequestUserIDs.remove(user.id)
+            blockedUserIDs.insert(user.id)
             return true
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }
