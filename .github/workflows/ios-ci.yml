@@ -1,24 +1,6 @@
 name: iOS CI
 
 on:
-  push:
-    branches:
-      - develop
-      - main
-    paths-ignore:
-      - '**/*.md'
-      - '**/*.mdx'
-      - 'shared-docs'
-      - 'shared-docs/**'
-  pull_request:
-    branches:
-      - develop
-      - main
-    paths-ignore:
-      - '**/*.md'
-      - '**/*.mdx'
-      - 'shared-docs'
-      - 'shared-docs/**'
   workflow_dispatch:
 
 permissions:
