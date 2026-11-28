@@ -79,9 +79,14 @@ final class AuthViewModelTests: XCTestCase {
             authUseCases: useCases,
             userProfileRepository: profileRepository
         )
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: useCases,
+            userProfileRepository: profileRepository
+        )
         let viewModel = AuthViewModel(
             useCases: useCases,
-            registerUserUseCase: registerUseCase
+            registerUserUseCase: registerUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
         profileRepository.onProfileSave = {
             wasLoggedInBeforeProfileSave = viewModel.isLoggedIn
@@ -101,14 +106,20 @@ final class AuthViewModelTests: XCTestCase {
 
     private func makeViewModel(repository: TestAuthRepository) -> AuthViewModel {
         let useCases = AuthUseCases(repository: repository)
+        let profileRepository = TestUserProfileRepository()
         let registerUserUseCase = RegisterUserUseCase(
             authUseCases: useCases,
-            userProfileRepository: TestUserProfileRepository()
+            userProfileRepository: profileRepository
+        )
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: useCases,
+            userProfileRepository: profileRepository
         )
 
         return AuthViewModel(
             useCases: useCases,
-            registerUserUseCase: registerUserUseCase
+            registerUserUseCase: registerUserUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
     }
 }

@@ -23,15 +23,19 @@ final class AuthViewModel {
     private(set) var invalidField: Field?
     private(set) var signOutError: String?
     private var isRegisteringAccount = false
+    private var isCompletingSocialSignIn = false
     private let useCases: AuthUseCases
     private let registerUserUseCase: RegisterUserUseCase
+    private let completeSocialSignInUseCase: CompleteSocialSignInUseCase
 
     init(
         useCases: AuthUseCases,
-        registerUserUseCase: RegisterUserUseCase
+        registerUserUseCase: RegisterUserUseCase,
+        completeSocialSignInUseCase: CompleteSocialSignInUseCase
     ) {
         self.useCases = useCases
         self.registerUserUseCase = registerUserUseCase
+        self.completeSocialSignInUseCase = completeSocialSignInUseCase
     }
     var showsSignOutError: Bool {
         get { signOutError != nil }
@@ -43,7 +47,8 @@ final class AuthViewModel {
             try useCases.observeSession { [weak self] isLoggedIn in
                 guard let self else { return }
                 self.isCheckingSession = false
-                guard !self.isRegisteringAccount else { return }
+                guard !self.isRegisteringAccount,
+                      !self.isCompletingSocialSignIn else { return }
                 self.isLoggedIn = isLoggedIn
             }
         } catch {
@@ -184,13 +189,19 @@ final class AuthViewModel {
         guard !isSubmitting else { return }
         clearError()
         isSubmitting = true
-        defer { isSubmitting = false }
+        isCompletingSocialSignIn = true
+        defer {
+            isSubmitting = false
+            isCompletingSocialSignIn = false
+        }
         do {
-            try await useCases.signIn(provider: provider)
+            try await completeSocialSignInUseCase.execute(provider: provider)
             password = ""
+            isLoggedIn = true
         } catch AuthenticationError.cancelled {
             // Cancelar el selector no es un fallo de autenticación.
         } catch {
+            isLoggedIn = false
             errorMessage = authenticationMessage(for: error)
         }
     }

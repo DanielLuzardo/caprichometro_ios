@@ -16,7 +16,7 @@ protocol AuthRepository: AnyObject {
     func deleteAccount(userID: String) async throws
     func signIn(email: String, password: String) async throws
     func register(email: String, password: String) async throws -> String
-    func signIn(provider: SocialProvider) async throws
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser
     func signOut() throws
     func observeSession(_ onChange: @escaping @MainActor (Bool) -> Void) throws
     func stopObservingSession()

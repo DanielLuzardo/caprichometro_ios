@@ -28,7 +28,7 @@ struct AuthUseCases {
         try await repository.deleteAccount(userID: userID)
     }
 
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         try await repository.signIn(provider: provider)
     }
 

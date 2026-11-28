@@ -35,7 +35,7 @@ final class FirebaseAuthRepository: AuthRepository {
             throw mapError(error)
         }
     }
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         do {
             let auth = try configuredAuth()
             let socialCredential: SocialCredential
@@ -47,7 +47,12 @@ final class FirebaseAuthRepository: AuthRepository {
             case let .google(idToken, accessToken):
                 credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
             }
-            _ = try await auth.signIn(with: credential)
+            let result = try await auth.signIn(with: credential)
+            return AuthenticatedUser(
+                id: result.user.uid,
+                email: result.user.email ?? "",
+                displayName: result.user.displayName ?? ""
+            )
         } catch {
             throw mapError(error)
         }
