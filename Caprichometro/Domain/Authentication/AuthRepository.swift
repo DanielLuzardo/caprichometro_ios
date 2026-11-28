@@ -12,7 +12,7 @@ enum AuthenticationError: Error {
 @MainActor
 protocol AuthRepository: AnyObject {
     var currentUserID: String? { get }
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws
+    func ensureRecentLoginForDeletion(userID: String) async throws
     func deleteAccount(userID: String) async throws
     func signIn(email: String, password: String) async throws
     func register(email: String, password: String) async throws -> String

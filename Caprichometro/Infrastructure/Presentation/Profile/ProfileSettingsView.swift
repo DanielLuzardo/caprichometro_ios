@@ -18,7 +18,6 @@ struct ProfileSettingsView: View {
     @State private var userToUnblock: UserProfile?
     @State private var showsNotificationSettingsError = false
     @State private var showsDeleteConfirmation = false
-    @State private var deletionPassword = ""
     @State private var deletionRequested = false
 
     private var isDeleting: Bool { deletionRequested || viewModel.isDeletingAccount }
@@ -55,31 +54,19 @@ struct ProfileSettingsView: View {
         }
         .task(id: deletionRequested) {
             guard deletionRequested else { return }
-            let password = viewModel.requiresPasswordForDeletion ? deletionPassword : nil
-            deletionPassword = ""
-            await viewModel.deleteAccount(password: password)
+            await viewModel.deleteAccount()
             if !Task.isCancelled { deletionRequested = false }
         }
         .onDisappear {
-            deletionPassword = ""
             viewModel.reset()
         }
         .alert("¿Eliminar cuenta?", isPresented: $showsDeleteConfirmation) {
-            if viewModel.requiresPasswordForDeletion {
-                SecureField("Contraseña actual", text: $deletionPassword)
-                    .textContentType(.password)
-            }
             Button("Eliminar", role: .destructive) {
                 deletionRequested = true
             }
-            .disabled(viewModel.requiresPasswordForDeletion && deletionPassword.isEmpty)
-            Button("Cancelar", role: .cancel) { deletionPassword = "" }
+            Button("Cancelar", role: .cancel) {}
         } message: {
-            if viewModel.requiresPasswordForDeletion {
-                Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu contraseña para continuar.")
-            } else {
-                Text("Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu identidad con Google para continuar.")
-            }
+            Text(AppLanguage.localized("account_delete_confirmation_message"))
         }
         .alert("Ajustes de notificaciones", isPresented: $showsNotificationSettingsError) {
             Button("Entendido", role: .cancel) {}
@@ -222,7 +209,6 @@ struct ProfileSettingsView: View {
 
             divider.padding(.top, 8)
             Button {
-                deletionPassword = ""
                 showsDeleteConfirmation = true
             } label: {
                 HStack(spacing: 8) {

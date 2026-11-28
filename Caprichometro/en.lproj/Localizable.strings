@@ -17,6 +17,7 @@
 "Aún no hay caprichos en General" = "There are no posts in General yet";
 "Aún no tienes amigos aceptados. Por ahora, solo tú podrás ver este capricho." = "You have no accepted friends yet. For now, only you can see this caprice.";
 "Aún no tienes caprichos publicados." = "You have not posted any caprices yet.";
+"account_delete_confirmation_message" = "Your account, profile, username, friendships, caprices and their votes, and blocks you created will be deleted. This action cannot be undone. For security, you must have signed in within the last 4 minutes.";
 "Bloqueando usuario…" = "Blocking user…";
 "Bloquear" = "Block";
 "Bloquear usuario" = "Block user";
@@ -180,6 +181,7 @@
 "No se pudo conectar. Comprueba tu conexión a internet." = "Could not connect. Check your internet connection.";
 "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo." = "Could not connect. Check your connection and try again.";
 "No se pudo confirmar tu identidad. Revisa la contraseña o utiliza la misma cuenta de Google." = "Could not verify your identity. Check your password or use the same Google account.";
+"No se pudo confirmar tu sesión. Vuelve a iniciar sesión antes de eliminar la cuenta." = "Could not verify your session. Sign in again before deleting the account.";
 "No se pudo desbloquear a este usuario. Inténtalo de nuevo." = "Could not unblock this user. Try again.";
 "No se pudo eliminar la amistad. Inténtalo de nuevo." = "Could not remove this friend. Try again.";
 "No se pudo eliminar la cuenta. Inténtalo de nuevo." = "Could not delete the account. Try again.";
@@ -207,6 +209,7 @@
 "Plan" = "Plan";
 "Planes" = "Plans";
 "Porcentaje de dudas cerradas en las que ganó la primera opción." = "Percentage of closed polls won by the first option.";
+"Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta." = "For security, sign out and sign in again before deleting your account.";
 "Precio opcional" = "Optional price";
 "Precio: %@" = "Price: %@";
 "Preparando foto…" = "Preparing photo…";

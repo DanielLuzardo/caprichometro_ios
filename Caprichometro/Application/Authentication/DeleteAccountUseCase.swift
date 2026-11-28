@@ -26,12 +26,12 @@ struct DeleteAccountUseCase {
         self.capriceRepository = capriceRepository
     }
 
-    func execute(userID: String, password: String?) async throws {
+    func execute(userID: String) async throws {
         guard !userID.isEmpty else { throw DeleteAccountError.missingUserID }
         try ensureSession(userID)
         try Task.checkCancellation()
-        // Confirmar la identidad antes de borrar cualquier documento.
-        try await authRepository.reauthenticateForAccountDeletion(userID: userID, password: password)
+        // Match Android: verify recent authentication before deleting any data.
+        try await authRepository.ensureRecentLoginForDeletion(userID: userID)
         try ensureSession(userID)
         try Task.checkCancellation()
 

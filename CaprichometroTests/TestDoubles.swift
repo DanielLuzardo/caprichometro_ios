@@ -8,7 +8,7 @@ enum TestFailure: Error {
 @MainActor
 final class TestAuthRepository: AuthRepository {
     var currentUserID: String? = "test-user-id"
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
+    func ensureRecentLoginForDeletion(userID: String) async throws {}
     func deleteAccount(userID: String) async throws {
         deleteAccountCallCount += 1
         if let deleteAccountError {

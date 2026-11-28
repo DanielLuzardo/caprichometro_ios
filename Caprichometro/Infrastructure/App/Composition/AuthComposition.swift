@@ -46,7 +46,7 @@ enum AuthComposition {
 private final class PreviewAuthRepository: AuthRepository {
     private var onChange: (@MainActor (Bool) -> Void)?
     var currentUserID: String? { "preview-user-id" }
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
+    func ensureRecentLoginForDeletion(userID: String) async throws {}
     func deleteAccount(userID: String) async throws { onChange?(false) }
 
     func signIn(email: String, password: String) async throws {
