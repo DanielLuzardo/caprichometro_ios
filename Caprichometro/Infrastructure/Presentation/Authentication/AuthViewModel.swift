@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class AuthViewModel {
+    private static let minimumRegistrationAgeYears = 13
+
     enum Field: Hashable {
         case username
         case email
@@ -67,8 +69,28 @@ final class AuthViewModel {
                 invalidField = .username
                 return false
             }
-            guard let birthday, birthday <= Date() else {
+            guard let birthday else {
                 errorMessage = "Selecciona tu fecha de nacimiento."
+                invalidField = nil
+                return false
+            }
+
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let birthDay = calendar.startOfDay(for: birthday)
+
+            guard birthDay <= today else {
+                errorMessage = "La fecha de nacimiento no puede ser en el futuro."
+                invalidField = nil
+                return false
+            }
+
+            guard let earliestAllowedBirthday = calendar.date(
+                byAdding: .year,
+                value: -Self.minimumRegistrationAgeYears,
+                to: today
+            ), birthDay <= earliestAllowedBirthday else {
+                errorMessage = "Debes tener al menos 13 años para registrarte"
                 invalidField = nil
                 return false
             }

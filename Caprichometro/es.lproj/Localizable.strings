@@ -61,6 +61,7 @@
 "Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes." = "Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes.";
 "Cumpleaños" = "Cumpleaños";
 "Demasiados intentos. Espera un momento y vuelve a intentarlo." = "Demasiados intentos. Espera un momento y vuelve a intentarlo.";
+"Debes tener al menos 13 años para registrarte" = "Debes tener al menos 13 años para registrarte";
 "Desbloquear" = "Desbloquear";
 "Descripción" = "Descripción";
 "Descripción del perfil" = "Descripción del perfil";
@@ -238,6 +239,7 @@
 "Se reintentará al recuperar la conexión." = "Se reintentará al recuperar la conexión.";
 "Seguir idioma del sistema" = "Seguir idioma del sistema";
 "Selecciona tu fecha de nacimiento." = "Selecciona tu fecha de nacimiento.";
+"La fecha de nacimiento no puede ser en el futuro." = "La fecha de nacimiento no puede ser en el futuro.";
 "Selecciona una de las dos opciones." = "Selecciona una de las dos opciones.";
 "Seleccionar" = "Seleccionar";
 "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos." = "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos.";

@@ -61,6 +61,7 @@
 "Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes." = "When your friends post a purchase or a plan, their latest questions will appear here.";
 "Cumpleaños" = "Birthday";
 "Demasiados intentos. Espera un momento y vuelve a intentarlo." = "Too many attempts. Wait a moment and try again.";
+"Debes tener al menos 13 años para registrarte" = "You must be at least 13 years old to sign up.";
 "Desbloquear" = "Unblock";
 "Descripción" = "Description";
 "Descripción del perfil" = "Profile bio";
@@ -238,6 +239,7 @@
 "Se reintentará al recuperar la conexión." = "It will retry when the connection returns.";
 "Seguir idioma del sistema" = "Follow system language";
 "Selecciona tu fecha de nacimiento." = "Select your date of birth.";
+"La fecha de nacimiento no puede ser en el futuro." = "Date of birth cannot be in the future.";
 "Selecciona una de las dos opciones." = "Select one of the two options.";
 "Seleccionar" = "Select";
 "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos." = "This will be public: people browsing General near you can see and vote on it. It will also appear in your friends’ feed.";
