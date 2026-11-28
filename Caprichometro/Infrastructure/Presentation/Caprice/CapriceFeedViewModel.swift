@@ -42,12 +42,20 @@ final class CapriceFeedViewModel {
         if hasLoadedFeed, loadedUserID == currentUserIDProvider(), loadedFriendIDs == friendIDs {
             return
         }
-        // No conservar tarjetas de amistades eliminadas mientras llega la nueva carga.
-        if loadedUserID != currentUserIDProvider() || loadedFriendIDs != friendIDs {
+        if loadedUserID != currentUserIDProvider() {
             items = []
+            hasLoadedFeed = false
+        } else if loadedFriendIDs != friendIDs {
+            let currentFriendIDs = Set(friendIDs)
+            items.removeAll { !currentFriendIDs.contains($0.author.id) }
             hasLoadedFeed = false
         }
         await load()
+    }
+
+    func removeItems(byAuthorIDs authorIDs: Set<String>) {
+        guard !authorIDs.isEmpty else { return }
+        items.removeAll { authorIDs.contains($0.author.id) }
     }
 
     // El refresco manual y Reintentar siempre vuelven a consultar.

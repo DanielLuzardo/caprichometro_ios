@@ -178,6 +178,9 @@ struct CapriceFeedView: View {
                 self.selectedFriendID = nil
             }
         }
+        .onChange(of: friendships.blockedUserIDs) { _, blockedUserIDs in
+            viewModel.removeItems(byAuthorIDs: blockedUserIDs)
+        }
         .task(id: feedLoadID) {
             await viewModel.loadIfNeeded(friendIDs: feedLoadID.friendIDs)
         }
