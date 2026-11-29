@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileMemoryCard: View {
     let caprice: Caprice
     let isActive: Bool
+    let isDecisionPending: Bool
     let verdict: VerdictOutcome?
 
     private var emoji: String {
@@ -66,6 +67,17 @@ struct ProfileMemoryCard: View {
                 )
 
                 VStack {
+                    HStack {
+                        Spacer(minLength: 0)
+                        if isDecisionPending {
+                            Text("Pendiente")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(ProfileStyle.color(0xFFD54F))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(ProfileStyle.color(0x2B2410), in: Capsule())
+                        }
+                    }
                     Spacer(minLength: 0)
                     HStack {
                         if isActive {
@@ -74,11 +86,7 @@ struct ProfileMemoryCard: View {
                                 .frame(width: 26, height: 26)
                                 .background(ProfileStyle.color(0x2E3D18), in: Circle())
                         } else if caprice.finalDecision == nil {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.black)
-                                .frame(width: 26, height: 26)
-                                .background(ProfileStyle.color(0xD4FF00), in: Circle())
+                            EmptyView()
                         } else if case .tie? = verdict {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 16, weight: .bold))
@@ -117,8 +125,9 @@ struct ProfileMemoryCard: View {
 
     private var accessibilityStatus: String {
         if isActive { return "Votación activa." }
+        if isDecisionPending { return "Votación cerrada. Pendiente de confirmar la decisión final." }
         guard caprice.finalDecision != nil else {
-            return "Votación cerrada. Decisión final pendiente."
+            return "Votación cerrada. Sin decisión final confirmada."
         }
         guard let verdict else {
             return "Votación cerrada. Decisión final guardada; resultado no disponible."

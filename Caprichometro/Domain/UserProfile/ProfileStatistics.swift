@@ -1,5 +1,10 @@
 import Foundation
 
+struct ProfileCapriceStatistics: Equatable, Sendable {
+    let verdict: VerdictResult
+    let voteCount: Int
+}
+
 enum ProfileCategory: String, CaseIterable, Hashable, Sendable {
     case purchases, plans, clothing, other
 
@@ -33,11 +38,18 @@ struct ProfileDecisionStatistics: Equatable, Sendable {
     let resolvedCount: Int
     let followedDecisionCount: Int
     let verdicts: [String: VerdictResult]
+    let voteCounts: [String: Int]
 
-    init(resolvedCount: Int, followedDecisionCount: Int, verdicts: [String: VerdictResult] = [:]) {
+    init(
+        resolvedCount: Int,
+        followedDecisionCount: Int,
+        verdicts: [String: VerdictResult] = [:],
+        voteCounts: [String: Int] = [:]
+    ) {
         self.resolvedCount = resolvedCount
         self.followedDecisionCount = followedDecisionCount
         self.verdicts = verdicts
+        self.voteCounts = voteCounts
     }
 
     // Mide las dudas resueltas en las que la decisión final del autor coincide con la opción ganadora.

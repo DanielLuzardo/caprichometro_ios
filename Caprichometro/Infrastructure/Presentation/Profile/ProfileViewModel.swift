@@ -1,10 +1,22 @@
 import Foundation
 import Observation
 
+private struct ProfileStatisticsLoadOutcome: Sendable {
+    let capriceID: String
+    let statistics: ProfileCapriceStatistics?
+    let errorMessage: String?
+}
+
 @MainActor
 @Observable
 final class ProfileViewModel {
     private static let memoriesPageSize = 18
+    private static let statisticsConcurrencyLimit = 4
+
+    private struct CachedVerdict {
+        let finalDecision: Int
+        let result: VerdictResult
+    }
 
     private(set) var profile: UserProfile?
     private(set) var caprices: [Caprice] = []
@@ -34,9 +46,11 @@ final class ProfileViewModel {
     @ObservationIgnored private var biographyVersion = 0
     @ObservationIgnored private var profilePhotoVersion = 0
     @ObservationIgnored private var statisticsVersion = 0
-    @ObservationIgnored private var loadedStatisticsIDs: [String]?
     @ObservationIgnored private var loadingStatisticsIDs: [String]?
     @ObservationIgnored private var memoriesLimit = ProfileViewModel.memoriesPageSize
+    @ObservationIgnored private var cachedStatisticsProfileID: String?
+    @ObservationIgnored private var verdictCache: [String: CachedVerdict] = [:]
+    @ObservationIgnored private var voteCountCache: [String: Int] = [:]
 
     init(
         getUserProfileUseCase: GetUserProfileUseCase,
@@ -64,7 +78,6 @@ final class ProfileViewModel {
         guard !isSavingBiography, !isSavingProfilePhoto else { return }
         loadVersion += 1
         statisticsVersion += 1
-        loadedStatisticsIDs = nil
         loadingStatisticsIDs = nil
         memoriesLimit = Self.memoriesPageSize
         hasMoreMemories = false
@@ -82,6 +95,9 @@ final class ProfileViewModel {
             profile = nil
             caprices = []
             decisionStatistics = nil
+            cachedStatisticsProfileID = nil
+            verdictCache.removeAll()
+            voteCountCache.removeAll()
             isLoading = false
             isLoadingMemories = false
             errorMessage = "Inicia sesión para ver tu perfil."
@@ -97,6 +113,14 @@ final class ProfileViewModel {
             isLoadingMemories = false
             errorMessage = "No se encontró este perfil."
             return
+        }
+
+        let statisticsCacheKey = "\(sessionUserID):\(userID)"
+        if cachedStatisticsProfileID != statisticsCacheKey {
+            cachedStatisticsProfileID = statisticsCacheKey
+            verdictCache.removeAll()
+            voteCountCache.removeAll()
+            decisionStatistics = nil
         }
 
         if profile?.id != userID {
@@ -156,20 +180,39 @@ final class ProfileViewModel {
         }
     }
 
-    func loadStatistics(at date: Date, forceRefresh: Bool = false) async {
+    func loadStatistics(at date: Date, forceRefresh _: Bool = false) async {
         guard !isLoadingMemories, memoriesErrorMessage == nil || !caprices.isEmpty,
               let sessionUserID = currentUserIDProvider(), let profileID = profile?.id,
               profileID == (targetUserID ?? sessionUserID) else { return }
+        let statisticsCacheKey = "\(sessionUserID):\(profileID)"
+        if cachedStatisticsProfileID != statisticsCacheKey {
+            cachedStatisticsProfileID = statisticsCacheKey
+            verdictCache.removeAll()
+            voteCountCache.removeAll()
+            decisionStatistics = nil
+        }
         let snapshot = caprices
         let now = Int64(date.timeIntervalSince1970 * 1_000)
-        let closedIDs = snapshot.filter { $0.expirationTimestamp <= now }.map(\.id)
-        if !forceRefresh {
-            if isLoadingStatistics, loadingStatisticsIDs == closedIDs { return }
-            if loadedStatisticsIDs == closedIDs, decisionStatistics != nil { return }
+        let closedCaprices = snapshot.filter { $0.expirationTimestamp <= now }
+        let closedIDs = closedCaprices.map(\.id)
+        if isLoadingStatistics, loadingStatisticsIDs == closedIDs { return }
+
+        decisionStatistics = makeDecisionStatistics(caprices: closedCaprices)
+        let pendingCaprices = closedCaprices.filter { caprice in
+            voteCountCache[caprice.id] == nil
+                || (caprice.finalDecision != nil
+                    && verdictCache[caprice.id]?.finalDecision != caprice.finalDecision)
         }
+        guard !pendingCaprices.isEmpty else {
+            statisticsVersion += 1
+            isLoadingStatistics = false
+            loadingStatisticsIDs = nil
+            statisticsErrorMessage = nil
+            return
+        }
+
         statisticsVersion += 1
         let version = statisticsVersion
-        if loadedStatisticsIDs != closedIDs { decisionStatistics = nil }
         isLoadingStatistics = true
         loadingStatisticsIDs = closedIDs
         statisticsErrorMessage = nil
@@ -179,22 +222,100 @@ final class ProfileViewModel {
                 loadingStatisticsIDs = nil
             }
         }
-        do {
-            let statistics = try await getStatisticsUseCase.execute(caprices: snapshot, now: now)
+        var failures: [String] = []
+        for start in stride(from: 0, to: pendingCaprices.count, by: Self.statisticsConcurrencyLimit) {
+            let end = min(start + Self.statisticsConcurrencyLimit, pendingCaprices.count)
+            let batch = Array(pendingCaprices[start..<end])
+            let useCase = getStatisticsUseCase
+            let outcomes = await withTaskGroup(of: ProfileStatisticsLoadOutcome.self) { group in
+                for caprice in batch {
+                    group.addTask { @MainActor in
+                        do {
+                            let statistics = try await useCase.execute(caprice: caprice)
+                            return ProfileStatisticsLoadOutcome(
+                                capriceID: caprice.id,
+                                statistics: statistics,
+                                errorMessage: nil
+                            )
+                        } catch is CancellationError {
+                            return ProfileStatisticsLoadOutcome(
+                                capriceID: caprice.id,
+                                statistics: nil,
+                                errorMessage: nil
+                            )
+                        } catch {
+                            return ProfileStatisticsLoadOutcome(
+                                capriceID: caprice.id,
+                                statistics: nil,
+                                errorMessage: error.localizedDescription
+                            )
+                        }
+                    }
+                }
+
+                var batchOutcomes: [ProfileStatisticsLoadOutcome] = []
+                for await outcome in group { batchOutcomes.append(outcome) }
+                return batchOutcomes
+            }
+
+            guard currentUserIDProvider() == sessionUserID, profile?.id == profileID else { return }
+            for outcome in outcomes {
+                guard let statistics = outcome.statistics,
+                      let caprice = batch.first(where: { $0.id == outcome.capriceID }) else {
+                    if let message = outcome.errorMessage { failures.append(message) }
+                    continue
+                }
+                voteCountCache[caprice.id] = statistics.voteCount
+                if let finalDecision = caprice.finalDecision {
+                    verdictCache[caprice.id] = CachedVerdict(
+                        finalDecision: finalDecision,
+                        result: statistics.verdict
+                    )
+                }
+            }
+
             guard !Task.isCancelled, version == statisticsVersion,
-                  currentUserIDProvider() == sessionUserID, profile?.id == profileID,
                   caprices == snapshot else { return }
-            decisionStatistics = statistics
-            loadedStatisticsIDs = closedIDs
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled, version == statisticsVersion,
-                  currentUserIDProvider() == sessionUserID, profile?.id == profileID else { return }
-            statisticsErrorMessage = "No se pudieron cargar los resultados. Inténtalo de nuevo."
-            let error = error as NSError
-            print("[ProfileStatistics] \(error.domain) (\(error.code)): \(error.localizedDescription)")
+            decisionStatistics = makeDecisionStatistics(caprices: closedCaprices)
         }
+
+        guard !Task.isCancelled, version == statisticsVersion,
+              currentUserIDProvider() == sessionUserID, profile?.id == profileID,
+              caprices == snapshot else { return }
+        if failures.isEmpty {
+            statisticsErrorMessage = nil
+        } else {
+            statisticsErrorMessage = "No se pudieron cargar algunos resultados. Inténtalo de nuevo."
+            print("[ProfileStatistics] Failed to load results for \(failures.count) caprices: \(failures.first ?? "unknown error")")
+        }
+    }
+
+    private func makeDecisionStatistics(caprices: [Caprice]) -> ProfileDecisionStatistics {
+        var verdicts: [String: VerdictResult] = [:]
+        var voteCounts: [String: Int] = [:]
+        for caprice in caprices {
+            if let count = voteCountCache[caprice.id] {
+                voteCounts[caprice.id] = count
+            }
+            guard let finalDecision = caprice.finalDecision,
+                  let cachedVerdict = verdictCache[caprice.id],
+                  cachedVerdict.finalDecision == finalDecision else { continue }
+            verdicts[caprice.id] = cachedVerdict.result
+        }
+
+        let resolvedCaprices = caprices.filter {
+            $0.finalDecision != nil && verdicts[$0.id] != nil
+        }
+        let followedDecisionCount = resolvedCaprices.count { caprice in
+            guard let winningOption = verdicts[caprice.id]?.winningOption else { return false }
+            return caprice.finalDecision == winningOption
+        }
+        return ProfileDecisionStatistics(
+            resolvedCount: resolvedCaprices.count,
+            followedDecisionCount: followedDecisionCount,
+            verdicts: verdicts,
+            voteCounts: voteCounts
+        )
     }
 
     func clearBiographyError() {

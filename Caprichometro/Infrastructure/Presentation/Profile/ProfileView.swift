@@ -560,6 +560,8 @@ struct ProfileView: View {
                     spacing: 10
                 ) {
                     ForEach(viewModel.caprices) { caprice in
+                        let isActive = Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date
+                        let voteCount = viewModel.decisionStatistics?.voteCounts[caprice.id] ?? 0
                         NavigationLink {
                             ActivePollView(
                                 caprice: caprice,
@@ -569,7 +571,11 @@ struct ProfileView: View {
                         } label: {
                             ProfileMemoryCard(
                                 caprice: caprice,
-                                isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date,
+                                isActive: isActive,
+                                isDecisionPending: viewModel.isOwnProfile
+                                    && !isActive
+                                    && caprice.finalDecision == nil
+                                    && voteCount > 0,
                                 verdict: viewModel.decisionStatistics?.verdicts[caprice.id]?.outcome
                             )
                         }
