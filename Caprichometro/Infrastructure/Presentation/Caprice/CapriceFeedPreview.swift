@@ -256,6 +256,7 @@ private final class CapriceFeedPreviewRepository: CapriceRepository,
     func findByID(_ userID: String) async throws -> UserProfile? { profiles[userID] }
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
     func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
 
     func sendRequest(from requesterID: String, to recipientID: String) async throws {}
