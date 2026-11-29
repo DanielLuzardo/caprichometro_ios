@@ -9,16 +9,25 @@ import FirebaseFirestore
 import FirebaseAuth
 import Foundation
 
+private struct FriendsCapriceBatchRead {
+    let caprices: [Caprice]
+    let isComplete: Bool
+}
+
 @MainActor
 private final class CapriceReadCache {
     private struct Entry {
         let caprices: [Caprice]
         let cachedAt: Date
+        let fetchedLimit: Int
+        let isComplete: Bool
     }
 
     private struct InFlightRequest {
         let id: UUID
-        let task: Task<[Caprice], Error>
+        let limit: Int
+        let revision: Int
+        let task: Task<FriendsCapriceBatchRead, Error>
     }
 
     static let shared = CapriceReadCache()
@@ -30,7 +39,8 @@ private final class CapriceReadCache {
 
     func caprices(
         for userIDs: [String],
-        load: @escaping @MainActor () async throws -> [Caprice]
+        limitPerUser: Int,
+        load: @escaping @MainActor () async throws -> FriendsCapriceBatchRead
     ) async throws -> [Caprice] {
         let userIDs = Array(Set(userIDs).filter { !$0.isEmpty }).sorted()
         guard !userIDs.isEmpty else { return [] }
@@ -40,7 +50,8 @@ private final class CapriceReadCache {
         let cachedEntries = userIDs.compactMap { userID -> [Caprice]? in
             guard let entry = entries[userID] else { return nil }
             let age = now.timeIntervalSince(entry.cachedAt)
-            return age >= 0 && age < timeToLive ? entry.caprices : nil
+            let hasEnoughData = entry.isComplete || entry.fetchedLimit >= limitPerUser
+            return age >= 0 && age < timeToLive && hasEnoughData ? entry.caprices : nil
         }
         if cachedEntries.count == userIDs.count {
             return cachedEntries.flatMap { $0 }
@@ -49,33 +60,52 @@ private final class CapriceReadCache {
         let startingRevisions = Dictionary(
             uniqueKeysWithValues: userIDs.map { ($0, revisions[$0, default: 0]) }
         )
-        let caprices = try await load()
-        let capricesByUserID = Dictionary(grouping: caprices, by: \.userID)
-        let cachedAt = Date()
-        for userID in userIDs where revisions[userID, default: 0] == startingRevisions[userID] {
-            entries[userID] = Entry(
-                caprices: capricesByUserID[userID] ?? [],
-                cachedAt: cachedAt
-            )
+        let result = try await load()
+        if result.isComplete {
+            let capricesByUserID = Dictionary(grouping: result.caprices, by: \.userID)
+            let cachedAt = Date()
+            for userID in userIDs where revisions[userID, default: 0] == startingRevisions[userID] {
+                entries[userID] = Entry(
+                    caprices: capricesByUserID[userID] ?? [],
+                    cachedAt: cachedAt,
+                    fetchedLimit: limitPerUser,
+                    isComplete: true
+                )
+            }
         }
-        return caprices
+        return result.caprices
     }
 
     func caprices(
         for userID: String,
-        load: @escaping @MainActor () async throws -> [Caprice]
+        limit: Int,
+        load: @escaping @MainActor () async throws -> FriendsCapriceBatchRead
     ) async throws -> [Caprice] {
         removeExpiredEntries(relativeTo: Date())
         if let entry = entries[userID] {
             let age = Date().timeIntervalSince(entry.cachedAt)
-            if age >= 0, age < timeToLive {
-                return entry.caprices
+            let hasEnoughData = entry.isComplete || entry.fetchedLimit >= limit
+            if age >= 0, age < timeToLive, hasEnoughData {
+                return Array(entry.caprices.prefix(limit))
             }
-            entries[userID] = nil
         }
 
         if let inFlight = inFlightRequests[userID] {
-            return try await inFlight.task.value
+            let result = try await inFlight.task.value
+            if revisions[userID, default: 0] == inFlight.revision {
+                entries[userID] = Entry(
+                    caprices: result.caprices,
+                    cachedAt: Date(),
+                    fetchedLimit: inFlight.limit,
+                    isComplete: result.isComplete
+                )
+            }
+            if inFlightRequests[userID]?.id == inFlight.id {
+                inFlightRequests[userID] = nil
+            }
+            if inFlight.limit >= limit || result.isComplete {
+                return Array(result.caprices.prefix(limit))
+            }
         }
 
         let requestID = UUID()
@@ -85,18 +115,25 @@ private final class CapriceReadCache {
         }
         inFlightRequests[userID] = InFlightRequest(
             id: requestID,
+            limit: limit,
+            revision: revision,
             task: task
         )
 
         do {
-            let caprices = try await task.value
+            let result = try await task.value
             if revisions[userID, default: 0] == revision {
-                entries[userID] = Entry(caprices: caprices, cachedAt: Date())
+                entries[userID] = Entry(
+                    caprices: result.caprices,
+                    cachedAt: Date(),
+                    fetchedLimit: limit,
+                    isComplete: result.isComplete
+                )
             }
             if inFlightRequests[userID]?.id == requestID {
                 inFlightRequests[userID] = nil
             }
-            return caprices
+            return Array(result.caprices.prefix(limit))
         } catch {
             if inFlightRequests[userID]?.id == requestID {
                 inFlightRequests[userID] = nil
@@ -121,6 +158,8 @@ private final class CapriceReadCache {
 
 @MainActor
 final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionRepository {
+    private static let friendsBatchDocumentLimit = 200
+
     private let database: Firestore
     private let readSource: FirestoreSource
 
@@ -236,16 +275,16 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         userID: String,
         limit: Int
     ) async throws -> [Caprice] {
-        guard limit > 0 else { return [] }
+        guard !userID.isEmpty, limit > 0 else { return [] }
         try Task.checkCancellation()
 
         let caprices: [Caprice]
         if readSource == .server {
-            caprices = try await CapriceReadCache.shared.caprices(for: userID) { [self] in
-                try await fetchCaprices(userID: userID)
+            caprices = try await CapriceReadCache.shared.caprices(for: userID, limit: limit) { [self] in
+                try await fetchCaprices(userID: userID, limit: limit)
             }
         } else {
-            caprices = try await fetchCaprices(userID: userID)
+            caprices = try await fetchCaprices(userID: userID, limit: limit).caprices
         }
         try Task.checkCancellation()
         return Array(caprices.prefix(limit))
@@ -262,11 +301,20 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
 
         let caprices: [Caprice]
         if readSource == .server {
-            caprices = try await CapriceReadCache.shared.caprices(for: userIDs) { [self] in
-                try await fetchCaprices(userIDs: userIDs)
+            caprices = try await CapriceReadCache.shared.caprices(
+                for: userIDs,
+                limitPerUser: limitPerUser
+            ) { [self] in
+                try await fetchCaprices(
+                    userIDs: userIDs,
+                    limitPerBatch: Self.friendsBatchDocumentLimit
+                )
             }
         } else {
-            caprices = try await fetchCaprices(userIDs: userIDs)
+            caprices = try await fetchCaprices(
+                userIDs: userIDs,
+                limitPerBatch: Self.friendsBatchDocumentLimit
+            ).caprices
         }
         try Task.checkCancellation()
         let capricesByUserID = Dictionary(grouping: caprices, by: \.userID)
@@ -280,51 +328,109 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         }
     }
 
-    private func fetchCaprices(userID: String) async throws -> [Caprice] {
+    private func fetchCaprices(userID: String, limit: Int) async throws -> FriendsCapriceBatchRead {
         try Task.checkCancellation()
-        // Como Android: consulta simple, sin índice compuesto de usuario + fecha.
-        let snapshot = try await database
-            .collection("caprices")
+        let baseQuery = database.collection("caprices")
             .whereField("userId", isEqualTo: userID)
-            .getDocuments(source: readSource)
-        try Task.checkCancellation()
 
-        let caprices = snapshot.documents.map { document in
-            FirestoreCapriceDecoder.decodePermissive(id: document.documentID, data: document.data())
-        }
-        // El límite se aplica después de ordenar, para conservar los más recientes.
-        return caprices.sorted {
-            if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
-            return $0.id < $1.id
-        }
-    }
-
-    private func fetchCaprices(userIDs: [String]) async throws -> [Caprice] {
-        var caprices: [Caprice] = []
-        for lowerBound in stride(from: 0, to: userIDs.count, by: 30) {
-            try Task.checkCancellation()
-            let upperBound = min(lowerBound + 30, userIDs.count)
-            let userIDBatch = Array(userIDs[lowerBound..<upperBound])
-            let snapshot = try await database.collection("caprices")
-                .whereField("userId", in: userIDBatch)
+        let snapshot: QuerySnapshot
+        do {
+            snapshot = try await baseQuery
                 .order(by: "timestamp", descending: true)
+                .limit(to: limit)
+                .getDocuments(source: readSource)
+        } catch {
+            guard isFailedPrecondition(error) else { throw error }
+
+            // Como Android, si falta el índice ordenamos localmente una muestra acotada.
+            let fallbackLimit = max(limit, 100)
+            let fallbackSnapshot = try await baseQuery
+                .limit(to: fallbackLimit)
                 .getDocuments(source: readSource)
             try Task.checkCancellation()
-            caprices.append(contentsOf: snapshot.documents.compactMap { document in
+            let fallbackCaprices = fallbackSnapshot.documents.compactMap { document in
                 FirestoreCapriceDecoder.decodePermissive(
                     id: document.documentID,
                     data: document.data()
                 )
-            })
+            }
+            let sorted = fallbackCaprices.sorted {
+                if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
+                return $0.id < $1.id
+            }
+            return FriendsCapriceBatchRead(
+                caprices: Array(sorted.prefix(limit)),
+                isComplete: fallbackSnapshot.documents.count < fallbackLimit
+            )
+        }
+
+        try Task.checkCancellation()
+        let caprices = snapshot.documents.compactMap { document in
+            FirestoreCapriceDecoder.decodePermissive(
+                id: document.documentID,
+                data: document.data()
+            )
+        }
+        return FriendsCapriceBatchRead(
+            caprices: caprices,
+            isComplete: snapshot.documents.count < limit
+        )
+    }
+
+    private func fetchCaprices(
+        userIDs: [String],
+        limitPerBatch: Int
+    ) async throws -> FriendsCapriceBatchRead {
+        var caprices: [Caprice] = []
+        var isComplete = true
+        for lowerBound in stride(from: 0, to: userIDs.count, by: 30) {
+            try Task.checkCancellation()
+            let upperBound = min(lowerBound + 30, userIDs.count)
+            let userIDBatch = Array(userIDs[lowerBound..<upperBound])
+            do {
+                let snapshot = try await database.collection("caprices")
+                    .whereField("userId", in: userIDBatch)
+                    .order(by: "timestamp", descending: true)
+                    .limit(to: limitPerBatch)
+                    .getDocuments(source: readSource)
+                try Task.checkCancellation()
+                isComplete = isComplete && snapshot.documents.count < limitPerBatch
+                caprices.append(contentsOf: snapshot.documents.compactMap { document in
+                    FirestoreCapriceDecoder.decodePermissive(
+                        id: document.documentID,
+                        data: document.data()
+                    )
+                })
+            } catch {
+                guard isFailedPrecondition(error) else { throw error }
+
+                // Android falls back to one author at a time when the composite index is missing.
+                for userID in userIDBatch {
+                    try Task.checkCancellation()
+                    let authorRead = try await fetchCaprices(
+                        userID: userID,
+                        limit: limitPerBatch
+                    )
+                    caprices.append(contentsOf: authorRead.caprices)
+                    isComplete = isComplete && authorRead.isComplete
+                }
+            }
         }
 
         let capricesByUserID = Dictionary(grouping: caprices, by: \.userID)
-        return userIDs.flatMap { userID in
+        let sortedCaprices = userIDs.flatMap { userID in
             (capricesByUserID[userID] ?? [])
                 .sorted {
                     if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
                     return $0.id < $1.id
                 }
         }
+        return FriendsCapriceBatchRead(caprices: sortedCaprices, isComplete: isComplete)
+    }
+
+    private func isFailedPrecondition(_ error: Error) -> Bool {
+        let firestoreError = error as NSError
+        return firestoreError.domain == FirestoreErrorDomain
+            && firestoreError.code == FirestoreErrorCode.failedPrecondition.rawValue
     }
 }
