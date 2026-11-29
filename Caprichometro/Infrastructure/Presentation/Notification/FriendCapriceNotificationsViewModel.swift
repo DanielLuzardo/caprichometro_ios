@@ -70,7 +70,7 @@ final class FriendCapriceNotificationsViewModel {
                         do {
                             let latest = try await self.getCapricesUseCase.execute(
                                 userID: friend.id,
-                                limit: Int.max
+                                limit: 20
                             )
                             let visibleCaprices = latest.filter {
                                 $0.isVisibleInFriendsFeed(to: userID)

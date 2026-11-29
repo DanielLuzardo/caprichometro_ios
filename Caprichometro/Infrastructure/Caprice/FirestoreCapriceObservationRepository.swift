@@ -15,6 +15,8 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
         let query = database
             .collection("caprices")
             .whereField("userId", isEqualTo: userID)
+            .order(by: "timestamp", descending: true)
+            .limit(to: 10)
 
         return AsyncThrowingStream { continuation in
             let task = Task { @MainActor in
