@@ -10,7 +10,7 @@ struct ProfileStatisticsView: View {
     }
 
     private var percentage: Int? {
-        guard let statistics = viewModel.decisionStatistics, statistics.closedCount > 0 else { return nil }
+        guard let statistics = viewModel.decisionStatistics, statistics.resolvedCount > 0 else { return nil }
         return statistics.percentage
     }
 
@@ -45,9 +45,9 @@ struct ProfileStatisticsView: View {
                             ProgressView("Cargando resultados…")
                                 .controlSize(.mini)
                         } else if let statistics = viewModel.decisionStatistics {
-                            Text(statistics.closedCount == 0
-                                 ? "Aún no hay dudas cerradas."
-                                 : "en \(statistics.firstOptionWins) de \(statistics.closedCount) dudas cerradas")
+                            Text(statistics.resolvedCount == 0
+                                 ? "Aún no hay dudas resueltas."
+                                 : "en \(statistics.followedDecisionCount) de \(statistics.resolvedCount) dudas resueltas")
                         } else {
                             Text("Resultados no disponibles.")
                         }
@@ -62,7 +62,7 @@ struct ProfileStatisticsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text("Porcentaje de dudas cerradas en las que ganó la primera opción.")
+            Text("Porcentaje de dudas resueltas en las que tu decisión coincidió con la opción ganadora.")
                 .font(.system(size: 11))
                 .foregroundStyle(ProfileStyle.secondary)
 

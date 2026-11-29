@@ -24,9 +24,16 @@ struct GetProfileStatisticsUseCase {
             for try await (capriceID, verdict) in group { results[capriceID] = verdict }
             return results
         }
+        let resolvedCaprices = closedCaprices.filter { caprice in
+            caprice.finalDecision != nil && verdicts[caprice.id] != nil
+        }
+        let followedDecisionCount = resolvedCaprices.count { caprice in
+            guard let winningOption = verdicts[caprice.id]?.winningOption else { return false }
+            return caprice.finalDecision == winningOption
+        }
         return ProfileDecisionStatistics(
-            closedCount: closedCaprices.count,
-            firstOptionWins: verdicts.values.filter { $0.winningOption == 1 }.count,
+            resolvedCount: resolvedCaprices.count,
+            followedDecisionCount: followedDecisionCount,
             verdicts: verdicts
         )
     }

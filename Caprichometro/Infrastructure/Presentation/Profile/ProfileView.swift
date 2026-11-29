@@ -435,15 +435,14 @@ struct ProfileView: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 let hasMemories = !viewModel.caprices.isEmpty
                     || (!viewModel.isLoadingMemories && viewModel.memoriesErrorMessage == nil)
-                let closedCount = viewModel.caprices.filter {
-                    Date(timeIntervalSince1970: Double($0.expirationTimestamp) / 1_000) <= context.date
-                }.count
-
                 HStack {
                     summaryValue(hasMemories ? "\(viewModel.caprices.count)" : "—", label: "dudas")
-                    summaryValue(hasMemories ? "\(closedCount)" : "—", label: "resueltas")
                     summaryValue(
-                        viewModel.decisionStatistics.flatMap { $0.closedCount > 0 ? "\($0.percentage)%" : nil } ?? "—",
+                        viewModel.decisionStatistics.map { "\($0.resolvedCount)" } ?? "—",
+                        label: "resueltas"
+                    )
+                    summaryValue(
+                        viewModel.decisionStatistics.flatMap { $0.resolvedCount > 0 ? "\($0.percentage)%" : nil } ?? "—",
                         label: "hice caso"
                     )
                 }

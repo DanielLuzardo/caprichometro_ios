@@ -30,19 +30,19 @@ struct ProfileCategoryStatistics: Equatable {
 }
 
 struct ProfileDecisionStatistics: Equatable, Sendable {
-    let closedCount: Int
-    let firstOptionWins: Int
+    let resolvedCount: Int
+    let followedDecisionCount: Int
     let verdicts: [String: VerdictResult]
 
-    init(closedCount: Int, firstOptionWins: Int, verdicts: [String: VerdictResult] = [:]) {
-        self.closedCount = closedCount
-        self.firstOptionWins = firstOptionWins
+    init(resolvedCount: Int, followedDecisionCount: Int, verdicts: [String: VerdictResult] = [:]) {
+        self.resolvedCount = resolvedCount
+        self.followedDecisionCount = followedDecisionCount
         self.verdicts = verdicts
     }
 
-    // Es la misma métrica de Android: victorias de answer1 / dudas cerradas.
+    // Mide las dudas resueltas en las que la decisión final del autor coincide con la opción ganadora.
     var percentage: Int {
-        guard closedCount > 0 else { return 0 }
-        return firstOptionWins * 100 / closedCount
+        guard resolvedCount > 0 else { return 0 }
+        return followedDecisionCount * 100 / resolvedCount
     }
 }
