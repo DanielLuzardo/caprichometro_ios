@@ -4,12 +4,17 @@ import Observation
 @MainActor
 @Observable
 final class ProfileViewModel {
+    private static let memoriesPageSize = 18
+
     private(set) var profile: UserProfile?
     private(set) var caprices: [Caprice] = []
     private(set) var isLoading = false
     private(set) var isLoadingMemories = false
+    private(set) var isLoadingMoreMemories = false
+    private(set) var hasMoreMemories = false
     private(set) var errorMessage: String?
     private(set) var memoriesErrorMessage: String?
+    private(set) var loadMoreMemoriesErrorMessage: String?
     private(set) var isSavingBiography = false
     private(set) var biographyErrorMessage: String?
     private(set) var isSavingProfilePhoto = false
@@ -31,6 +36,7 @@ final class ProfileViewModel {
     @ObservationIgnored private var statisticsVersion = 0
     @ObservationIgnored private var loadedStatisticsIDs: [String]?
     @ObservationIgnored private var loadingStatisticsIDs: [String]?
+    @ObservationIgnored private var memoriesLimit = ProfileViewModel.memoriesPageSize
 
     init(
         getUserProfileUseCase: GetUserProfileUseCase,
@@ -60,11 +66,17 @@ final class ProfileViewModel {
         statisticsVersion += 1
         loadedStatisticsIDs = nil
         loadingStatisticsIDs = nil
+        memoriesLimit = Self.memoriesPageSize
+        hasMoreMemories = false
+        isLoadingMoreMemories = false
+        loadMoreMemoriesErrorMessage = nil
         isLoadingStatistics = false
         statisticsErrorMessage = nil
         let version = loadVersion
         errorMessage = nil
         memoriesErrorMessage = nil
+        loadMoreMemoriesErrorMessage = nil
+        isLoadingMoreMemories = false
 
         guard let sessionUserID = currentUserIDProvider(), !sessionUserID.isEmpty else {
             profile = nil
@@ -91,6 +103,9 @@ final class ProfileViewModel {
             profile = nil
             caprices = []
             decisionStatistics = nil
+            memoriesLimit = Self.memoriesPageSize
+            hasMoreMemories = false
+            loadMoreMemoriesErrorMessage = nil
         }
         isLoading = true
         isLoadingMemories = true
@@ -105,6 +120,40 @@ final class ProfileViewModel {
 
     var categoryStatistics: ProfileCategoryStatistics {
         ProfileCategoryStatistics(caprices: caprices)
+    }
+
+    func loadMoreMemories() async {
+        guard !isLoading, !isLoadingMemories, !isLoadingMoreMemories,
+              hasMoreMemories,
+              let sessionUserID = currentUserIDProvider(),
+              let userID = profile?.id,
+              userID == (targetUserID ?? sessionUserID) else { return }
+
+        let version = loadVersion
+        let nextLimit = memoriesLimit + Self.memoriesPageSize
+        isLoadingMoreMemories = true
+        loadMoreMemoriesErrorMessage = nil
+        defer { if version == loadVersion { isLoadingMoreMemories = false } }
+
+        do {
+            let fetchedCaprices = try await getCapricesUseCase.execute(userID: userID, limit: nextLimit + 1)
+            try Task.checkCancellation()
+            guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
+
+            memoriesLimit = nextLimit
+            hasMoreMemories = fetchedCaprices.count > nextLimit
+            let pageCaprices = Array(fetchedCaprices.prefix(nextLimit))
+            caprices = isOwnProfile
+                ? pageCaprices
+                : pageCaprices.filter { $0.isVisibleInFriendsFeed(to: sessionUserID) }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
+            loadMoreMemoriesErrorMessage = "No se pudieron cargar más recuerdos. Inténtalo de nuevo."
+            let nsError = error as NSError
+            print("[ProfileMemories] load more \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+        }
     }
 
     func loadStatistics(at date: Date, forceRefresh: Bool = false) async {
@@ -290,9 +339,13 @@ final class ProfileViewModel {
         }
 
         do {
-            let loadedCaprices = try await getCapricesUseCase.execute(userID: userID, limit: 50)
+            let requestedLimit = Self.memoriesPageSize
+            let fetchedCaprices = try await getCapricesUseCase.execute(userID: userID, limit: requestedLimit + 1)
             try Task.checkCancellation()
             guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
+            memoriesLimit = requestedLimit
+            hasMoreMemories = fetchedCaprices.count > requestedLimit
+            let loadedCaprices = Array(fetchedCaprices.prefix(requestedLimit))
             caprices = isOwnProfile
                 ? loadedCaprices
                 : loadedCaprices.filter {

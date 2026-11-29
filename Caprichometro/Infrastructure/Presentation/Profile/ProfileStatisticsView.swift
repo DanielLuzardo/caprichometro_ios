@@ -27,7 +27,7 @@ struct ProfileStatisticsView: View {
                 }
             }
 
-            Text("Resumen de hasta 50 dudas del perfil.")
+            Text("Resumen de los recuerdos cargados.")
                 .font(.system(size: 12))
                 .foregroundStyle(ProfileStyle.secondary)
         }

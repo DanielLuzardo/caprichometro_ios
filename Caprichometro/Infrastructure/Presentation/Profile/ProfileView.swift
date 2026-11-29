@@ -449,7 +449,7 @@ struct ProfileView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 22)
-                .accessibilityHint("Resumen de los últimos 50 caprichos cargados")
+                .accessibilityHint("Resumen de los recuerdos cargados")
             }
         }
         .frame(maxWidth: .infinity)
@@ -578,10 +578,33 @@ struct ProfileView: View {
                     }
                 }
 
-                Text(viewModel.isOwnProfile ? "Ver mis recuerdos" : "Ver sus recuerdos")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ProfileStyle.color(0x3A3A3C))
-                    .frame(maxWidth: .infinity)
+                if let message = viewModel.loadMoreMemoriesErrorMessage {
+                    Text(AppLanguage.localized(message))
+                        .font(.system(size: 13))
+                        .foregroundStyle(ProfileStyle.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if viewModel.hasMoreMemories || viewModel.loadMoreMemoriesErrorMessage != nil {
+                    Button {
+                        Task { await viewModel.loadMoreMemories() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if viewModel.isLoadingMoreMemories {
+                                ProgressView().tint(.black)
+                            }
+                            Text(viewModel.isLoadingMoreMemories ? "Cargando…" : "Cargar más recuerdos")
+                                .font(.system(size: 14, weight: .semibold))
+                        }
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(ProfileStyle.lime, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isLoadingMoreMemories || viewModel.isLoadingMemories)
+                    .accessibilityHint("Carga los siguientes 18 recuerdos del perfil")
+                }
             }
         }
     }
