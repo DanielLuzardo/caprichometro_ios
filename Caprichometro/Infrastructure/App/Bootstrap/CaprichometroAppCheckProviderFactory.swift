@@ -1,3 +1,11 @@
+//
+//  CaprichometroAppCheckProviderFactory.swift
+//  Caprichometro
+//
+//  Created by Danii on 13/11/2026.
+//
+
+
 import FirebaseAppCheck
 import FirebaseCore
 

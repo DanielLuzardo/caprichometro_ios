@@ -16,4 +16,6 @@ protocol CapriceNotificationHistoryRepository: AnyObject {
     ) -> CapriceNotificationCheckpoint?
 
     func markNotified(_ caprice: Caprice, for userID: String)
+    func hasNotifiedFinalDecision(_ caprice: Caprice, for userID: String) -> Bool
+    func markFinalDecisionNotified(_ caprice: Caprice, for userID: String)
 }

@@ -14,30 +14,14 @@ final class FirestoreCapriceDetailsRepository: CapriceDetailsRepository {
             .getDocument(source: .server)
 
         guard document.exists else { return nil }
-        guard
-            let data = document.data(),
-            let userID = data["userId"] as? String,
-            !userID.isEmpty,
-            let type = data["type"] as? String,
-            let question = data["question"] as? String,
-            let answer1 = data["answer1"] as? String,
-            let answer2 = data["answer2"] as? String,
-            let timestamp = data["timestamp"] as? Int64,
-            timestamp > 0,
-            timestamp <= Int64.max - 300_000
-        else {
+        guard let data = document.data(),
+              let caprice = FirestoreCapriceDecoder.decode(
+                  id: document.documentID,
+                  data: data,
+                  requireValidTimestamp: true
+              ) else {
             throw CapriceDetailsError.invalidData
         }
-
-        return Caprice(
-            id: document.documentID,
-            userID: userID,
-            type: type,
-            question: question,
-            answer1: answer1,
-            answer2: answer2,
-            timestamp: timestamp,
-            imageURL: data["imageUrl"] as? String ?? ""
-        )
+        return caprice
     }
 }

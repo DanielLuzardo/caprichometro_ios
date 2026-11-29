@@ -6,10 +6,12 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
     @State private var selectedFriendID: String?
+    @State private var showsInviteSheet = false
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel
@@ -30,6 +32,17 @@ struct SearchUserView: View {
                     } else {
                         Text("No encontramos ese usuario.")
                             .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if viewModel.currentUsername != nil {
+                Section {
+                    Button {
+                        showsInviteSheet = true
+                    } label: {
+                        Label("Invitar a un amigo", systemImage: "person.badge.plus")
+                            .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
                     }
                 }
             }
@@ -150,6 +163,14 @@ struct SearchUserView: View {
                 onUserBlocked: { viewModel.markUserBlocked(userID) }
             )
             .id(userID)
+        }
+        .sheet(isPresented: $showsInviteSheet) {
+            if let username = viewModel.currentUsername {
+                InviteFriendSheet(username: username)
+            }
+        }
+        .task {
+            await viewModel.loadCurrentUsername()
         }
         .onChange(of: friendRequestsViewModel.friends.map { $0.id }) { _, friendIDs in
             if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
@@ -306,5 +327,85 @@ struct SearchUserView: View {
             .disabled(friendRequestsViewModel.isProcessingFriendship)
         }
         .padding(.vertical, 6)
+    }
+}
+
+private struct InviteFriendSheet: View {
+    let username: String
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var didCopyLink = false
+
+    private var webURL: String {
+        InviteDeepLink.buildWebURL(username: username)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 22) {
+                VStack(spacing: 12) {
+                    Image(systemName: "ticket.fill")
+                        .font(.system(size: 30))
+                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
+                        .padding(16)
+                        .background(Color.white.opacity(0.08), in: Circle())
+
+                    Text("Invita a tus amigos")
+                        .font(.title2.bold())
+
+                    Text("Comparte tu enlace para que te encuentren y te envíen una solicitud.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    Text("@\(username)")
+                        .font(.headline)
+                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
+                }
+                .padding(.top, 16)
+
+                HStack(spacing: 10) {
+                    Text(webURL)
+                        .font(.footnote)
+                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Button {
+                        UIPasteboard.general.string = webURL
+                        didCopyLink = true
+                    } label: {
+                        Image(systemName: didCopyLink ? "checkmark" : "doc.on.doc")
+                    }
+                    .accessibilityLabel(didCopyLink ? "Enlace copiado" : "Copiar enlace")
+                }
+                .padding(14)
+                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+
+                ShareLink(item: InviteDeepLink.buildShareMessage(username: username)) {
+                    Label("Compartir invitación", systemImage: "square.and.arrow.up")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(red: 0.79, green: 0.96, blue: 0.40))
+                .foregroundStyle(.black)
+
+                Spacer(minLength: 0)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Listo") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }

@@ -11,7 +11,7 @@
 		33554D74308C045800FD809A /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D73308C045800FD809A /* FirebaseAnalytics */; };
 		33554D76308C045800FD809A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D75308C045800FD809A /* FirebaseAuth */; };
 		33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D77308C045800FD809A /* FirebaseFirestore */; };
-		DDC78911892836FD5733B529 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */; };
+		33CDBC1E30A7B428007F3448 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */; };
 		EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */ = {isa = PBXBuildFile; productRef = 6507873633B74C767720FEB6 /* SDWebImageWebPCoder */; };
 /* End PBXBuildFile section */
 
@@ -65,8 +65,8 @@
 				33554D76308C045800FD809A /* FirebaseAuth in Frameworks */,
 				33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */,
 				0A06CC657F68EFE6EE380A44 /* GoogleSignIn in Frameworks */,
+				33CDBC1E30A7B428007F3448 /* FirebaseAppCheck in Frameworks */,
 				EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */,
-				DDC78911892836FD5733B529 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +85,7 @@
 			children = (
 				33554D61308BED7300FD809A /* Caprichometro */,
 				33C9E91C30909F2C00E5FA98 /* CaprichometroTests */,
+				33CDBC1C30A7B428007F3448 /* Frameworks */,
 				33554D60308BED7300FD809A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -96,6 +97,13 @@
 				33C9E91B30909F2C00E5FA98 /* CaprichometroTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		33CDBC1C30A7B428007F3448 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -123,7 +131,7 @@
 				33554D77308C045800FD809A /* FirebaseFirestore */,
 				B44C65449BA2804CED466A4D /* GoogleSignIn */,
 				6507873633B74C767720FEB6 /* SDWebImageWebPCoder */,
-				DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */,
+				33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */,
 			);
 			productName = Caprichometro;
 			productReference = 33554D5F308BED7300FD809A /* Caprichometro.app */;
@@ -176,6 +184,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
 				Base,
 			);
 			mainGroup = 33554D56308BED7300FD809A;
@@ -374,8 +383,8 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -411,8 +420,8 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -551,6 +560,11 @@
 			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
 		};
+		33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
 		6507873633B74C767720FEB6 /* SDWebImageWebPCoder */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 74AB5698E28A75B55E9659CB /* XCRemoteSwiftPackageReference "SDWebImageWebPCoder" */;
@@ -560,11 +574,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0B4E0B010F66D9799F78A4A4 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
-		};
-		DCE8853DBFEF018B39806DE0 /* FirebaseAppCheck */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAppCheck;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

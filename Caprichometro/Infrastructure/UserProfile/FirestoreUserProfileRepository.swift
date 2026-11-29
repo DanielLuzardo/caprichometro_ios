@@ -35,6 +35,9 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         ]
         if !profile.bio.isEmpty { newProfileData["bio"] = profile.bio }
         if !profile.photoURL.isEmpty { newProfileData["photoUrl"] = profile.photoURL }
+        if let locationCell = profile.locationCell {
+            newProfileData["locationCell"] = locationCell
+        }
         let profileData = newProfileData
 
         do {
@@ -131,7 +134,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             username: storedUsername,
             createdAt: createdAt.dateValue(),
             bio: profileData["bio"] as? String ?? "",
-            photoURL: profileData["photoUrl"] as? String ?? ""
+            photoURL: profileData["photoUrl"] as? String ?? "",
+            locationCell: profileData["locationCell"] as? String
         )
     }
     func updateBiography(_ biography: String, for userID: String) async throws {
@@ -149,6 +153,16 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         }
         try await database.collection("users").document(userID)
             .updateData(["photoUrl": photoURL])
+    }
+
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let normalizedCell = locationCell.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedCell.isEmpty else { return }
+        try await database.collection("users").document(userID)
+            .updateData(["locationCell": normalizedCell])
     }
 
     func deleteProfile(for userID: String) async throws {
@@ -200,7 +214,8 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             username: username,
             createdAt: createdAt.dateValue(),
             bio: data["bio"] as? String ?? "",
-            photoURL: data["photoUrl"] as? String ?? ""
+            photoURL: data["photoUrl"] as? String ?? "",
+            locationCell: data["locationCell"] as? String
         )
     }
 }

@@ -30,10 +30,9 @@ struct GetNotificationCapriceUseCase {
         guard let author = friends.first(where: { $0.id == caprice.userID }) else {
             throw CapriceDetailsError.unavailable
         }
-        return CapriceDetails(
-            caprice: caprice,
-            authorUsername: author.username,
-            authorPhotoURL: author.photoURL
-        )
+        guard caprice.isVisibleInFriendsFeed(to: userID) else {
+            throw CapriceDetailsError.unavailable
+        }
+        return CapriceDetails(caprice: caprice, authorUsername: author.username)
     }
 }

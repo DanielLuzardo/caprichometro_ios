@@ -19,4 +19,5 @@ protocol UserProfileRepository: AnyObject {
     func deleteProfile(for userID: String) async throws
     func updateBiography(_ biography: String, for userID: String) async throws
     func updatePhotoURL(_ photoURL: String, for userID: String) async throws
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws
 }

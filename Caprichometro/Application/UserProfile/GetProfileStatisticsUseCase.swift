@@ -8,23 +8,26 @@ struct GetProfileStatisticsUseCase {
 
     func execute(caprices: [Caprice], now: Int64) async throws -> ProfileDecisionStatistics {
         try Task.checkCancellation()
-        let closedIDs = caprices.filter { $0.expirationTimestamp <= now }.map(\.id)
+        let closedCaprices = caprices.filter { $0.expirationTimestamp <= now }
         let repository = voteRepository
-        let wins = try await withThrowingTaskGroup(of: Int.self) { group in
-            for capriceID in closedIDs {
-                group.addTask {
+        let calculateVerdictUseCase = CalculateVerdictUseCase()
+        let verdicts = try await withThrowingTaskGroup(of: (String, VerdictResult).self) { group in
+            for caprice in closedCaprices {
+                group.addTask { @MainActor in
                     try Task.checkCancellation()
-                    let votes = try await repository.getVotes(capriceID: capriceID)
+                    let votes = try await repository.getVotes(capriceID: caprice.id)
                     try Task.checkCancellation()
-                    let first = votes.filter { $0.option == 1 }.count
-                    let second = votes.filter { $0.option == 2 }.count
-                    return first > second ? 1 : 0
+                    return (caprice.id, calculateVerdictUseCase.execute(caprice: caprice, votes: votes))
                 }
             }
-            var total = 0
-            for try await win in group { total += win }
-            return total
+            var results: [String: VerdictResult] = [:]
+            for try await (capriceID, verdict) in group { results[capriceID] = verdict }
+            return results
         }
-        return ProfileDecisionStatistics(closedCount: closedIDs.count, firstOptionWins: wins)
+        return ProfileDecisionStatistics(
+            closedCount: closedCaprices.count,
+            firstOptionWins: verdicts.values.filter { $0.winningOption == 1 }.count,
+            verdicts: verdicts
+        )
     }
 }

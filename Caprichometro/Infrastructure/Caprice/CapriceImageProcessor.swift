@@ -6,6 +6,7 @@ import UIKit
 enum CapriceImageError: LocalizedError {
     case invalidImage
     case encodingFailed
+    case imageTooLarge
 
     nonisolated var errorDescription: String? {
         switch self {
@@ -13,11 +14,15 @@ enum CapriceImageError: LocalizedError {
             "No se pudo leer la foto. Prueba con otra imagen."
         case .encodingFailed:
             "No se pudo preparar la foto para publicarla."
+        case .imageTooLarge:
+            "La foto sigue siendo demasiado grande. Prueba con otra imagen."
         }
     }
 }
 
 enum CapriceImageProcessor {
+    private static let maximumWebPBytes = 550_000
+
     nonisolated static func cameraImageData(from image: UIImage) async throws -> Data {
         let imageData = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
@@ -38,17 +43,38 @@ enum CapriceImageProcessor {
     ) async throws -> Data {
         let compressedData = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
-                let image = try thumbnail(from: imageData, maxPixelSize: maxPixelSize)
+                let primaryPixelSize = max(1, maxPixelSize)
+                let image = try thumbnail(from: imageData, maxPixelSize: primaryPixelSize)
+                let qualities: [CGFloat] = [0.75, 0.55, 0.40, 0.25]
 
-                guard let compressedData = SDImageWebPCoder.shared.encodedData(
-                    with: image,
+                for quality in qualities {
+                    guard let candidate = SDImageWebPCoder.shared.encodedData(
+                        with: image,
+                        format: .webP,
+                        options: [.encodeCompressionQuality: quality]
+                    ), !candidate.isEmpty else {
+                        continue
+                    }
+
+                    if candidate.count <= maximumWebPBytes {
+                        return candidate
+                    }
+                }
+
+                let smallerImage = try thumbnail(from: imageData, maxPixelSize: max(1, primaryPixelSize / 2))
+                guard let smallerData = SDImageWebPCoder.shared.encodedData(
+                    with: smallerImage,
                     format: .webP,
-                    options: [.encodeCompressionQuality: 0.75]
-                ), !compressedData.isEmpty else {
+                    options: [.encodeCompressionQuality: 0.40]
+                ), !smallerData.isEmpty else {
                     throw CapriceImageError.encodingFailed
                 }
 
-                return compressedData
+                guard smallerData.count <= maximumWebPBytes else {
+                    throw CapriceImageError.imageTooLarge
+                }
+
+                return smallerData
             }
         }.value
 

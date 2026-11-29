@@ -32,6 +32,13 @@ struct ProfileCategoryStatistics: Equatable {
 struct ProfileDecisionStatistics: Equatable, Sendable {
     let closedCount: Int
     let firstOptionWins: Int
+    let verdicts: [String: VerdictResult]
+
+    init(closedCount: Int, firstOptionWins: Int, verdicts: [String: VerdictResult] = [:]) {
+        self.closedCount = closedCount
+        self.firstOptionWins = firstOptionWins
+        self.verdicts = verdicts
+    }
 
     // Es la misma métrica de Android: victorias de answer1 / dudas cerradas.
     var percentage: Int {

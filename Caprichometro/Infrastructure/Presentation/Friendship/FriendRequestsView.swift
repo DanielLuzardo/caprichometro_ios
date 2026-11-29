@@ -14,7 +14,7 @@ struct FriendRequestsView: View {
     var body: some View {
         List {
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .foregroundStyle(.red)
             }
 

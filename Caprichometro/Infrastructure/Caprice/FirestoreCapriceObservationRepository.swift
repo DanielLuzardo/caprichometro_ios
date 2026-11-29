@@ -8,56 +8,54 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
         self.database = database
     }
 
-    func observeNewCaprices(
+    func observeFriendUpdates(
         userID: String,
         since timestamp: Int64
-    ) -> AsyncThrowingStream<[Caprice], Error> {
+    ) -> AsyncThrowingStream<[FriendCapriceUpdate], Error> {
         let query = database
             .collection("caprices")
             .whereField("userId", isEqualTo: userID)
-            .whereField("timestamp", isGreaterThan: timestamp)
             .order(by: "timestamp", descending: true)
+            .limit(to: 10)
 
         return AsyncThrowingStream { continuation in
             let task = Task { @MainActor in
                 do {
                     for try await snapshot in query.snapshots {
                         try Task.checkCancellation()
-
-                        let caprices = snapshot.documentChanges.compactMap {
-                            change -> Caprice? in
-                            guard change.type == .added else { return nil }
-
-                            let document = change.document
-                            let data = document.data()
-                            guard
-                                let authorID = data["userId"] as? String,
-                                authorID == userID,
-                                let type = data["type"] as? String,
-                                let question = data["question"] as? String,
-                                let answer1 = data["answer1"] as? String,
-                                let answer2 = data["answer2"] as? String,
-                                let createdAt = data["timestamp"] as? Int64,
-                                createdAt > timestamp,
-                                createdAt <= Int64.max - 300_000
-                            else {
-                                return nil
+                        var updates: [FriendCapriceUpdate] = []
+                        for change in snapshot.documentChanges {
+                            let data = change.document.data()
+                            guard let caprice = FirestoreCapriceDecoder.decode(
+                                id: change.document.documentID,
+                                data: data,
+                                requireValidTimestamp: true,
+                                expectedUserID: userID
+                            ) else {
+                                continue
                             }
 
-                            return Caprice(
-                                id: document.documentID,
-                                userID: authorID,
-                                type: type,
-                                question: question,
-                                answer1: answer1,
-                                answer2: answer2,
-                                timestamp: createdAt,
-                                imageURL: data["imageUrl"] as? String ?? ""
-                            )
+                            switch change.type {
+                            case .added:
+                                if caprice.timestamp > timestamp {
+                                    updates.append(.newCaprice(caprice))
+                                }
+                                if Self.hasNewFinalDecision(in: data, since: timestamp) {
+                                    updates.append(.finalDecision(caprice))
+                                }
+
+                            case .modified:
+                                if Self.hasNewFinalDecision(in: data, since: timestamp) {
+                                    updates.append(.finalDecision(caprice))
+                                }
+
+                            case .removed:
+                                continue
+                            }
                         }
 
-                        if !caprices.isEmpty {
-                            continuation.yield(caprices)
+                        if !updates.isEmpty {
+                            continuation.yield(updates)
                         }
                     }
                     continuation.finish()
@@ -70,5 +68,16 @@ final class FirestoreCapriceObservationRepository: CapriceObservationRepository 
 
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    private static func hasNewFinalDecision(in data: [String: Any], since timestamp: Int64) -> Bool {
+        guard
+            let decision = data["finalDecision"] as? Int,
+            decision == 1 || decision == 2,
+            let decidedAt = data["finalDecisionAt"] as? Int64
+        else {
+            return false
+        }
+        return decidedAt > timestamp
     }
 }

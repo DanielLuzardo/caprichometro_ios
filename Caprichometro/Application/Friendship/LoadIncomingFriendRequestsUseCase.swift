@@ -122,35 +122,61 @@ struct LoadIncomingFriendRequestsUseCase {
             throw LoadIncomingFriendRequestsError.missingUserID
         }
 
-        var friends: [UserProfile] = []
-
+        var friendIDSet = Set<String>()
         for friendship in friendships {
             try Task.checkCancellation()
 
             guard
                 friendship.status == .accepted,
                 friendship.memberIDs.contains(userID),
-                let friendID = friendship.memberIDs.first(
-                    where: { $0 != userID }
-                )
+                let friendID = friendship.memberIDs.first(where: { $0 != userID })
             else {
                 continue
             }
 
-            if try await friendshipRepository.isBlocked(
-                between: userID,
-                and: friendID
-            ) {
-                continue
+            friendIDSet.insert(friendID)
+        }
+        let friendIDs = friendIDSet.sorted()
+
+        let friends = try await withThrowingTaskGroup(of: UserProfile?.self) { group in
+            var pendingFriendIDs = friendIDs.makeIterator()
+
+            func addLookup(for friendID: String) {
+                group.addTask { @MainActor in
+                    try Task.checkCancellation()
+
+                    let isBlocked = try await friendshipRepository.isBlocked(
+                        between: userID,
+                        and: friendID
+                    )
+                    guard !isBlocked else {
+                        return nil
+                    }
+
+                    try Task.checkCancellation()
+                    return try await loadProfile(for: friendID)
+                }
             }
 
-            guard let friend = try await loadProfile(
-                for: friendID
-            ) else {
-                continue
+            for _ in 0..<min(8, friendIDs.count) {
+                if let friendID = pendingFriendIDs.next() {
+                    addLookup(for: friendID)
+                }
             }
 
-            friends.append(friend)
+            var resolvedFriends: [UserProfile] = []
+            for try await friend in group {
+                try Task.checkCancellation()
+                if let friend {
+                    resolvedFriends.append(friend)
+                }
+
+                if let friendID = pendingFriendIDs.next() {
+                    addLookup(for: friendID)
+                }
+            }
+
+            return resolvedFriends
         }
 
         return friends.sorted {

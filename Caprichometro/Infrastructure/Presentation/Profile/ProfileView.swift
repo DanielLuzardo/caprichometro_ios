@@ -16,6 +16,7 @@ struct ProfileView: View {
     @State private var showsSettings = false
     @State private var showsFriends = false
     @State private var pendingSettingsAction: SettingsAction?
+    @State private var resultsRetryRequested = false
     @State private var showsProfilePhotoOptions = false
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var isGalleryPresented = false
@@ -33,6 +34,21 @@ struct ProfileView: View {
     private struct CapturedProfilePhoto {
         let id = UUID()
         let image: UIImage
+    }
+
+    private struct ResultsLoadID: Equatable {
+        let profileID: String?
+        let closedIDs: [String]
+        let isLoadingMemories: Bool
+    }
+
+    private func resultsLoadID(at date: Date) -> ResultsLoadID {
+        let now = Int64(date.timeIntervalSince1970 * 1_000)
+        return ResultsLoadID(
+            profileID: viewModel.profile?.id,
+            closedIDs: viewModel.caprices.filter { $0.expirationTimestamp <= now }.map(\.id),
+            isLoadingMemories: viewModel.isLoadingMemories
+        )
     }
 
     private enum SettingsAction {
@@ -129,7 +145,7 @@ struct ProfileView: View {
 
                 if let message = viewModel.errorMessage {
                     VStack(spacing: 12) {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Button("Reintentar") {
@@ -143,12 +159,24 @@ struct ProfileView: View {
                 }
 
                 if viewModel.profile != nil {
-                    VStack(spacing: 16) {
-                        profileTabs
-                        if selectedSection == .memories {
-                            memoriesSection
-                        } else {
-                            ProfileStatisticsView(viewModel: viewModel)
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        VStack(spacing: 16) {
+                            profileTabs
+                            if selectedSection == .memories {
+                                memoriesSection(at: context.date)
+                            } else {
+                                ProfileStatisticsView(viewModel: viewModel) {
+                                    resultsRetryRequested = true
+                                }
+                            }
+                        }
+                        .task(id: resultsLoadID(at: context.date)) {
+                            await viewModel.loadStatistics(at: context.date)
+                        }
+                        .task(id: resultsRetryRequested) {
+                            guard resultsRetryRequested else { return }
+                            defer { resultsRetryRequested = false }
+                            await viewModel.loadStatistics(at: Date(), forceRefresh: true)
                         }
                     }
                 }
@@ -185,18 +213,6 @@ struct ProfileView: View {
                 )
             }
         }
-        .fullScreenCover(isPresented: $showsBiographyEditor) {
-            ProfileBiographyEditor(
-                biography: viewModel.profile?.bio ?? "",
-                isSaving: viewModel.isSavingBiography,
-                errorMessage: viewModel.biographyErrorMessage
-            ) { updatedBiography in
-                guard viewModel.isOwnProfile,
-                      let editingUserID,
-                      viewModel.profile?.id == editingUserID else { return false }
-                return await viewModel.saveBiography(updatedBiography)
-            }
-        }
         .photosPicker(
             isPresented: $isGalleryPresented,
             selection: $selectedProfilePhoto,
@@ -210,17 +226,11 @@ struct ProfileView: View {
                     capturedProfilePhoto = CapturedProfilePhoto(image: image)
                     isCameraPresented = false
                 },
-                onCancel: {
-                    isCameraPresented = false
-                }
+                onCancel: { isCameraPresented = false }
             )
             .ignoresSafeArea()
         }
-        .confirmationDialog(
-            "Foto de perfil",
-            isPresented: $showsProfilePhotoOptions,
-            titleVisibility: .visible
-        ) {
+        .confirmationDialog("Foto de perfil", isPresented: $showsProfilePhotoOptions, titleVisibility: .visible) {
             Button("Elegir de la galería") {
                 selectedProfilePhoto = nil
                 isGalleryPresented = true
@@ -245,9 +255,7 @@ struct ProfileView: View {
         ) { error in
             if error == .permissionDenied {
                 Button("Abrir Ajustes") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
             Button("Aceptar", role: .cancel) {}
@@ -257,13 +265,8 @@ struct ProfileView: View {
         .task(id: capturedProfilePhoto?.id) {
             guard let capturedProfilePhoto else { return }
             await prepareAndSaveProfilePhoto {
-                let originalData = try await CapriceImageProcessor.cameraImageData(
-                    from: capturedProfilePhoto.image
-                )
-                return try await CapriceImageProcessor.compressToWebP(
-                    originalData,
-                    maxPixelSize: 300
-                )
+                let originalData = try await CapriceImageProcessor.cameraImageData(from: capturedProfilePhoto.image)
+                return try await CapriceImageProcessor.compressToWebP(originalData, maxPixelSize: 300)
             }
             if !Task.isCancelled, self.capturedProfilePhoto?.id == capturedProfilePhoto.id {
                 self.capturedProfilePhoto = nil
@@ -276,12 +279,21 @@ struct ProfileView: View {
                 guard let originalData = try await selectedProfilePhoto.loadTransferable(type: Data.self) else {
                     throw CapriceImageError.invalidImage
                 }
-                return try await CapriceImageProcessor.compressToWebP(
-                    originalData,
-                    maxPixelSize: 300
-                )
+                return try await CapriceImageProcessor.compressToWebP(originalData, maxPixelSize: 300)
             }
             if !Task.isCancelled { self.selectedProfilePhoto = nil }
+        }
+        .fullScreenCover(isPresented: $showsBiographyEditor) {
+            ProfileBiographyEditor(
+                biography: viewModel.profile?.bio ?? "",
+                isSaving: viewModel.isSavingBiography,
+                errorMessage: viewModel.biographyErrorMessage
+            ) { updatedBiography in
+                guard viewModel.isOwnProfile,
+                      let editingUserID,
+                      viewModel.profile?.id == editingUserID else { return false }
+                return await viewModel.saveBiography(updatedBiography)
+            }
         }
         .onChange(of: viewModel.profile?.id) { _, _ in
             selectedSection = .memories
@@ -294,98 +306,11 @@ struct ProfileView: View {
                     .toolbar(.visible, for: .navigationBar)
             }
         }
-        .navigationDestination(for: Caprice.self) { caprice in
-            ActivePollView(
-                caprice: caprice,
-                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username,
-                authorPhotoURL: viewModel.profile?.photoURL
-            )
-                .toolbar(.visible, for: .navigationBar)
-        }
         .task {
             await viewModel.load()
         }
         .refreshable {
             await viewModel.load()
-        }
-    }
-
-    private func profileAvatar(_ profile: UserProfile) -> some View {
-        Group {
-            if viewModel.isOwnProfile {
-                Button {
-                    viewModel.clearProfilePhotoError()
-                    photoPreparationErrorMessage = nil
-                    showsProfilePhotoOptions = true
-                } label: {
-                    UserAvatarView(
-                        userID: profile.id,
-                        username: profile.username,
-                        photoURL: profile.photoURL,
-                        size: 104
-                    )
-                    .overlay(alignment: .bottomTrailing) {
-                        Group {
-                            if viewModel.isSavingProfilePhoto || isRequestingCameraAccess {
-                                ProgressView()
-                                    .tint(.black)
-                                    .frame(width: 28, height: 28)
-                                    .background(ProfileStyle.lime, in: Circle())
-                            } else {
-                                Image(systemName: "camera.fill")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.black)
-                                    .frame(width: 28, height: 28)
-                                    .background(ProfileStyle.lime, in: Circle())
-                            }
-                        }
-                        .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
-                        .offset(x: -2, y: -2)
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(viewModel.isSavingProfilePhoto || isRequestingCameraAccess)
-                .accessibilityLabel(profile.photoURL.isEmpty ? "Añadir foto de perfil" : "Cambiar foto de perfil")
-            } else {
-                UserAvatarView(
-                    userID: profile.id,
-                    username: profile.username,
-                    photoURL: profile.photoURL,
-                    size: 104
-                )
-            }
-        }
-    }
-
-    private func openProfileCamera() async {
-        guard !isRequestingCameraAccess, !viewModel.isSavingProfilePhoto else { return }
-        isRequestingCameraAccess = true
-        defer { isRequestingCameraAccess = false }
-
-        do {
-            try await CapriceCameraPicker.requestAccess()
-            guard !Task.isCancelled else { return }
-            isCameraPresented = true
-        } catch let error as CapriceCameraPicker.AccessError {
-            cameraError = error
-        } catch {
-            cameraError = .unavailable
-        }
-    }
-
-    private func prepareAndSaveProfilePhoto(
-        _ prepare: () async throws -> Data
-    ) async {
-        photoPreparationErrorMessage = nil
-        do {
-            let imageData = try await prepare()
-            guard !Task.isCancelled else { return }
-            _ = await viewModel.saveProfilePhoto(imageData)
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            photoPreparationErrorMessage = "No se pudo preparar la foto. Prueba con otra imagen."
         }
     }
 
@@ -411,12 +336,76 @@ struct ProfileView: View {
         showsBiographyEditor = true
     }
 
+    private func profileAvatar(_ profile: UserProfile) -> some View {
+        Group {
+            if viewModel.isOwnProfile {
+                Button {
+                    viewModel.clearProfilePhotoError()
+                    photoPreparationErrorMessage = nil
+                    showsProfilePhotoOptions = true
+                } label: {
+                    UserAvatarView(userID: profile.id, username: profile.username, photoURL: profile.photoURL, size: 104)
+                        .overlay(alignment: .bottomTrailing) {
+                            Group {
+                                if viewModel.isSavingProfilePhoto || isRequestingCameraAccess {
+                                    ProgressView().tint(.black).frame(width: 28, height: 28)
+                                        .background(ProfileStyle.lime, in: Circle())
+                                } else {
+                                    Image(systemName: "camera.fill")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.black)
+                                        .frame(width: 28, height: 28)
+                                        .background(ProfileStyle.lime, in: Circle())
+                                }
+                            }
+                            .overlay(Circle().stroke(ProfileStyle.background, lineWidth: 2.5))
+                            .offset(x: -2, y: -2)
+                        }
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.isSavingProfilePhoto || isRequestingCameraAccess)
+                .accessibilityLabel(profile.photoURL.isEmpty ? "Añadir foto de perfil" : "Cambiar foto de perfil")
+            } else {
+                UserAvatarView(userID: profile.id, username: profile.username, photoURL: profile.photoURL, size: 104)
+            }
+        }
+    }
+
+    private func openProfileCamera() async {
+        guard !isRequestingCameraAccess, !viewModel.isSavingProfilePhoto else { return }
+        isRequestingCameraAccess = true
+        defer { isRequestingCameraAccess = false }
+        do {
+            try await CapriceCameraPicker.requestAccess()
+            guard !Task.isCancelled else { return }
+            isCameraPresented = true
+        } catch let error as CapriceCameraPicker.AccessError {
+            cameraError = error
+        } catch {
+            cameraError = .unavailable
+        }
+    }
+
+    private func prepareAndSaveProfilePhoto(_ prepare: () async throws -> Data) async {
+        photoPreparationErrorMessage = nil
+        do {
+            let imageData = try await prepare()
+            guard !Task.isCancelled else { return }
+            _ = await viewModel.saveProfilePhoto(imageData)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            photoPreparationErrorMessage = "No se pudo preparar la foto. Prueba con otra imagen."
+        }
+    }
+
     private func profileHeader(_ profile: UserProfile) -> some View {
         VStack(spacing: 0) {
             profileAvatar(profile)
 
             if let message = viewModel.profilePhotoErrorMessage ?? photoPreparationErrorMessage {
-                Text(message)
+                Text(AppLanguage.localized(message))
                     .font(.system(size: 13))
                     .foregroundStyle(ProfileStyle.color(0xE5484D))
                     .multilineTextAlignment(.center)
@@ -511,7 +500,7 @@ struct ProfileView: View {
         .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
     }
 
-    private var memoriesSection: some View {
+    private func memoriesSection(at date: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if viewModel.isLoadingMemories && !viewModel.caprices.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
@@ -519,7 +508,7 @@ struct ProfileView: View {
 
             if let message = viewModel.memoriesErrorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .foregroundStyle(.secondary)
                     Button("Reintentar recuerdos") {
                         Task { await viewModel.load() }
@@ -550,20 +539,42 @@ struct ProfileView: View {
             }
 
             if !viewModel.caprices.isEmpty {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    LazyVGrid(
-                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
-                        spacing: 10
-                    ) {
-                        ForEach(viewModel.caprices) { caprice in
-                            NavigationLink(value: caprice) {
-                                ProfileMemoryCard(
-                                    caprice: caprice,
-                                    isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > context.date
-                                )
-                            }
-                            .buttonStyle(.plain)
+                if viewModel.isLoadingStatistics {
+                    ProgressView("Cargando resultados…")
+                        .font(.system(size: 13))
+                        .tint(ProfileStyle.lime)
+                        .frame(maxWidth: .infinity)
+                }
+                if let message = viewModel.statisticsErrorMessage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(AppLanguage.localized(message))
+                            .foregroundStyle(ProfileStyle.secondary)
+                        Button("Reintentar resultados") { resultsRetryRequested = true }
+                            .foregroundStyle(ProfileStyle.lime)
+                            .disabled(viewModel.isLoadingStatistics || resultsRetryRequested)
+                    }
+                    .font(.system(size: 13))
+                }
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                    spacing: 10
+                ) {
+                    ForEach(viewModel.caprices) { caprice in
+                        NavigationLink {
+                            ActivePollView(
+                                caprice: caprice,
+                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                            )
+                            .id(caprice.id)
+                        } label: {
+                            ProfileMemoryCard(
+                                caprice: caprice,
+                                isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date,
+                                verdict: viewModel.decisionStatistics?.verdicts[caprice.id]?.outcome
+                            )
                         }
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -580,6 +591,7 @@ struct ProfileView: View {
 private final class PreviewProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
     func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
@@ -620,6 +632,10 @@ private final class PreviewMemoryRepository: CapriceRepository {
 
 @MainActor
 private final class PreviewProfileVoteRepository: VoteRepository {
+    func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> { AsyncThrowingStream { $0.finish() } }
+    func castVote(_ vote: Vote) async throws -> Vote { vote }
+    func updateVote(_ vote: Vote) async throws -> Vote { vote }
+    func getUserVote(capriceID: String, voterID: String) async throws -> Vote? { nil }
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }
 
@@ -636,6 +652,6 @@ private final class PreviewProfileVoteRepository: VoteRepository {
             )
         )
     }
-    .environment(UserAvatarStore(isEnabled: false))
     .preferredColorScheme(.dark)
+    .environment(UserAvatarStore(isEnabled: false))
 }

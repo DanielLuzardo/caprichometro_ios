@@ -4,3 +4,4 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 **/GoogleService-Info.plist
+sonarqube-generic-coverage.xml

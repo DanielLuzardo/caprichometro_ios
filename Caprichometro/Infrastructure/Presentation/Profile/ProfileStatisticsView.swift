@@ -2,13 +2,8 @@ import SwiftUI
 
 struct ProfileStatisticsView: View {
     let viewModel: ProfileViewModel
-    @State private var retryVersion = 0
-
-    private struct LoadID: Equatable {
-        let profileID: String?
-        let closedIDs: [String]
-        let isLoadingCaprices: Bool
-    }
+    let onRetryResults: () -> Void
+    @State private var showsAllCaprices = false
 
     private var hasCapricesData: Bool {
         !viewModel.caprices.isEmpty || (!viewModel.isLoadingMemories && viewModel.memoriesErrorMessage == nil)
@@ -20,36 +15,21 @@ struct ProfileStatisticsView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = Int64(context.date.timeIntervalSince1970 * 1_000)
-            let loadID = LoadID(
-                profileID: viewModel.profile?.id,
-                closedIDs: viewModel.caprices.filter { $0.expirationTimestamp <= now }.map(\.id),
-                isLoadingCaprices: viewModel.isLoadingMemories
-            )
-            VStack(spacing: 16) {
-                decisionCard
-                categoryCard
+        VStack(spacing: 16) {
+            decisionCard
+            categoryCard
 
-                if let message = viewModel.memoriesErrorMessage {
-                    VStack(spacing: 8) {
-                        Text(message).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
-                        Button("Reintentar caprichos") { Task { await viewModel.load() } }
-                            .tint(ProfileStyle.lime)
-                    }
+            if let message = viewModel.memoriesErrorMessage {
+                VStack(spacing: 8) {
+                    Text(AppLanguage.localized(message)).font(.system(size: 13)).foregroundStyle(ProfileStyle.secondary)
+                    Button("Reintentar caprichos") { Task { await viewModel.load() } }
+                        .tint(ProfileStyle.lime)
                 }
+            }
 
-                Text("Resumen de hasta 50 dudas del perfil.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(ProfileStyle.secondary)
-            }
-            .task(id: loadID) {
-                await viewModel.loadStatistics(at: context.date)
-            }
-            .task(id: retryVersion) {
-                guard retryVersion > 0 else { return }
-                await viewModel.loadStatistics(at: context.date, forceRefresh: true)
-            }
+            Text("Resumen de hasta 50 dudas del perfil.")
+                .font(.system(size: 12))
+                .foregroundStyle(ProfileStyle.secondary)
         }
     }
 
@@ -88,10 +68,10 @@ struct ProfileStatisticsView: View {
 
             if let message = viewModel.statisticsErrorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.secondary)
-                    Button("Reintentar") { retryVersion += 1 }
+                    Button("Reintentar", action: onRetryResults)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(ProfileStyle.lime)
                         .disabled(viewModel.isLoadingStatistics)
@@ -111,10 +91,11 @@ struct ProfileStatisticsView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer()
-                // Android lo muestra como texto; no tiene un destino de navegación.
-                Text("Ver todas")
+                Button("Ver todas") { showsAllCaprices = true }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(ProfileStyle.lime)
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.caprices.isEmpty)
             }
             HStack(alignment: .top, spacing: 8) {
                 ForEach(ProfileCategory.allCases, id: \.self) { category in
@@ -125,7 +106,7 @@ struct ProfileStatisticsView: View {
                             .frame(width: 54, height: 54)
                             .background(ProfileStyle.color(category.backgroundColor), in: Circle())
                             .accessibilityHidden(true)
-                        Text(category.title)
+                        Text(AppLanguage.localized(category.title))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(ProfileStyle.secondary)
                             .padding(.top, 8)
@@ -139,9 +120,156 @@ struct ProfileStatisticsView: View {
                 }
             }
         }
+        .sheet(isPresented: $showsAllCaprices) {
+            ProfileCategoryCapricesSheet(
+                caprices: viewModel.caprices,
+                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username,
+                isOwnProfile: viewModel.isOwnProfile
+            )
+        }
         .padding(20)
         .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 20))
     }
+}
+
+private struct ProfileCategoryCapricesSheet: View {
+    let caprices: [Caprice]
+    let authorUsername: String?
+    let isOwnProfile: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedFilter: CapriceCategoryFilter = .all
+
+    private var filteredCaprices: [Caprice] {
+        caprices
+            .filter { selectedFilter.category == nil || ProfileCategory(capriceType: $0.type) == selectedFilter.category }
+            .sorted { $0.timestamp > $1.timestamp }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(CapriceCategoryFilter.allCases, id: \.self) { filter in
+                            Button {
+                                selectedFilter = filter
+                            } label: {
+                                Text(AppLanguage.localized(filter.title))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(selectedFilter == filter ? .black : .white)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(
+                                        selectedFilter == filter ? ProfileStyle.lime : ProfileStyle.surface,
+                                        in: Capsule()
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+
+                if filteredCaprices.isEmpty {
+                    ContentUnavailableView(
+                        "Sin caprichos",
+                        systemImage: "tray",
+                        description: Text("No hay publicaciones en esta categoría.")
+                    )
+                    .foregroundStyle(ProfileStyle.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(filteredCaprices) { caprice in
+                                NavigationLink {
+                                    ActivePollView(caprice: caprice, authorUsername: authorUsername)
+                                        .id(caprice.id)
+                                } label: {
+                                    capriceRow(caprice)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 24)
+                    }
+                }
+            }
+            .padding(.top, 12)
+            .background(ProfileStyle.background.ignoresSafeArea())
+            .navigationTitle(isOwnProfile ? "Mis categorías" : "Categorías")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Cerrar") { dismiss() }
+                        .foregroundStyle(ProfileStyle.lime)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func capriceRow(_ caprice: Caprice) -> some View {
+        HStack(spacing: 12) {
+            if caprice.hasImage {
+                CapriceImageView(
+                    capriceID: caprice.id,
+                    imageURL: caprice.imageURL,
+                    contentMode: .fill
+                )
+                .frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                Image(systemName: ProfileCategory(capriceType: caprice.type).icon)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(ProfileStyle.lime)
+                    .frame(width: 64, height: 64)
+                    .background(ProfileStyle.background, in: RoundedRectangle(cornerRadius: 12))
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(caprice.question)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(AppLanguage.localized(ProfileCategory(capriceType: caprice.type).title))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(ProfileStyle.secondary)
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(ProfileStyle.secondary)
+        }
+        .padding(12)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private enum CapriceCategoryFilter: CaseIterable, Hashable {
+    case all
+    case purchases
+    case plans
+    case clothing
+    case other
+
+    var category: ProfileCategory? {
+        switch self {
+        case .all: nil
+        case .purchases: .purchases
+        case .plans: .plans
+        case .clothing: .clothing
+        case .other: .other
+        }
+    }
+
+    var title: String { category?.title ?? "Todas" }
 }
 
 private struct ProfileDecisionDonut: View {
