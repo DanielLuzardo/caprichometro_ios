@@ -73,10 +73,12 @@ struct ProfileView: View {
                                 Image(systemName: "arrow.left")
                                     .font(.system(size: 24))
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 44, height: 44)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(viewModel.isOwnProfile ? "Volver a recuerdos" : "Volver")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibleHitTarget()
                         }
 
                         Spacer()
@@ -88,10 +90,12 @@ struct ProfileView: View {
                                     .font(.system(size: 23))
                                     .rotationEffect(selectedSection == .statistics ? .degrees(90) : .zero)
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 44, height: 44)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Ajustes del perfil")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibleHitTarget()
                             .disabled(settingsViewModel == nil)
                         } else if let onOpenFriendOptions {
                             Button(action: onOpenFriendOptions) {
@@ -99,13 +103,15 @@ struct ProfileView: View {
                                     .font(.system(size: 23))
                                     .rotationEffect(.degrees(90))
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 44, height: 44)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Opciones de amistad")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibleHitTarget()
                             .disabled(isFriendActionDisabled)
                         } else {
-                            Color.clear.frame(width: 36, height: 36)
+                            Color.clear.frame(width: 44, height: 44)
                         }
                     }
 
@@ -115,7 +121,7 @@ struct ProfileView: View {
                             .foregroundStyle(.white)
                     }
                 }
-                .frame(height: 36)
+                .frame(minHeight: 44)
                 .padding(.top, 12)
 
                 if viewModel.isLoading && viewModel.profile == nil {

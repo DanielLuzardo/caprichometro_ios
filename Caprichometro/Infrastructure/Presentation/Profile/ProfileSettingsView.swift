@@ -126,10 +126,12 @@ struct ProfileSettingsView: View {
                 } label: {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 20))
-                        .frame(width: 32, height: 32)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Volver a ajustes")
+                .accessibilityAddTraits(.isButton)
+                .accessibleHitTarget()
                 Text("Idioma")
                     .font(.system(size: 18, weight: .bold))
             }
@@ -172,10 +174,12 @@ struct ProfileSettingsView: View {
                 } label: {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 20))
-                        .frame(width: 32, height: 32)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Volver a ajustes")
+                .accessibilityAddTraits(.isButton)
+                .accessibleHitTarget()
                 Text("Privacidad y bloqueos")
                     .font(.system(size: 18, weight: .bold))
             }
@@ -227,7 +231,7 @@ struct ProfileSettingsView: View {
             } label: {
                 HStack(spacing: 8) {
                     if isDeleting {
-                        ProgressView().tint(ProfileStyle.color(0xE5484D))
+                        ProgressView().tint(ProfileStyle.destructive)
                     } else {
                         Image(systemName: "trash")
                             .font(.system(size: 18))
@@ -235,7 +239,7 @@ struct ProfileSettingsView: View {
                     Text(isDeleting ? "Eliminando cuenta…" : "Eliminar cuenta permanentemente")
                         .font(.system(size: 14, weight: .semibold))
                 }
-                .foregroundStyle(ProfileStyle.color(0xE5484D))
+                .foregroundStyle(ProfileStyle.destructive)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(ProfileStyle.color(0x2A1416), in: RoundedRectangle(cornerRadius: 14))
             }
@@ -245,7 +249,7 @@ struct ProfileSettingsView: View {
             if let message = viewModel.accountDeletionErrorMessage {
                 Text(AppLanguage.localized(message))
                     .font(.system(size: 13))
-                    .foregroundStyle(ProfileStyle.color(0xE5484D))
+                    .foregroundStyle(ProfileStyle.destructive)
             }
         }
     }
@@ -304,7 +308,7 @@ struct ProfileSettingsView: View {
                     .font(.system(size: 16, weight: .medium))
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(isDestructive ? ProfileStyle.color(0xE5484D) : .white)
+            .foregroundStyle(isDestructive ? ProfileStyle.destructive : .white)
             .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

@@ -92,7 +92,9 @@ struct ProfileMemoryCard: View {
                                 .foregroundStyle(followedWinner ? ProfileStyle.color(0x1A2E05) : .white)
                                 .frame(width: 26, height: 26)
                                 .background(
-                                    ProfileStyle.color(followedWinner ? 0x9EE03A : 0xE5484D),
+                                    followedWinner
+                                        ? ProfileStyle.color(0x9EE03A)
+                                        : ProfileStyle.destructive,
                                     in: Circle()
                                 )
                         } else {

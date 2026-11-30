@@ -131,12 +131,12 @@ struct CapriceFeedView: View {
     }
 
     private enum Style {
-        static let background = color(0x0D0D0D)
-        static let card = color(0x18181A)
+        static let background = AccessibilityPalette.color(AccessibilityPalette.feedBackground)
+        static let card = AccessibilityPalette.color(AccessibilityPalette.feedCard)
         static let border = color(0x28282C)
         static let option = color(0x222225)
-        static let lime = color(0xD4FF00)
-        static let secondary = color(0x9E9EA4)
+        static let lime = AccessibilityPalette.color(AccessibilityPalette.feedAccent)
+        static let secondary = AccessibilityPalette.color(AccessibilityPalette.feedSecondaryText)
         static let closedBadge = color(0x2A2A2E)
         static let photoBackground = color(0x121214)
 
@@ -414,7 +414,10 @@ struct CapriceFeedView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(AppLanguage.localized(title))
+        .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibleHitTarget()
     }
 
     private var friendsButton: some View {
@@ -438,7 +441,7 @@ struct CapriceFeedView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 18, minHeight: 18)
-                            .background(.red, in: Capsule())
+                            .background(AccessibilityPalette.color(AccessibilityPalette.requestBadgeBackground), in: Capsule())
                             .fixedSize()
                             .accessibilityHidden(true)
                     }
@@ -446,6 +449,8 @@ struct CapriceFeedView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Buscar amigos")
+        .accessibilityAddTraits(.isButton)
+        .accessibleHitTarget()
         .accessibilityValue(
             count == 1 ? "1 solicitud pendiente" : "\(count) solicitudes pendientes"
         )

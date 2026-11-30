@@ -45,7 +45,7 @@ struct ProfileBiographyEditor: View {
                             .monospacedDigit()
                             .foregroundStyle(
                                 draft.count > UpdateUserBiographyUseCase.maxLength
-                                    ? ProfileStyle.color(0xE5484D)
+                                    ? ProfileStyle.destructive
                                     : ProfileStyle.secondary
                             )
                     }
@@ -63,7 +63,7 @@ struct ProfileBiographyEditor: View {
                     RoundedRectangle(cornerRadius: 12)
                         .stroke(
                             draft.count > UpdateUserBiographyUseCase.maxLength
-                                ? ProfileStyle.color(0xE5484D)
+                                ? ProfileStyle.destructive
                                 : (isFocused ? ProfileStyle.lime : ProfileStyle.divider),
                             lineWidth: 1
                         )
@@ -72,14 +72,14 @@ struct ProfileBiographyEditor: View {
                 if draft.count > UpdateUserBiographyUseCase.maxLength {
                     Text("La biografía no puede superar los \(UpdateUserBiographyUseCase.maxLength) caracteres.")
                         .font(.system(size: 13))
-                        .foregroundStyle(ProfileStyle.color(0xE5484D))
+                        .foregroundStyle(ProfileStyle.destructive)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let errorMessage {
                     Text(AppLanguage.localized(errorMessage))
                         .font(.system(size: 13))
-                        .foregroundStyle(ProfileStyle.color(0xE5484D))
+                        .foregroundStyle(ProfileStyle.destructive)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

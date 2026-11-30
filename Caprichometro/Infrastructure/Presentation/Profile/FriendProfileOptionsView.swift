@@ -22,7 +22,7 @@ struct FriendProfileOptionsView: View {
             option(
                 "Bloquear usuario",
                 icon: "lock",
-                color: ProfileStyle.color(0xE5484D),
+                color: ProfileStyle.destructive,
                 action: onBlockUser
             )
         }

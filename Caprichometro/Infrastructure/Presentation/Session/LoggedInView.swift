@@ -298,10 +298,10 @@ struct LoggedInView: View {
                 tabButton("Perfil", icon: "person", selectedIcon: "person.fill", tab: .profile)
             }
             .padding(.horizontal, 20)
-            .frame(height: 36)
+            .frame(minHeight: AccessibilityAudit.minimumHitTarget)
             .offset(y: 2)
         }
-        .background(Color(white: 0.035).ignoresSafeArea(edges: .bottom))
+        .background(AccessibilityPalette.color(AccessibilityPalette.tabBarBackground).ignoresSafeArea(edges: .bottom))
     }
 
     private func tabButton(
@@ -319,15 +319,17 @@ struct LoggedInView: View {
                 .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(
                     isSelected
-                        ? Color(red: 0.79, green: 0.96, blue: 0.40)
-                        : Color(red: 124.0 / 255, green: 124.0 / 255, blue: 128.0 / 255)
+                        ? AccessibilityPalette.color(AccessibilityPalette.profileAccent)
+                        : AccessibilityPalette.color(AccessibilityPalette.inactiveTabIcon)
                 )
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibleHitTarget()
     }
 }
 
@@ -353,7 +355,7 @@ private struct FriendsToolbarButton: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5)
                             .frame(minWidth: 18, minHeight: 18)
-                            .background(.red, in: Capsule())
+                            .background(AccessibilityPalette.color(AccessibilityPalette.requestBadgeBackground), in: Capsule())
                             .fixedSize()
                             .accessibilityHidden(true)
                     }
@@ -361,11 +363,13 @@ private struct FriendsToolbarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Buscar amigos")
+        .accessibilityAddTraits(.isButton)
         .accessibilityValue(
             pendingCount == 1
                 ? "1 solicitud pendiente"
                 : "\(pendingCount) solicitudes pendientes"
         )
+        .accessibleHitTarget()
     }
 }
 

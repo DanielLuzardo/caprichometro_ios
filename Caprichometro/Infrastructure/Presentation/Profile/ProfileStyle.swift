@@ -2,11 +2,12 @@ import SwiftUI
 
 // Colores y medidas del perfil de Android, compartidos solo por las vistas de perfil.
 enum ProfileStyle {
-    static let background = color(0x0D0D0D)
+    static let background = AccessibilityPalette.color(AccessibilityPalette.profileBackground)
     static let sheet = color(0x161616)
-    static let surface = color(0x1C1C1E)
-    static let lime = color(0xB8E636)
-    static let secondary = color(0x8E8E93)
+    static let surface = AccessibilityPalette.color(AccessibilityPalette.profileSurface)
+    static let lime = AccessibilityPalette.color(AccessibilityPalette.profileAccent)
+    static let secondary = AccessibilityPalette.color(AccessibilityPalette.profileSecondaryText)
+    static let destructive = AccessibilityPalette.color(AccessibilityPalette.destructiveText)
     static let divider = color(0x232325)
 
     static func color(_ hex: UInt32) -> Color {

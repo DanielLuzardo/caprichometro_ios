@@ -8,7 +8,7 @@ struct PollOptionCard: View {
     let isWinner: Bool
     let canVote: Bool
     let action: () -> Void
-    private let lime = Color(red: 212 / 255, green: 1, blue: 0)
+    private let lime = AccessibilityPalette.color(AccessibilityPalette.feedAccent)
     private let background = Color(red: 26 / 255, green: 26 / 255, blue: 29 / 255)
     private let border = Color(red: 44 / 255, green: 44 / 255, blue: 48 / 255)
 
@@ -70,6 +70,8 @@ struct PollOptionCard: View {
         .animation(.easeInOut(duration: 0.3), value: fraction)
         .accessibilityLabel(text)
         .accessibilityValue(accessibilitySummary)
+        .accessibilityAddTraits(.isButton)
+        .accessibleHitTarget()
     }
 
     private var accessibilitySummary: String {
