@@ -135,6 +135,8 @@
 "La solicitud ya no existe. Actualiza la bandeja." = "La solicitud ya no existe. Actualiza la bandeja.";
 "La ubicación no está disponible en esta pantalla." = "La ubicación no está disponible en esta pantalla.";
 "La votación ya ha cerrado." = "La votación ya ha cerrado.";
+"La votación cerró antes de guardar tu cambio." = "La votación cerró antes de guardar tu cambio.";
+"La votación cerró antes de poder enviar tu voto pendiente." = "La votación cerró antes de poder enviar tu voto pendiente.";
 "Lanzar a 1 amigo" = "Lanzar a 1 amigo";
 "Las dos opciones de respuesta deben ser diferentes." = "Las dos opciones de respuesta deben ser diferentes.";
 "Listo" = "Listo";
