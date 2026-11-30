@@ -188,6 +188,7 @@ enum CapriceComposition {
     static func makeNearbyFeedViewModel() -> NearbyCapriceFeedViewModel {
         let database = Firestore.firestore()
         let profileRepository = UserProfileComposition.cachedProfileRepository
+        let friendshipRepository = FirestoreFriendshipRepository()
         let useCase = GetNearbyCapricesUseCase(
             capriceRepository: FirestoreNearbyCapriceRepository(database: database),
             userProfileRepository: profileRepository,

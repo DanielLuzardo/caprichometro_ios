@@ -178,10 +178,10 @@ struct GetNearbyCapricesUseCase {
                     group.addTask { @MainActor in
                         try Task.checkCancellation()
                         do {
-                            if let friendshipRepository,
+                            if let userBlockRepository,
                                let viewerUserID,
                                !viewerUserID.isEmpty,
-                               try await friendshipRepository.isBlocked(between: viewerUserID, and: authorID) {
+                               try await userBlockRepository.isBlocked(between: viewerUserID, and: authorID) {
                                 return (authorID, nil)
                             }
                             try Task.checkCancellation()
@@ -228,8 +228,8 @@ struct GetNearbyCapricesUseCase {
 
         let location = try await locationRepository.currentApproximateLocation()
         let blockedIDs: Set<String>
-        if let friendshipRepository {
-            blockedIDs = Set(try await friendshipRepository.blockedUserIDs(for: userID))
+        if let userBlockRepository {
+            blockedIDs = Set(try await userBlockRepository.blockedUserIDs(for: userID))
         } else {
             blockedIDs = []
         }
@@ -273,8 +273,8 @@ struct GetNearbyCapricesUseCase {
                 for authorID in missingAuthorIDs[lowerBound..<upperBound] {
                     attemptedAuthorIDs.insert(authorID)
                     do {
-                        if let friendshipRepository,
-                           try await friendshipRepository.isBlocked(between: userID, and: authorID) {
+                        if let userBlockRepository,
+                           try await userBlockRepository.isBlocked(between: userID, and: authorID) {
                             continue
                         }
                         if let profile = try await userProfileRepository.findByID(authorID) {
