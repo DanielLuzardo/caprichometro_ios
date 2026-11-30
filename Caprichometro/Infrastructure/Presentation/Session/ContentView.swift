@@ -4,6 +4,7 @@ struct ContentView: View {
     let viewModel: AuthViewModel
 
     @State private var friendRequestsViewModel: FriendRequestsViewModel?
+    @State private var sessionCoordinator = SessionCoordinator()
     @Environment(CapriceNotificationRouter.self)
     private var notificationRouter: CapriceNotificationRouter?
     @Environment(CapriceMediaStore.self)
@@ -26,9 +27,6 @@ struct ContentView: View {
             userID: viewModel.currentSessionUserID
         )
     }
-
-    @State private var hasResolvedSession = false
-    @State private var resolvedSessionUserID: String?
 
     private var notificationRoute: Binding<CapriceNotificationRoute?> {
         Binding(
@@ -59,6 +57,7 @@ struct ContentView: View {
                     }
                     .id(viewModel.currentSessionUserID)
                     .environment(friendRequestsViewModel)
+                    .environment(sessionCoordinator)
                 } else {
                     ProgressView("Preparando sesión…")
                 }
@@ -81,9 +80,9 @@ struct ContentView: View {
             guard !sessionState.isChecking else { return }
 
             let currentUserID = sessionState.isLoggedIn ? sessionState.userID : nil
-            if hasResolvedSession, resolvedSessionUserID != currentUserID {
+            if let transition = sessionCoordinator.resolveSession(userID: currentUserID) {
                 SessionDataCleanup.execute(
-                    previousUserID: resolvedSessionUserID,
+                    previousUserID: transition.previousUserID,
                     capriceMediaStore: capriceMediaStore,
                     userAvatarStore: userAvatarStore,
                     friendRequestsViewModel: friendRequestsViewModel,
@@ -91,9 +90,6 @@ struct ContentView: View {
                     inviteNavigationRouter: inviteNavigationRouter
                 )
             }
-            hasResolvedSession = true
-            resolvedSessionUserID = currentUserID
-
             if sessionState.isLoggedIn, currentUserID != nil {
                 if friendRequestsViewModel == nil {
                     friendRequestsViewModel =

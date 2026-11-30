@@ -10,6 +10,11 @@ import Foundation
 import SwiftUI
 import UIKit
 
+enum CapriceFeedSelection: Hashable {
+    case friends
+    case nearby
+}
+
 struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
     let nearbyViewModel: NearbyCapriceFeedViewModel
@@ -19,19 +24,19 @@ struct CapriceFeedView: View {
     let onRetryOwnCaprice: () -> Void
     @State private var pollResultViewModel: FeedPollResultViewModel
     @Environment(FriendRequestsViewModel.self) private var friendships
-    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFriendID: String?
     @State private var selectedSheet: FeedSheetRoute?
     @State private var selectedPoll: PollRoute?
     @State private var selectedPollAuthor: UserProfile?
     @State private var selectedPhoto: PhotoRoute?
-    @State private var selectedFeed: FeedSelection = .friends
+    @Binding private var selectedFeed: CapriceFeedSelection
     @State private var isLocationBannerDismissed = false
     @Environment(\.openURL) private var openURL
 
     init(
         viewModel: CapriceFeedViewModel,
         nearbyViewModel: NearbyCapriceFeedViewModel,
+        selectedFeed: Binding<CapriceFeedSelection> = .constant(.friends),
         onSearchFriends: @escaping () -> Void,
         ownCapriceViewModel: OwnActiveCapriceViewModel,
         onOpenProfile: @escaping () -> Void,
@@ -40,6 +45,7 @@ struct CapriceFeedView: View {
     ) {
         self.viewModel = viewModel
         self.nearbyViewModel = nearbyViewModel
+        _selectedFeed = selectedFeed
         self.onSearchFriends = onSearchFriends
         self.ownCapriceViewModel = ownCapriceViewModel
         self.onOpenProfile = onOpenProfile
@@ -50,20 +56,9 @@ struct CapriceFeedView: View {
         )
     }
 
-    private enum FeedSelection: Hashable {
-        case friends
-        case nearby
-    }
-
-    private struct FeedLoadID: Equatable {
-        let userID: String?
-        let friends: [UserProfile]
-        let hasLoadedFriends: Bool
-    }
-
     private struct NearbyLoadID: Hashable {
         let userID: String?
-        let feed: FeedSelection
+        let feed: CapriceFeedSelection
         let friendIDs: [String]
     }
 
@@ -72,14 +67,6 @@ struct CapriceFeedView: View {
             userID: viewModel.currentUserID,
             feed: selectedFeed,
             friendIDs: friendships.friends.map(\.id).sorted()
-        )
-    }
-
-    private var feedLoadID: FeedLoadID {
-        FeedLoadID(
-            userID: viewModel.currentUserID,
-            friends: friendships.friends.sorted { $0.id < $1.id },
-            hasLoadedFriends: friendships.hasLoadedFriends
         )
     }
 
@@ -268,14 +255,6 @@ struct CapriceFeedView: View {
                 self.selectedFriendID = nil
             }
         }
-        .task(id: feedLoadID) {
-            let loadID = feedLoadID
-            guard loadID.hasLoadedFriends else { return }
-            Task { @MainActor in
-                await viewModel.refreshFriendsLocationOnForeground()
-            }
-            await viewModel.loadIfNeeded(friends: loadID.friends)
-        }
         .task(id: nearbyLoadID) {
             let loadID = nearbyLoadID
             guard loadID.feed == .nearby else { return }
@@ -283,13 +262,6 @@ struct CapriceFeedView: View {
                 userID: loadID.userID,
                 friendIDs: loadID.friendIDs
             )
-        }
-        .task {
-            await viewModel.refreshFriendsLocationOnForeground()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            Task { await viewModel.refreshFriendsLocationOnForeground() }
         }
         .onChange(of: selectedFeed) { _, feed in
             guard feed == .friends else { return }
@@ -429,7 +401,7 @@ struct CapriceFeedView: View {
             }
     }
 
-    private func feedTab(_ title: String, selection: FeedSelection) -> some View {
+    private func feedTab(_ title: String, selection: CapriceFeedSelection) -> some View {
         let isSelected = selectedFeed == selection
         return Button {
             selectedFeed = selection

@@ -5,6 +5,7 @@ struct LoggedInView: View {
 
     private enum MainTab: Hashable { case home, create, profile }
     @State private var selectedTab = MainTab.home
+    @State private var selectedFeed: CapriceFeedSelection = .friends
     @State private var showsFeedFriendsSearch = false
     @State private var profilePath = NavigationPath()
 
@@ -17,6 +18,8 @@ struct LoggedInView: View {
     private var friendRequestsViewModel: FriendRequestsViewModel?
     @Environment(InviteNavigationRouter.self)
     private var inviteNavigationRouter: InviteNavigationRouter?
+    @Environment(SessionCoordinator.self)
+    private var sessionCoordinator: SessionCoordinator?
 
     @State private var notificationsViewModel =
         CapriceComposition.makeFriendNotificationsViewModel()
@@ -38,6 +41,22 @@ struct LoggedInView: View {
             initialFeedReady: feedViewModel.hasSettledInitialLoadForCurrentUser,
             friends: friendRequestsViewModel?.friends ?? [],
             retryVersion: notificationRetryVersion
+        )
+    }
+
+    private struct FriendsStartupID: Equatable {
+        let userID: String?
+        let resolvedUserID: String?
+        let friends: [UserProfile]
+        let friendsLoaded: Bool
+    }
+
+    private var friendsStartupID: FriendsStartupID {
+        FriendsStartupID(
+            userID: feedViewModel.currentUserID,
+            resolvedUserID: sessionCoordinator?.currentUserID,
+            friends: friendRequestsViewModel?.friends.sorted { $0.id < $1.id } ?? [],
+            friendsLoaded: friendRequestsViewModel?.hasLoadedFriends ?? false
         )
     }
 
@@ -79,6 +98,7 @@ struct LoggedInView: View {
                 CapriceFeedView(
                     viewModel: feedViewModel,
                     nearbyViewModel: nearbyFeedViewModel,
+                    selectedFeed: $selectedFeed,
                     onSearchFriends: { showsFeedFriendsSearch = true },
                     ownCapriceViewModel: ownCapriceViewModel,
                     onOpenProfile: {
@@ -143,6 +163,24 @@ struct LoggedInView: View {
         .task {
             connectivityMonitor.start()
         }
+        .task(id: friendsStartupID) {
+            let startup = friendsStartupID
+            guard startup.friendsLoaded,
+                  let userID = startup.userID,
+                  startup.resolvedUserID == userID,
+                  let sessionCoordinator else { return }
+
+            await sessionCoordinator.startFriendsFeed(
+                userID: userID,
+                friends: startup.friends
+            ) {
+                await feedViewModel.refreshFriendsLocationOnForeground()
+                await feedViewModel.loadIfNeeded(friends: startup.friends)
+            }
+            if feedViewModel.hasSettledInitialLoadForCurrentUser {
+                sessionCoordinator.markStartupReady(userID: userID)
+            }
+        }
         .task(id: ownObservationID) {
             guard !ownObservationID.isInBackground else { return }
             await ownCapriceViewModel.observe()
@@ -198,6 +236,52 @@ struct LoggedInView: View {
                     friends: friendRequestsViewModel?.friends ?? []
                 )
             }
+        }
+        .onChange(of: scenePhase) { oldPhase, newPhase in
+            guard oldPhase != .active, newPhase == .active,
+                  let userID = feedViewModel.currentUserID,
+                  let sessionCoordinator else { return }
+            Task {
+                await sessionCoordinator.runSessionRecovery(
+                    userID: userID,
+                    appIsActive: true
+                ) {
+                    await feedViewModel.refreshFriendsLocationOnForeground()
+                    if connectivityMonitor.isConnected {
+                        await reloadVisibleContent(userID: userID)
+                    }
+                }
+            }
+        }
+        .onChange(of: connectivityMonitor.isConnected) { wasConnected, isConnected in
+            guard !wasConnected, isConnected, scenePhase == .active,
+                  let userID = feedViewModel.currentUserID,
+                  let sessionCoordinator else { return }
+            Task {
+                await sessionCoordinator.runSessionRecovery(
+                    userID: userID,
+                    appIsActive: true
+                ) {
+                    await reloadVisibleContent(userID: userID)
+                }
+            }
+        }
+    }
+
+    private func reloadVisibleContent(userID: String) async {
+        switch selectedTab {
+        case .home:
+            if selectedFeed == .friends {
+                await feedViewModel.load()
+            } else {
+                let friendIDs = friendRequestsViewModel?.friends.map(\.id).sorted() ?? []
+                await nearbyFeedViewModel.load(userID: userID, friendIDs: friendIDs)
+            }
+        case .profile:
+            guard profilePath.isEmpty, !profileViewModel.isLoading else { return }
+            await profileViewModel.load()
+        case .create:
+            break
         }
     }
 
