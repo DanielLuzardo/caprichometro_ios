@@ -17,6 +17,7 @@ final class AuthViewModel {
     private(set) var isSubmitting = false
     private(set) var isLoggedIn = false
     private(set) var isCheckingSession = true
+    private(set) var currentSessionUserID: String?
     private(set) var errorMessage: String?
     private(set) var invalidField: Field?
     private(set) var signOutError: String?
@@ -30,6 +31,7 @@ final class AuthViewModel {
     ) {
         self.useCases = useCases
         self.registerUserUseCase = registerUserUseCase
+        self.currentSessionUserID = useCases.currentUserID
     }
     var showsSignOutError: Bool {
         get { signOutError != nil }
@@ -40,6 +42,7 @@ final class AuthViewModel {
         do {
             try useCases.observeSession { [weak self] isLoggedIn in
                 guard let self else { return }
+                self.currentSessionUserID = self.useCases.currentUserID
                 self.isCheckingSession = false
                 guard !self.isRegisteringAccount else { return }
                 self.isLoggedIn = isLoggedIn
@@ -138,12 +141,15 @@ final class AuthViewModel {
                     email: submittedEmail,
                     password: submittedPassword
                 )
+                currentSessionUserID = useCases.currentUserID
                 isLoggedIn = true
             } else {
                 try await useCases.signIn(
                     email: submittedEmail,
                     password: submittedPassword
                 )
+                currentSessionUserID = useCases.currentUserID
+                isLoggedIn = currentSessionUserID != nil
             }
             password = ""
         } catch {
@@ -165,6 +171,8 @@ final class AuthViewModel {
         defer { isSubmitting = false }
         do {
             try await useCases.signIn(provider: provider)
+            currentSessionUserID = useCases.currentUserID
+            isLoggedIn = currentSessionUserID != nil
             password = ""
         } catch AuthenticationError.cancelled {
             // Cancelar el selector no es un fallo de autenticación.
@@ -176,6 +184,8 @@ final class AuthViewModel {
     func signOut() {
         do {
             try useCases.signOut()
+            currentSessionUserID = useCases.currentUserID
+            isLoggedIn = currentSessionUserID != nil
             username = ""
             birthday = nil
             email = ""

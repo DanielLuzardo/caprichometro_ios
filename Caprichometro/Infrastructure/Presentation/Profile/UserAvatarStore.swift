@@ -27,6 +27,16 @@ final class UserAvatarStore {
         photoURLs[userID]
     }
 
+    func clearSession() {
+        listeners.values.forEach { $0.remove() }
+        listeners.removeAll()
+
+        let activeContinuations = continuations.values.flatMap { $0.values }
+        continuations.removeAll()
+        photoURLs.removeAll()
+        activeContinuations.forEach { $0.finish() }
+    }
+
     func updates(for userID: String) -> AsyncStream<Void> {
         guard isEnabled else {
             let (stream, continuation) = AsyncStream<Void>.makeStream()

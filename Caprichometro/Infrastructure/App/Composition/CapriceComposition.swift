@@ -13,6 +13,13 @@ enum CapriceComposition {
     private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
     private static let deviceLocationRepository = CoreLocationLocationRepository()
 
+    static func clearSessionCaches() {
+        FirestoreCapriceRepository.clearSessionCache()
+        UserProfileComposition.clearSessionCache()
+        deviceLocationRepository.clearSessionCache()
+        approximatePlaceNameRepository.clearCache()
+    }
+
     static func makeCapriceMediaStore() -> CapriceMediaStore {
         CapriceMediaStore(
             getMediaUseCase: GetCapriceMediaUseCase(
@@ -50,7 +57,9 @@ enum CapriceComposition {
             observeUseCase: ObserveOwnActiveCapriceUseCase(
                 repository: FirestoreOwnCapriceObservationRepository(database: Firestore.firestore())
             ),
-            getProfileUseCase: GetUserProfileUseCase(repository: FirestoreUserProfileRepository()),
+            getProfileUseCase: GetUserProfileUseCase(
+                repository: UserProfileComposition.cachedProfileRepository
+            ),
             currentUserIDProvider: { Auth.auth().currentUser?.uid }
         )
     }
@@ -93,7 +102,7 @@ enum CapriceComposition {
             repository: FirestoreCapriceDetailsRepository(database: Firestore.firestore()),
             loadFriendsUseCase: LoadIncomingFriendRequestsUseCase(
                 friendshipRepository: FirestoreFriendshipRepository(),
-                userProfileRepository: FirestoreUserProfileRepository()
+                userProfileRepository: UserProfileComposition.cachedProfileRepository
             )
         )
         return NotificationCapriceViewModel(
@@ -141,10 +150,7 @@ enum CapriceComposition {
         )
 
         let locationRepository = deviceLocationRepository
-        let profileRepository = CachedUserProfileRepository(
-            repository: FirestoreUserProfileRepository(),
-            currentUserIDProvider: { auth.currentUser?.uid }
-        )
+        let profileRepository = UserProfileComposition.cachedProfileRepository
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
             friendshipRepository: FirestoreFriendshipRepository(),
             userProfileRepository: profileRepository
@@ -167,11 +173,7 @@ enum CapriceComposition {
     }
 
     static func makeFeedPollResultViewModel() -> FeedPollResultViewModel {
-        let auth = Auth.auth()
-        let profileRepository = CachedUserProfileRepository(
-            repository: FirestoreUserProfileRepository(),
-            currentUserIDProvider: { auth.currentUser?.uid }
-        )
+        let profileRepository = UserProfileComposition.cachedProfileRepository
         let useCase = GetFeedPollResultUseCase(
             voteRepository: FirestoreVoteRepository(),
             userProfileRepository: profileRepository
@@ -180,12 +182,8 @@ enum CapriceComposition {
     }
 
     static func makeNearbyFeedViewModel() -> NearbyCapriceFeedViewModel {
-        let auth = Auth.auth()
         let database = Firestore.firestore()
-        let profileRepository = CachedUserProfileRepository(
-            repository: FirestoreUserProfileRepository(),
-            currentUserIDProvider: { auth.currentUser?.uid }
-        )
+        let profileRepository = UserProfileComposition.cachedProfileRepository
         let useCase = GetNearbyCapricesUseCase(
             capriceRepository: FirestoreNearbyCapriceRepository(database: database),
             userProfileRepository: profileRepository,

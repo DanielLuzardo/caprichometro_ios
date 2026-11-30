@@ -403,6 +403,10 @@ final class CapriceFeedViewModel {
     }
 
     private func clearCachedViewerLocation(for userID: String?) {
+        Self.clearPersistedViewerLocation(for: userID)
+    }
+
+    static func clearPersistedViewerLocation(for userID: String?) {
         guard let userID, !userID.isEmpty else { return }
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "caprichometro.friendsLocationCell.\(userID)")

@@ -13,6 +13,7 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
     private var locationContinuation: CheckedContinuation<ApproximateLocation, Error>?
     private var cachedLocation: CachedLocation?
     private var inFlightLocationRequest: Task<ApproximateLocation, Error>?
+    private var locationRequestGeneration = 0
 
     private let cachedLocationMaximumAge: TimeInterval = 10 * 60
     private let maximumAcceptedAccuracy: CLLocationAccuracy = 20_000
@@ -36,14 +37,35 @@ final class CoreLocationLocationRepository: NSObject, DeviceLocationRepository {
         manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
     }
 
+    func clearSessionCache() {
+        locationRequestGeneration += 1
+        cachedLocation = nil
+
+        let locationRequest = locationContinuation
+        locationContinuation = nil
+        locationRequest?.resume(throwing: CancellationError())
+
+        let authorizationRequest = authorizationContinuation
+        authorizationContinuation = nil
+        authorizationRequest?.resume(throwing: CancellationError())
+
+        inFlightLocationRequest?.cancel()
+        inFlightLocationRequest = nil
+    }
+
     func currentApproximateLocation() async throws -> ApproximateLocation {
         if let inFlightLocationRequest {
             return try await inFlightLocationRequest.value
         }
 
+        let requestGeneration = locationRequestGeneration
         let request = Task<ApproximateLocation, Error> { @MainActor [weak self] in
             guard let self else { throw CancellationError() }
-            defer { self.inFlightLocationRequest = nil }
+            defer {
+                if self.locationRequestGeneration == requestGeneration {
+                    self.inFlightLocationRequest = nil
+                }
+            }
             return try await self.requestApproximateLocation()
         }
         inFlightLocationRequest = request
@@ -178,14 +200,26 @@ final class CoreLocationPlaceNameRepository: ApproximatePlaceNameRepository {
     private let geocoder = CLGeocoder()
     private var cachedNames: [ApproximateLocation: String] = [:]
     private var locationsWithoutNames = Set<ApproximateLocation>()
+    private var cacheGeneration = 0
+
+    func clearCache() {
+        cacheGeneration += 1
+        cachedNames.removeAll()
+        locationsWithoutNames.removeAll()
+        geocoder.cancelGeocode()
+    }
 
     func placeName(for location: ApproximateLocation) async throws -> String? {
         if let cachedName = cachedNames[location] { return cachedName }
         if locationsWithoutNames.contains(location) { return nil }
+        let requestGeneration = cacheGeneration
 
         let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
         let placemarks = try await geocoder.reverseGeocodeLocation(coordinate)
         try Task.checkCancellation()
+        guard requestGeneration == cacheGeneration else {
+            throw CancellationError()
+        }
 
         guard let placemark = placemarks.first else {
             locationsWithoutNames.insert(location)

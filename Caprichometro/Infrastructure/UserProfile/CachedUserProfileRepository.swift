@@ -25,6 +25,11 @@ final class CachedUserProfileRepository: UserProfileRepository {
         self.currentDate = currentDate
     }
 
+    func clearCache() {
+        entries.removeAll()
+        revision += 1
+    }
+
     func findByID(_ userID: String) async throws -> UserProfile? {
         try Task.checkCancellation()
         synchronizeSession()

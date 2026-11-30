@@ -10,16 +10,28 @@ import FirebaseFirestore
 
 @MainActor
 enum UserProfileComposition {
+    static let cachedProfileRepository: CachedUserProfileRepository = {
+        let auth = Auth.auth()
+        return CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }()
+
+    static func clearSessionCache() {
+        cachedProfileRepository.clearCache()
+    }
+
     static func makePollVotersViewModel() -> PollVotersViewModel {
         PollVotersViewModel(
             getUserProfileUseCase: GetUserProfileUseCase(
-                repository: FirestoreUserProfileRepository()
+                repository: cachedProfileRepository
             )
         )
     }
 
     static func makeProfileViewModel(targetUserID: String? = nil) -> ProfileViewModel {
-        let repository = FirestoreUserProfileRepository()
+        let repository = cachedProfileRepository
         let auth = Auth.auth()
 
         return ProfileViewModel(
@@ -36,7 +48,7 @@ enum UserProfileComposition {
 
     static func makeProfileSettingsViewModel() -> ProfileSettingsViewModel {
         let friendships = FirestoreFriendshipRepository()
-        let profiles = FirestoreUserProfileRepository()
+        let profiles = cachedProfileRepository
         let auth = Auth.auth()
         return ProfileSettingsViewModel(
             getBlockedUsersUseCase: GetBlockedUsersUseCase(
@@ -72,7 +84,7 @@ enum UserProfileComposition {
 
         return SearchUserViewModel(
             searchUserByUsernameUseCase: searchUseCase,
-            getCurrentUserProfileUseCase: GetUserProfileUseCase(repository: profileRepository),
+            getCurrentUserProfileUseCase: GetUserProfileUseCase(repository: cachedProfileRepository),
             sendFriendRequestUseCase: sendRequestUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid
@@ -81,7 +93,7 @@ enum UserProfileComposition {
     }
     static func makeFriendRequestsViewModel() -> FriendRequestsViewModel {
         let friendshipRepository = FirestoreFriendshipRepository()
-        let profileRepository = FirestoreUserProfileRepository()
+        let profileRepository = cachedProfileRepository
 
         let loadUseCase = LoadIncomingFriendRequestsUseCase(
             friendshipRepository: friendshipRepository,

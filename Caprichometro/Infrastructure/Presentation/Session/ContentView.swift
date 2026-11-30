@@ -8,6 +8,27 @@ struct ContentView: View {
     private var notificationRouter: CapriceNotificationRouter?
     @Environment(CapriceMediaStore.self)
     private var capriceMediaStore: CapriceMediaStore?
+    @Environment(UserAvatarStore.self)
+    private var userAvatarStore: UserAvatarStore?
+    @Environment(InviteNavigationRouter.self)
+    private var inviteNavigationRouter: InviteNavigationRouter?
+
+    private struct SessionState: Equatable {
+        let isChecking: Bool
+        let isLoggedIn: Bool
+        let userID: String?
+    }
+
+    private var sessionState: SessionState {
+        SessionState(
+            isChecking: viewModel.isCheckingSession,
+            isLoggedIn: viewModel.isLoggedIn,
+            userID: viewModel.currentSessionUserID
+        )
+    }
+
+    @State private var hasResolvedSession = false
+    @State private var resolvedSessionUserID: String?
 
     private var notificationRoute: Binding<CapriceNotificationRoute?> {
         Binding(
@@ -36,6 +57,7 @@ struct ContentView: View {
                             friendRequestsViewModel.startObserving()
                         }
                     }
+                    .id(viewModel.currentSessionUserID)
                     .environment(friendRequestsViewModel)
                 } else {
                     ProgressView("Preparando sesión…")
@@ -55,8 +77,24 @@ struct ContentView: View {
         }
         .onAppear(perform: viewModel.startObservingSession)
         .onDisappear(perform: viewModel.stopObservingSession)
-        .task(id: viewModel.isLoggedIn) {
-            if viewModel.isLoggedIn {
+        .task(id: sessionState) {
+            guard !sessionState.isChecking else { return }
+
+            let currentUserID = sessionState.isLoggedIn ? sessionState.userID : nil
+            if hasResolvedSession, resolvedSessionUserID != currentUserID {
+                SessionDataCleanup.execute(
+                    previousUserID: resolvedSessionUserID,
+                    capriceMediaStore: capriceMediaStore,
+                    userAvatarStore: userAvatarStore,
+                    friendRequestsViewModel: friendRequestsViewModel,
+                    notificationRouter: notificationRouter,
+                    inviteNavigationRouter: inviteNavigationRouter
+                )
+            }
+            hasResolvedSession = true
+            resolvedSessionUserID = currentUserID
+
+            if sessionState.isLoggedIn, currentUserID != nil {
                 if friendRequestsViewModel == nil {
                     friendRequestsViewModel =
                         UserProfileComposition.makeFriendRequestsViewModel()
@@ -66,7 +104,6 @@ struct ContentView: View {
             } else {
                 friendRequestsViewModel?.stopObserving()
                 friendRequestsViewModel = nil
-                capriceMediaStore?.clearCache()
             }
         }
         .alert(

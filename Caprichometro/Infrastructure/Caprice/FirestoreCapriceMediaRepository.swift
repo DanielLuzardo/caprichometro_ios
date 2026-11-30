@@ -3,9 +3,15 @@ import Foundation
 
 @MainActor
 final class FirestoreCapriceMediaRepository: CapriceMediaRepository {
+    private struct InFlightRequest {
+        let id: UUID
+        let task: Task<String?, Error>
+    }
+
     private let database: Firestore
     private let cache = NSCache<NSString, NSString>()
-    private var inFlightTasks: [String: Task<String?, Error>] = [:]
+    private var inFlightTasks: [String: InFlightRequest] = [:]
+    private var cacheGeneration = 0
 
     private static let cacheByteLimit = 4 * 1024 * 1024
 
@@ -16,6 +22,7 @@ final class FirestoreCapriceMediaRepository: CapriceMediaRepository {
 
     func getCapriceImageURL(capriceID: String) async throws -> String? {
         try Task.checkCancellation()
+        let requestGeneration = cacheGeneration
 
         let cacheKey = capriceID as NSString
         if let cached = cache.object(forKey: cacheKey) {
@@ -23,7 +30,12 @@ final class FirestoreCapriceMediaRepository: CapriceMediaRepository {
         }
 
         if let existingTask = inFlightTasks[capriceID] {
-            return try await existingTask.value
+            let imageURL = try await existingTask.task.value
+            try Task.checkCancellation()
+            guard requestGeneration == cacheGeneration else {
+                throw CancellationError()
+            }
+            return imageURL
         }
 
         let documentReference = database
@@ -42,11 +54,18 @@ final class FirestoreCapriceMediaRepository: CapriceMediaRepository {
             }
             return imageURL
         }
-        inFlightTasks[capriceID] = task
+        let requestID = UUID()
+        inFlightTasks[capriceID] = InFlightRequest(id: requestID, task: task)
 
         do {
             let imageURL = try await task.value
-            inFlightTasks.removeValue(forKey: capriceID)
+            try Task.checkCancellation()
+            guard requestGeneration == cacheGeneration else {
+                throw CancellationError()
+            }
+            if inFlightTasks[capriceID]?.id == requestID {
+                inFlightTasks.removeValue(forKey: capriceID)
+            }
             if let imageURL {
                 cache.setObject(
                     imageURL as NSString,
@@ -56,13 +75,16 @@ final class FirestoreCapriceMediaRepository: CapriceMediaRepository {
             }
             return imageURL
         } catch {
-            inFlightTasks.removeValue(forKey: capriceID)
+            if inFlightTasks[capriceID]?.id == requestID {
+                inFlightTasks.removeValue(forKey: capriceID)
+            }
             throw error
         }
     }
 
     func clearCache() {
-        inFlightTasks.values.forEach { $0.cancel() }
+        cacheGeneration += 1
+        inFlightTasks.values.forEach { $0.task.cancel() }
         inFlightTasks.removeAll()
         cache.removeAllObjects()
     }
