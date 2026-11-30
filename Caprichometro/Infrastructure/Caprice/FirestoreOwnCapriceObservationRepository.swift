@@ -22,8 +22,7 @@ final class FirestoreOwnCapriceObservationRepository: OwnCapriceObservationRepos
                                 id: document.documentID,
                                 data: document.data(),
                                 requireValidTimestamp: true,
-                                expectedUserID: userID,
-                                requireNonEmptyQuestion: true
+                                expectedUserID: userID
                             )
                         }
                         // An empty snapshot also matters: a deleted caprice removes its ring.

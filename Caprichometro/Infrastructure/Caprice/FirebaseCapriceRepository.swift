@@ -26,7 +26,9 @@ private final class CapriceReadCache {
     private let timeToLive: TimeInterval = 30
     private var entries: [String: Entry] = [:]
     private var inFlightRequests: [String: InFlightRequest] = [:]
+    private var batchRequestUserIDs: [UUID: Set<String>] = [:]
     private var revisions: [String: Int] = [:]
+    private var sessionGeneration = 0
 
     func caprices(
         for userIDs: [String],
@@ -34,6 +36,7 @@ private final class CapriceReadCache {
     ) async throws -> [Caprice] {
         let userIDs = Array(Set(userIDs).filter { !$0.isEmpty }).sorted()
         guard !userIDs.isEmpty else { return [] }
+        let requestSessionGeneration = sessionGeneration
         let now = Date()
         removeExpiredEntries(relativeTo: now)
 
@@ -49,7 +52,15 @@ private final class CapriceReadCache {
         let startingRevisions = Dictionary(
             uniqueKeysWithValues: userIDs.map { ($0, revisions[$0, default: 0]) }
         )
+        let requestID = UUID()
+        batchRequestUserIDs[requestID] = Set(userIDs)
+        defer { batchRequestUserIDs[requestID] = nil }
+
         let caprices = try await load()
+        try Task.checkCancellation()
+        guard sessionGeneration == requestSessionGeneration else {
+            throw CancellationError()
+        }
         let capricesByUserID = Dictionary(grouping: caprices, by: \.userID)
         let cachedAt = Date()
         for userID in userIDs where revisions[userID, default: 0] == startingRevisions[userID] {
@@ -65,6 +76,7 @@ private final class CapriceReadCache {
         for userID: String,
         load: @escaping @MainActor () async throws -> [Caprice]
     ) async throws -> [Caprice] {
+        let requestSessionGeneration = sessionGeneration
         removeExpiredEntries(relativeTo: Date())
         if let entry = entries[userID] {
             let age = Date().timeIntervalSince(entry.cachedAt)
@@ -75,7 +87,12 @@ private final class CapriceReadCache {
         }
 
         if let inFlight = inFlightRequests[userID] {
-            return try await inFlight.task.value
+            let caprices = try await inFlight.task.value
+            try Task.checkCancellation()
+            guard sessionGeneration == requestSessionGeneration else {
+                throw CancellationError()
+            }
+            return caprices
         }
 
         let requestID = UUID()
@@ -90,6 +107,10 @@ private final class CapriceReadCache {
 
         do {
             let caprices = try await task.value
+            try Task.checkCancellation()
+            guard sessionGeneration == requestSessionGeneration else {
+                throw CancellationError()
+            }
             if revisions[userID, default: 0] == revision {
                 entries[userID] = Entry(caprices: caprices, cachedAt: Date())
             }
@@ -117,6 +138,23 @@ private final class CapriceReadCache {
         revisions[userID, default: 0] += 1
         inFlightRequests[userID] = nil
     }
+
+    func clear() {
+        sessionGeneration += 1
+        let batchUserIDs = batchRequestUserIDs.values.reduce(into: Set<String>()) {
+            $0.formUnion($1)
+        }
+        let affectedUserIDs = Set(entries.keys)
+            .union(inFlightRequests.keys)
+            .union(batchUserIDs)
+        for userID in affectedUserIDs {
+            revisions[userID, default: 0] += 1
+        }
+        inFlightRequests.values.forEach { $0.task.cancel() }
+        inFlightRequests.removeAll()
+        batchRequestUserIDs.removeAll()
+        entries.removeAll()
+    }
 }
 
 @MainActor
@@ -127,6 +165,10 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
     init(database: Firestore, readSource: FirestoreSource = .default) {
         self.database = database
         self.readSource = readSource
+    }
+
+    static func clearSessionCache() {
+        CapriceReadCache.shared.clear()
     }
 
     func save(_ caprice: Caprice) async throws -> String {
@@ -289,7 +331,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
             .getDocuments(source: readSource)
         try Task.checkCancellation()
 
-        let caprices = snapshot.documents.map { document in
+        let caprices = snapshot.documents.compactMap { document in
             FirestoreCapriceDecoder.decodePermissive(id: document.documentID, data: document.data())
         }
         // El límite se aplica después de ordenar, para conservar los más recientes.
