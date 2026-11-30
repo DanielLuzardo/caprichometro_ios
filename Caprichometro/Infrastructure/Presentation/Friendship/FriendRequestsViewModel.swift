@@ -14,6 +14,7 @@ import Observation
 final class FriendRequestsViewModel {
     private(set) var requests: [IncomingFriendRequest] = []
     private(set) var friends: [UserProfile] = []
+    private(set) var hasLoadedFriends = false
     private(set) var isLoading = false
     private(set) var processingRequestID: String?
     private(set) var removingFriendID: String?
@@ -66,20 +67,24 @@ final class FriendRequestsViewModel {
         errorMessage = nil
         defer { isLoading = false }
 
-        do {
-            requests = try await loadUseCase.execute(for: userID)
-        } catch {
-            let nsError = error as NSError
-            print("[FriendRequests] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
-            errorMessage = "No se pudieron cargar las solicitudes."
-        }
+        async let requestsTask = loadUseCase.execute(for: userID)
+        async let friendsTask = loadUseCase.friends(for: userID)
 
         do {
-            friends = try await loadUseCase.friends(for: userID)
+            friends = try await friendsTask
+            hasLoadedFriends = true
         } catch {
             if errorMessage == nil {
                 errorMessage = "No se pudieron cargar los amigos."
             }
+        }
+
+        do {
+            requests = try await requestsTask
+        } catch {
+            let nsError = error as NSError
+            print("[FriendRequests] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            errorMessage = "No se pudieron cargar las solicitudes."
         }
     }
 
@@ -100,6 +105,7 @@ final class FriendRequestsViewModel {
         stopObserving()
 
         observedUserID = userID
+        hasLoadedFriends = false
         isLoading = true
         errorMessage = nil
 
@@ -124,17 +130,15 @@ final class FriendRequestsViewModel {
                 for try await friendships in updates {
                     try Task.checkCancellation()
 
-                    let updatedRequests = try await loadUseCase
-                        .incomingRequests(
-                            from: friendships,
-                            for: userID
-                        )
-
-                    let updatedFriends = try await loadUseCase
-                        .friends(
-                            from: friendships,
-                            for: userID
-                        )
+                    async let requestsTask = loadUseCase.incomingRequests(
+                        from: friendships,
+                        for: userID
+                    )
+                    async let friendsTask = loadUseCase.friends(
+                        from: friendships,
+                        for: userID
+                    )
+                    let updatedFriends = try await friendsTask
 
                     try Task.checkCancellation()
 
@@ -146,8 +150,20 @@ final class FriendRequestsViewModel {
                         return
                     }
 
-                    self.requests = updatedRequests
                     self.friends = updatedFriends
+                    self.hasLoadedFriends = true
+
+                    let updatedRequests = try await requestsTask
+                    try Task.checkCancellation()
+
+                    guard
+                        self.observedUserID == userID,
+                        self.currentUserIDProvider() == userID
+                    else {
+                        return
+                    }
+
+                    self.requests = updatedRequests
                     self.isLoading = false
                     self.errorMessage = nil
                 }
@@ -183,6 +199,7 @@ final class FriendRequestsViewModel {
 
         requests = []
         friends = []
+        hasLoadedFriends = false
         isLoading = false
         errorMessage = nil
     }

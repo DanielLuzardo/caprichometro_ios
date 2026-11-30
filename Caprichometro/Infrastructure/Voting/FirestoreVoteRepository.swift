@@ -7,6 +7,14 @@ final class FirestoreVoteRepository: VoteRepository {
     private nonisolated static let transactionErrorDomain = "Caprichometro.VoteRepository"
 
     func castVote(_ vote: Vote) async throws -> Vote {
+        try await writeVote(vote, allowChange: false)
+    }
+
+    func updateVote(_ vote: Vote) async throws -> Vote {
+        try await writeVote(vote, allowChange: true)
+    }
+
+    private func writeVote(_ vote: Vote, allowChange: Bool) async throws -> Vote {
         try ensureSession(vote.voterID)
         try Task.checkCancellation()
         guard !vote.capriceID.isEmpty else { throw CastVoteError.invalidCaprice }
@@ -24,24 +32,40 @@ final class FirestoreVoteRepository: VoteRepository {
                           let authorID = data["userId"] as? String, !authorID.isEmpty,
                           let timestamp = data["timestamp"] as? Int64 else { throw CastVoteError.invalidCaprice }
                     guard authorID != vote.voterID else { throw CastVoteError.ownCaprice }
+                    let rawVisibleToUserIDs = data["visibleToUserIds"]
+                    let visibleToUserIDs = rawVisibleToUserIDs == nil
+                        ? []
+                        : (rawVisibleToUserIDs as? [String] ?? [authorID])
+                    let isNearbyDiscoverable = (data["nearbyCell"] as? String)?.isEmpty == false
+                    guard isNearbyDiscoverable
+                            || visibleToUserIDs.isEmpty
+                            || visibleToUserIDs.contains(vote.voterID) else {
+                        throw CastVoteError.capriceNotVisible
+                    }
 
                     let previousVote = try transaction.getDocument(voteReference)
                     if previousVote.exists {
                         let previousData = previousVote.data() ?? [:]
-                        _ = try Self.decodeVote(previousData, capriceID: vote.capriceID, voterID: vote.voterID)
-                        return previousData // Un reintento conserva la primera opción guardada.
+                        let existingVote = try Self.decodeVote(previousData, capriceID: vote.capriceID, voterID: vote.voterID)
+                        if !allowChange || existingVote.option == vote.option {
+                            return previousData // El reintento inicial conserva su voto; rectificar la misma opción no escribe.
+                        }
+                    } else if allowChange {
+                        throw CastVoteError.voteNotFound
                     }
 
                     let now = Int64(Date().timeIntervalSince1970 * 1_000)
                     guard timestamp <= Int64.max - 300_000, now < timestamp + 300_000 else { throw CastVoteError.pollClosed }
-                    let members = [authorID, vote.voterID].sorted()
-                    let friendship = try transaction.getDocument(
-                        database.collection("friendships").document(members.joined(separator: "_"))
-                    )
-                    let relationship = friendship.data() ?? [:]
-                    guard relationship["status"] as? String == "accepted",
-                          let memberIDs = relationship["memberIDs"] as? [String],
-                          memberIDs.sorted() == members else { throw CastVoteError.notFriends }
+                    if !isNearbyDiscoverable {
+                        let members = [authorID, vote.voterID].sorted()
+                        let friendship = try transaction.getDocument(
+                            database.collection("friendships").document(members.joined(separator: "_"))
+                        )
+                        let relationship = friendship.data() ?? [:]
+                        guard relationship["status"] as? String == "accepted",
+                              let memberIDs = relationship["memberIDs"] as? [String],
+                              memberIDs.sorted() == members else { throw CastVoteError.notFriends }
+                    }
                     for (blockerID, blockedID) in [(authorID, vote.voterID), (vote.voterID, authorID)] {
                         let block = try transaction.getDocument(
                             database.collection("userBlocks").document(blockerID)

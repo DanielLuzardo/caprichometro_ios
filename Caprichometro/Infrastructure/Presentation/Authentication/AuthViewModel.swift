@@ -20,6 +20,7 @@ final class AuthViewModel {
     private(set) var errorMessage: String?
     private(set) var invalidField: Field?
     private(set) var signOutError: String?
+    private var isRegisteringAccount = false
     private let useCases: AuthUseCases
     private let registerUserUseCase: RegisterUserUseCase
 
@@ -38,8 +39,10 @@ final class AuthViewModel {
     func startObservingSession() {
         do {
             try useCases.observeSession { [weak self] isLoggedIn in
-                self?.isLoggedIn = isLoggedIn
-                self?.isCheckingSession = false
+                guard let self else { return }
+                self.isCheckingSession = false
+                guard !self.isRegisteringAccount else { return }
+                self.isLoggedIn = isLoggedIn
             }
         } catch {
             isCheckingSession = false
@@ -118,7 +121,15 @@ final class AuthViewModel {
         let submittedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let submittedPassword = password
         isSubmitting = true
-        defer { isSubmitting = false }
+        if isRegistering {
+            isRegisteringAccount = true
+        }
+        defer {
+            isSubmitting = false
+            if isRegistering {
+                isRegisteringAccount = false
+            }
+        }
 
         do {
             if isRegistering {
@@ -127,6 +138,7 @@ final class AuthViewModel {
                     email: submittedEmail,
                     password: submittedPassword
                 )
+                isLoggedIn = true
             } else {
                 try await useCases.signIn(
                     email: submittedEmail,
@@ -135,6 +147,9 @@ final class AuthViewModel {
             }
             password = ""
         } catch {
+            if isRegistering {
+                isLoggedIn = useCases.currentUserID != nil
+            }
             errorMessage = authenticationMessage(for: error)
         }
     }
@@ -177,6 +192,8 @@ final class AuthViewModel {
             switch error {
             case .invalidUsername:
                 return "Usa de 3 a 20 letras, números o guiones bajos."
+            case .accountCleanupFailed:
+                return "No se pudo completar ni limpiar el registro. Comprueba tu conexión y, si persiste, contacta con soporte."
             }
         }
 

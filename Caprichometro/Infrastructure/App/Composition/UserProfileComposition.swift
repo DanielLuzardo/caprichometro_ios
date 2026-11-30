@@ -10,6 +10,14 @@ import FirebaseFirestore
 
 @MainActor
 enum UserProfileComposition {
+    static func makePollVotersViewModel() -> PollVotersViewModel {
+        PollVotersViewModel(
+            getUserProfileUseCase: GetUserProfileUseCase(
+                repository: FirestoreUserProfileRepository()
+            )
+        )
+    }
+
     static func makeProfileViewModel(targetUserID: String? = nil) -> ProfileViewModel {
         let repository = FirestoreUserProfileRepository()
         let auth = Auth.auth()
@@ -64,6 +72,7 @@ enum UserProfileComposition {
 
         return SearchUserViewModel(
             searchUserByUsernameUseCase: searchUseCase,
+            getCurrentUserProfileUseCase: GetUserProfileUseCase(repository: profileRepository),
             sendFriendRequestUseCase: sendRequestUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid

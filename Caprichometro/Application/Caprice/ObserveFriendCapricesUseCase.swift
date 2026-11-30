@@ -6,10 +6,10 @@ struct ObserveFriendCapricesUseCase {
         self.repository = repository
     }
 
-    func execute(
+    func observeAllUpdates(
         friendID: String,
         since timestamp: Int64
-    ) -> AsyncThrowingStream<[Caprice], Error> {
-        repository.observeNewCaprices(userID: friendID, since: timestamp)
+    ) -> AsyncThrowingStream<[FriendCapriceUpdate], Error> {
+        repository.observeFriendUpdates(userID: friendID, since: timestamp)
     }
 }

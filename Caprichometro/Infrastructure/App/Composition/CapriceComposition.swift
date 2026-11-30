@@ -10,6 +10,24 @@ import FirebaseFirestore
 
 @MainActor
 enum CapriceComposition {
+    private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
+    private static let deviceLocationRepository = CoreLocationLocationRepository()
+
+    static func makeCapriceMediaStore() -> CapriceMediaStore {
+        CapriceMediaStore(
+            getMediaUseCase: GetCapriceMediaUseCase(
+                repository: FirestoreCapriceMediaRepository(database: Firestore.firestore())
+            )
+        )
+    }
+
+    static func makeApproximatePlaceNameViewModel() -> ApproximatePlaceNameViewModel {
+        ApproximatePlaceNameViewModel(
+            useCase: GetApproximatePlaceNameUseCase(repository: approximatePlaceNameRepository),
+            locationRepository: deviceLocationRepository
+        )
+    }
+
     static func makeActivePollViewModel(caprice: Caprice) -> ActivePollViewModel {
         let repository = FirestoreVoteRepository()
         return ActivePollViewModel(
@@ -17,6 +35,22 @@ enum CapriceComposition {
             repository: repository,
             castVoteUseCase: CastVoteUseCase(repository: repository),
             observeVotesUseCase: ObserveVotesUseCase(repository: repository),
+            getCapriceDetailsUseCase: GetCapriceDetailsUseCase(
+                repository: FirestoreCapriceDetailsRepository(database: Firestore.firestore())
+            ),
+            confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase(
+                repository: FirestoreCapriceRepository(database: Firestore.firestore())
+            ),
+            currentUserIDProvider: { Auth.auth().currentUser?.uid }
+        )
+    }
+
+    static func makeOwnActiveCapriceViewModel() -> OwnActiveCapriceViewModel {
+        OwnActiveCapriceViewModel(
+            observeUseCase: ObserveOwnActiveCapriceUseCase(
+                repository: FirestoreOwnCapriceObservationRepository(database: Firestore.firestore())
+            ),
+            getProfileUseCase: GetUserProfileUseCase(repository: FirestoreUserProfileRepository()),
             currentUserIDProvider: { Auth.auth().currentUser?.uid }
         )
     }
@@ -47,6 +81,7 @@ enum CapriceComposition {
             saveCapriceUseCase: useCase,
             uploadCapriceImageUseCase: uploadImageUseCase,
             scheduleNotificationsUseCase: scheduleNotificationsUseCase,
+            locationRepository: deviceLocationRepository,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }
@@ -92,29 +127,71 @@ enum CapriceComposition {
         let auth = Auth.auth()
         let database = Firestore.firestore()
 
-        let capriceRepository = FirestoreCapriceRepository(
-            database: database
-        )
-
         let getCapricesUseCase = GetCapricesUseCase(
-            repository: capriceRepository
+            repository: FirestoreCapriceRepository(
+                database: database,
+                readSource: .server
+            )
+        )
+        let cachedGetCapricesUseCase = GetCapricesUseCase(
+            repository: FirestoreCapriceRepository(
+                database: database,
+                readSource: .cache
+            )
         )
 
+        let locationRepository = deviceLocationRepository
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
             friendshipRepository: FirestoreFriendshipRepository(),
-            userProfileRepository: FirestoreUserProfileRepository()
+            userProfileRepository: profileRepository
         )
 
         let getFriendsCapricesUseCase = GetFriendsCapricesUseCase(
             loadFriendsUseCase: loadFriendsUseCase,
-            getCapricesUseCase: getCapricesUseCase
+            getCapricesUseCase: getCapricesUseCase,
+            cachedGetCapricesUseCase: cachedGetCapricesUseCase
         )
 
         return CapriceFeedViewModel(
             getFriendsCapricesUseCase: getFriendsCapricesUseCase,
+            locationRepository: locationRepository,
+            userProfileRepository: profileRepository,
             currentUserIDProvider: {
                 auth.currentUser?.uid
             }
         )
+    }
+
+    static func makeFeedPollResultViewModel() -> FeedPollResultViewModel {
+        let auth = Auth.auth()
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+        let useCase = GetFeedPollResultUseCase(
+            voteRepository: FirestoreVoteRepository(),
+            userProfileRepository: profileRepository
+        )
+        return FeedPollResultViewModel(getFeedPollResultUseCase: useCase)
+    }
+
+    static func makeNearbyFeedViewModel() -> NearbyCapriceFeedViewModel {
+        let auth = Auth.auth()
+        let database = Firestore.firestore()
+        let profileRepository = CachedUserProfileRepository(
+            repository: FirestoreUserProfileRepository(),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+        let useCase = GetNearbyCapricesUseCase(
+            capriceRepository: FirestoreNearbyCapriceRepository(database: database),
+            userProfileRepository: profileRepository,
+            locationRepository: deviceLocationRepository,
+            friendshipRepository: FirestoreFriendshipRepository()
+        )
+        return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
     }
 }

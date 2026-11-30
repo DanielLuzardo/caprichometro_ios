@@ -1,7 +1,12 @@
+enum FriendCapriceUpdate: Sendable {
+    case newCaprice(Caprice)
+    case finalDecision(Caprice)
+}
+
 @MainActor
 protocol CapriceObservationRepository: AnyObject {
-    func observeNewCaprices(
+    func observeFriendUpdates(
         userID: String,
         since timestamp: Int64
-    ) -> AsyncThrowingStream<[Caprice], Error>
+    ) -> AsyncThrowingStream<[FriendCapriceUpdate], Error>
 }

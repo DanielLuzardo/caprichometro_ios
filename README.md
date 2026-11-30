@@ -4,6 +4,14 @@
 
 ## ✨ Últimas funciones implementadas
 
+- Borrado de la biografía dejando el campo vacío y pulsando Guardar; se persiste `bio: ""` y se actualiza el perfil tras confirmar la escritura.
+
+- Cabecera de Inicio con foto de perfil real y título Caprichómetro centrado. Un contorno lima indica tu capricho más reciente aún abierto; al pulsar lo recupera y abre, y al terminar los cinco minutos desaparece. Sin capricho activo, el avatar abre tu perfil. La escucha se recupera al volver a la app.
+
+- Creación con Chain of Responsibility y `Caprice.Builder`, siguiendo los patrones de Android. La pantalla y el guardado reutilizan las reglas de dominio: pregunta de seis caracteres, respuestas no vacías y diferentes. El Builder conserva foto, fecha original e ID devuelto por Firestore; 15 tests nuevos verifican estos recorridos.
+
+- Carga optimizada como Android: consulta simple por `userId` y orden local, hasta cuatro consultas de caprichos concurrentes, caché de perfiles del feed durante 60 segundos y reutilización al volver a Inicio. El refresco manual vuelve a consultar y los cambios de cuenta/amigos invalidan el feed.
+
 - Tests permanentes de votación dentro de `CaprichometroTests`: 18 de casos de uso/cálculo y 15 del ViewModel. Cubren los siete escenarios de Android y las regresiones de estados, escucha y veredictos cerrados de iOS; usan datos en memoria y un reloj fijo.
 
 - Visor de fotos a pantalla completa desde el feed, votación y resultados: pellizco de 1× a 4,5×, arrastre, doble toque para ampliar a 2,5× o restablecer, botón de cierre y diseño oscuro como Android.
@@ -18,39 +26,11 @@
 
 - Voto real desde las dos opciones del capricho: un documento por UID, recuperación al reabrir, opción marcada, progreso y error/reintento. Valida autor, amistad, bloqueos y plazo; conserva un voto previo mediante transacción. Los resultados finales y los distintivos de veredicto en recuerdos ya están conectados.
 
-- Pestaña Estadísticas del perfil con diseño Android: gráfico de dona, categorías reales y lectura de votos de dudas cerradas. Disponible también en perfiles de amigos, con carga, error y reintento; la cabecera carga «Hice caso» al entrar al perfil.
-- Pestañas Inicio, Crear y Perfil, conservando el acceso a amigos y su contador de solicitudes.
-- Eliminación de cuenta desde Perfil > Ajustes > Privacidad, con confirmación, reautenticación por contraseña o Google, progreso y errores. Borra caprichos propios con todos sus votos, bloqueos salientes, amistades, perfil, reserva del username y cuenta de Auth.
-- Biografía persistida en `users/{uid}.bio`, editable desde «Editar perfil» o el `+`. Guardado con progreso y reintento; visible al consultar perfiles propios y de amigos. Los usuarios antiguos sin `bio` siguen funcionando.
-- Perfil propio con avatar de inicial, `@username` real de Firestore, carga, reintento y actualización manual. El engranaje abre la hoja de ajustes con el diseño Android: Editar perfil, Amigos, Notificaciones, Privacidad y Cerrar sesión.
-- Perfiles de amigos desde su fila, «Ver perfil» en el menú o su `@nickname` en el feed y dentro del detalle del capricho. El modo visitante conserva el diseño Android, carga sus recuerdos y muestra flecha de vuelta; oculta el engranaje, el `+` y la hoja de datos privados.
-- Tres puntos en el perfil de un amigo con hoja oscura, «Eliminar amigo» y «Bloquear usuario», confirmación, progreso y error. Reutiliza las acciones y la instancia compartida de amistades y vuelve atrás tras el éxito.
-- Recuerdos propios en una cuadrícula de tres columnas, con los últimos 50 caprichos, foto opcional y distintivo de actividad o veredicto. Pulsar una tarjeta abre su detalle con el plazo original.
-- Feed con hasta 20 caprichos recientes de amigos aceptados y no bloqueados, identificados por su `@username`, con foto opcional, reintento y actualización manual.
-- Las tarjetas del feed abren el detalle de cada capricho, con su autor y la cuenta atrás o el estado cerrado.
-- Antigüedad de publicación y tiempo restante («Quedan 3 min») o tiempo desde el cierre («Cerró hace 2 min»), actualizados cada minuto sin recargar Firestore. El detalle muestra la fecha y hora de cierre.
-- Avisos locales al detectar caprichos nuevos de amigos mientras la app está abierta. Al volver, recupera solo el último capricho no notificado de cada amigo, aunque ya haya cerrado. Recuerda los avisos por cuenta en el teléfono para no repetirlos; no son notificaciones push.
-- Preguntas de al menos seis caracteres y opciones diferentes, ignorando mayúsculas y espacios exteriores al compararlas.
-- Foto opcional desde la cámara o la fototeca, miniatura con opción de quitarla y visualización en el feed y el poll. Se comprime a WebP (máximo 800 px, calidad 75 %) y se guarda en Base64 como en Android.
-- Pantalla de votación activa tras guardar, con cuenta atrás de cinco minutos desde la publicación y transición al veredicto tras el cierre.
-- Notificaciones locales de publicación y cierre en el dispositivo del autor, con permiso y presentación también con la app abierta. Los errores de avisos se gestionan por separado del guardado.
-- Pulsar un aviso propio o de un amigo abre ese capricho por su ID, incluso si ya cerró o la app estaba cerrada. La apertura espera a que la sesión esté preparada.
-- Registro e inicio de sesión con Firebase Authentication mediante correo y contraseña, además de acceso con Google.
-- Registro con nombre de usuario único (`@usuario`). La disponibilidad se comprueba y se guarda junto al perfil en Firestore.
-- Búsqueda de usuarios por nombre de usuario y envío de solicitudes de amistad.
-- Pantalla de amigos organizada en este orden: buscador, solicitudes pendientes y lista completa de amistades aceptadas.
-- Solicitudes y amigos actualizados en tiempo real durante la sesión, con una instancia compartida del ViewModel y cancelación de la escucha al cerrar sesión.
-- Contador rojo de solicitudes pendientes en el icono de amigos. Se actualiza con la misma lista y se oculta cuando no hay solicitudes.
-- Las solicitudes se pueden aceptar o rechazar. Rechazar guarda `declined` y permite enviar una nueva solicitud después.
-- Eliminar un amigo borra el documento de la amistad; ambos usuarios pueden volver a solicitar amistad.
-- Bloquear desde el menú de un amigo registra el bloqueo y elimina la amistad. iOS comprueba ambos sentidos para ocultar relaciones bloqueadas e impedir enviar o responder solicitudes. Perfil > Ajustes > Privacidad lista los bloqueados y permite desbloquearlos. Solo borra el bloqueo propio, sin restaurar la amistad ni borrar el bloqueo inverso.
-- Creación de caprichos con tipo, pregunta y dos opciones, asociados al usuario autenticado y guardados en Firestore.
-
 ## 📱 Estado actual de iOS
 
 La aplicación iOS permite autenticarse, registrar perfiles con nombres de usuario, gestionar amistades, publicar caprichos y leer los de amigos en Inicio. Después del guardado abre la cuenta atrás y programa avisos locales de publicación y cierre.
 
-El feed se consulta al cargar o actualizar. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; al cerrar muestra el veredicto. Sigue pendiente recuperar automáticamente la pantalla activa al reiniciar sin pulsar un aviso. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos abren el capricho concreto, directamente en resultados si ya ha cerrado.
+El feed se consulta al cargar por primera vez, actualizar manualmente o cambiar los amigos/cuenta. Volver a Inicio reutiliza la última carga correcta, incluso si estaba vacía. Una escucha independiente detecta publicaciones nuevas de amigos para mostrar avisos mientras la app está abierta; no actualiza automáticamente el feed. Las opciones permiten guardar el voto y recuperar el propio al reabrir. El detalle escucha votos y muestra barras en tiempo real; al cerrar muestra el veredicto. Sigue pendiente recuperar automáticamente la pantalla activa al reiniciar sin pulsar un aviso. El perfil propio básico ya está disponible en su tercera pestaña. Los avisos abren el capricho concreto, directamente en resultados si ya ha cerrado.
 
 ## 🏗 Arquitectura y estructura del proyecto
 
@@ -68,7 +48,8 @@ Caprichometro/
 │   ├── Friendship/
 │   │   └── LoadIncomingFriendRequestsUseCase.swift
 │   ├── Notification/
-│   └── UserProfile/
+│   ├── UserProfile/
+│   └── Validation/
 ├── Application/
 │   ├── Authentication/
 │   ├── Caprice/
@@ -92,6 +73,7 @@ Caprichometro/
 - `AuthRepository`, `CapriceRepository`, `UserProfileRepository`, `FriendshipRepository`, `ImageStorageRepository` y `CapriceNotificationRepository` definen los puertos que necesita la aplicación.
 - `CapriceFeedItem` une un capricho con el perfil de su autor. `Caprice` calcula `expirationTimestamp` a partir de su fecha de publicación.
 - `UsernameRules` normaliza y valida los nombres de usuario.
+- `Domain/Validation` contiene `Validator`, `BaseValidator`, `CapriceDraft`, los errores y la cadena de validadores de creación. `Caprice.Builder` utiliza esa misma cadena antes de entregar un modelo nuevo.
 
 ### Aplicación (`Application`)
 
@@ -138,11 +120,21 @@ Caprichometro/
 ### Creación de caprichos
 
 1. `CreateCapriceView` recoge el tipo, la pregunta y las dos opciones.
-2. `CreateCapriceViewModel` exige una pregunta de al menos seis caracteres tras recortar espacios, dos opciones no vacías y diferentes y una sesión activa.
-3. `SaveCapriceUseCase` construye el modelo con la fecha de publicación en milisegundos.
+2. `CreateCapriceViewModel.canSave` consulta la cadena de dominio: pregunta no vacía, al menos seis caracteres, opciones no vacías y diferentes. La sesión y el progreso de foto/guardado siguen controlados en el ViewModel.
+3. `SaveCapriceUseCase` reúne los campos mediante `Caprice.Builder`; `build()` normaliza, valida y construye el modelo con la fecha de publicación en milisegundos.
 4. `FirestoreCapriceRepository` guarda el documento y devuelve su ID automático.
-5. El caso de uso devuelve el capricho completo. El ViewModel lo asigna a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
+5. El caso de uso añade ese ID mediante el mismo Builder, conservando fecha y foto. El ViewModel asigna el modelo a `createdCaprice`, limpia el formulario y abre `ActivePollView`.
 6. La pantalla recalcula cada segundo el tiempo hasta `timestamp + 300_000`; al vencer desactiva el voto, muestra el cierre unos 1,2 segundos y pasa al veredicto. No reinicia el plazo al volver a abrir.
+
+### Chain of Responsibility y Builder
+
+**La cadena** divide las validaciones en objetos pequeños enlazados: `NotBlankQuestionValidator` → `MinQuestionLengthValidator` → `NotBlankOptionsValidator` → `DifferentOptionsValidator`. Cada uno comprueba su regla y llama al siguiente solo si pasa. Un error detiene el recorrido y devuelve un `CapriceValidationError` concreto. `CapriceDraft` recorta espacios exteriores y centraliza la comparación de opciones sin distinguir mayúsculas; no se persiste.
+
+**El Builder** reúne los datos con `setUserID`, `setType`, `setQuestion`, `setOptions`, `setImageURL` y `setTimestamp`/`setID` cuando correspondan. Cada setter devuelve el mismo Builder para encadenar llamadas. `build()` ejecuta la cadena y entrega un `Caprice` inmutable. Al añadir el ID del documento no cambia el plazo de cinco minutos ni modifica el valor previamente construido.
+
+`CreateCapriceViewModel` usa la cadena para habilitar Guardar y conserva el aviso independiente de respuestas iguales. `SaveCapriceUseCase` usa el Builder, por lo que una llamada directa también rechaza una pregunta corta u opciones inválidas antes de escribir. Mantiene su firma pública. El inicializador de `Caprice` sigue disponible para lecturas y datos existentes; el ID previo al guardado sigue vacío y Firestore genera el definitivo. No se añaden reglas de negocio, campos ni cambios visuales.
+
+Tests permanentes: `CapriceValidatorsTests` (8), `CapriceBuilderTests` (4) y tres nuevos en `SaveCapriceUseCaseTests` (ahora 4). Cubren orden y corte de la cadena, umbral de seis caracteres, normalización, errores, metadata, ID/fecha/foto y ausencia de escritura con entradas inválidas.
 
 ### Guardar un voto — primer paso de votación
 
@@ -240,12 +232,12 @@ Estadísticas solo lee votos existentes, emitidos desde Android o iOS. Su flujo 
 ### Biografía en Firestore
 
 1. `UserProfile.bio` es un `String` con valor inicial vacío. Los lectores por UID y username usan `bio` si es una cadena; si falta o tiene otro tipo, usan `""` sin invalidar el perfil antiguo. Los perfiles con bio la muestran al abrir o refrescar, propios y de amigos.
-2. `ProfileBiographyEditor` conserva el diseño y el borrador separado. Cancelar descarta cambios; Guardar espera el resultado asíncrono, muestra progreso y mantiene el texto si falla. Un borrador en blanco conserva el comportamiento anterior: no sustituye la biografía existente.
-3. `ProfileViewModel.saveBiography` obtiene el UID de sesión, permite editar solo el perfil propio y llama a `UpdateUserBiographyUseCase`. El caso de uso valida UID y texto no vacío y delega en el puerto `UserProfileRepository.updateBiography`.
+2. `ProfileBiographyEditor` conserva el diseño y el borrador separado. Cancelar descarta cambios; Guardar espera el resultado asíncrono, muestra progreso y mantiene el texto si falla. Dejar el campo vacío y pulsar Guardar borra la biografía mediante el mismo flujo; Cancelar sigue descartando cambios.
+3. `ProfileViewModel.saveBiography` obtiene el UID de sesión, permite editar solo el perfil propio y llama a `UpdateUserBiographyUseCase`. El caso de uso valida el UID y admite también una cadena vacía; delega en el puerto `UserProfileRepository.updateBiography`.
 4. `FirestoreUserProfileRepository` comprueba el UID y llama a `updateData(["bio": biography])` sobre `users/{uid}`. No cambia username, fecha de alta ni reservas, y no recrea un perfil eliminado. El modelo visible se actualiza después de confirmarse la operación.
 5. Se ignoran respuestas canceladas o de otra cuenta y lecturas antiguas que pudieran sobrescribir una bio recién guardada. La edición mantiene progreso/error separados de las cargas de perfil y recuerdos.
 
-El campo es opcional; no hay migración de usuarios ni escrituras de texto de ejemplo. La lectura es puntual al abrir/actualizar, sin escucha nueva de perfiles. Android aún mantiene su bio solo en memoria y deberá incorporar `bio` siguiendo el contrato compartido; no se ha modificado su código. El esquema y la compatibilidad están en `architecture/firebase-data-contract.md` del repo docs.
+El campo es opcional; no hay migración de usuarios ni escrituras de texto de ejemplo. La lectura es puntual al abrir/actualizar, sin escucha nueva de perfiles. Android ya persiste el mismo campo y también permite vaciarlo. Android recorta espacios exteriores; iOS conserva el texto introducido. El esquema y la compatibilidad están en `architecture/firebase-data-contract.md` del repo docs.
 
 ### Ajustes y desbloqueo
 
@@ -289,6 +281,20 @@ La tarea de la vista reutiliza `FriendRequestsViewModel.removeFriend` o `blockUs
 5. Las consultas son puntuales. La antigüedad se recalcula cada 60 segundos como «Ahora», minutos, horas o días; no vuelve a consultar Firestore.
 
 Las tarjetas reutilizan `CapriceImageView` para mostrar fotos Base64 o HTTPS debajo de la pregunta y antes de las opciones. La imagen tiene su propio botón para abrir el visor con zoom; pregunta y opciones conservan la apertura del poll. Se utiliza `imageURL` de los caprichos ya consultados; no se añade una consulta a Firestore por foto. Un error de imagen se muestra dentro de su tarjeta.
+
+### Optimización de las lecturas de caprichos
+
+`FirestoreCapriceRepository.getCaprices` consulta solo `userId`, decodifica los resultados, ordena por `timestamp` descendente y después aplica el límite. Como Android `develop` `2b5dc13`, esa lectura puntual no necesita el índice compuesto de usuario/fecha. Devuelve los más recientes para feed, Recuerdos y recuperación del último aviso; las escuchas de avisos mantienen su consulta anterior.
+
+**Coste del enfoque:** se leen todos los documentos del propietario antes de recortar a 20, 50 o 1. No reduce las lecturas de esa consulta; con historiales grandes habrá que valorar una consulta indexada/paginada. No se ha medido una mejora de tiempo contra Firebase real.
+
+`GetFriendsCapricesUseCase` combina las consultas con `withThrowingTaskGroup`, hasta cuatro en vuelo. Al terminar una inicia la siguiente; después ordena todos los resultados y conserva los 20 más recientes. Las cancelaciones se propagan y los errores continúan mostrándose, sin convertir un fallo de permisos/red en un feed vacío. Los modelos inmutables `Caprice`, `UserProfile` y `CapriceFeedItem` son `Sendable`.
+
+`CachedUserProfileRepository` envuelve el repositorio Firestore solo en la composición del feed: guarda perfiles por UID en memoria durante 60 segundos y descarta la caché al cambiar de cuenta. No guarda perfiles ausentes ni fallos. Las escrituras delegadas actualizan o invalidan la entrada; una respuesta antigua no rellena la caché después de una invalidación. Las comprobaciones de amistad/bloqueo siguen consultando su repositorio.
+
+`CapriceFeedViewModel.loadIfNeeded` conserva la última carga correcta por cuenta y lista de amigos; `load` fuerza un refresco. La tarea de `CapriceFeedView` depende de esas identidades. Un cambio de amistades elimina las tarjetas anteriores antes de consultar; una carga fallida/cancelada puede reintentarse. No se cambia el diseño de la pantalla ni se añade una escucha de caprichos al feed. La recuperación de avisos ya consultaba amigos concurrentemente y se conserva.
+
+Se añaden 19 tests permanentes: `GetFriendsCapricesUseCaseTests` (5), `CapriceFeedViewModelTests` (7) y `CachedUserProfileRepositoryTests` (7), con dobles en `CapriceLoadingTestDoubles.swift`.
 
 ### Notificaciones locales
 
@@ -354,6 +360,12 @@ Los tres archivos pertenecen a `CaprichometroTests` por la carpeta sincronizada 
 
 ## Verificación de los últimos cambios
 
+- El 8 de noviembre de 2026 compiló el borrado de biografía en `develop` con SDK 27.2 para iOS Simulator arm64, sin simulador/Canvas. Pasaron 30 comprobaciones de biografía con repositorios ficticios, adaptando las existentes para permitir vacío y comprobar el perfil tras borrar y reabrir. Incluyen metadatos, fallos/reintento, permisos de edición, cancelación y sesión. No se ejecutaron suites XCTest ni se escribió en Firebase real. Pendiente comprobar Guardar vacío/Cancelar y la reapertura en iPhone.
+
+- El 10 de noviembre de 2026 se incorporaron Chain of Responsibility y Builder, sobre `8cade8b`, contrastados con Android `develop` `2b5dc13`. El esquema `Caprichometro` y el target real de tests compilan con `build-for-testing`, SDK 27.2, arm64 y destino genérico iOS Simulator, sin firma ni arranque de simulador/Canvas. Los mismos fuentes puros y tests ejecutados en un runner SwiftPM temporal macOS superan **84 XCTest, 0 fallos** (15 nuevos y 69 anteriores), más el ejemplo inicial de Swift Testing. La integración del formulario se compiló y revisó; no se ejecutó la interfaz ni se accedió a Firebase real.
+
+- El 10 de noviembre de 2026 compiló la optimización con `build-for-testing`, esquema `Caprichometro`, SDK 27.2, arm64 y destino genérico iOS Simulator, sin firma ni arranque de simulador/Canvas. Los mismos fuentes de producción/test se ejecutaron en un runner SwiftPM temporal para macOS: **69 XCTest superados, 0 fallos** (19 nuevos y 50 anteriores), más el ejemplo inicial de Swift Testing. Las pruebas verifican concurrencia máxima, orden/límite global, cancelación, errores, caché, cambios de sesión/amigos y refresco. La consulta real del SDK se revisó en código; no se accedió a Firebase ni se midió latencia real.
+
 - El 10 de noviembre de 2026 se añadieron 33 tests permanentes de votación. `build-for-testing` del esquema `Caprichometro` compiló el target real `CaprichometroTests` para iOS Simulator arm64, SDK 27.2. Un runner temporal SwiftPM en macOS ejecutó sin modificar los mismos archivos de tests y el código puro de dominio/aplicación más los ViewModels: **50 XCTest superados, 0 fallos** (33 nuevos y 17 existentes). El ejemplo inicial de Swift Testing también pasó. No se arrancó simulador/Canvas ni se accedió a Firebase. El runner queda fuera del repo; los tests sí se versionan dentro del proyecto.
 
 - El 10 de noviembre de 2026 compiló el acceso al visor desde el feed con SDK 27.2 para iOS Simulator arm64. Se revisaron las tres rutas independientes (perfil, foto y capricho), los botones hermanos y el presentador único fuera de las filas. Se reutiliza el visor existente y no cambian consultas, campos o dependencias. No se abrió simulador/Canvas ni se ejecutaron interacciones, suites XCTest o Firebase real.
@@ -369,35 +381,6 @@ Los tres archivos pertenecen a `CaprichometroTests` por la carpeta sincronizada 
 - El 8 de noviembre de 2026 compiló la escucha de votos con SDK 27.2 para iOS Simulator arm64, sin abrir simulador ni Canvas. Un ejecutable temporal superó 39 comprobaciones con flujos y repositorios ficticios: porcentajes, visibilidad por rol/voto/cierre, snapshots sucesivos, voto desde otro dispositivo, errores/reintento, cancelación, listener único, segundo plano, cambios de cuenta y confirmaciones concurrentes. Se mantienen las 40 de guardado y las 42 de Estadísticas. No se ejecutaron suites XCTest ni se consultó Firebase real; permisos, snapshots del SDK, animaciones y actualización entre iOS/Android quedan pendientes de prueba en iPhone con dos cuentas/dispositivos.
 
 - El 8 de noviembre de 2026 compiló el guardado de votos con SDK 27.2 para iOS Simulator arm64, sin simulador ni Canvas. Un ejecutable temporal superó 40 comprobaciones con repositorios ficticios sobre validaciones, UID, recuperación, confirmación de guardado, error/reintento, duplicados, voto de otro dispositivo, plazo, cancelación y cambios de cuenta. Otro ejecutable mantuvo las 42 comprobaciones de Estadísticas tras ampliar el puerto. No se ejecutaron suites XCTest ni se escribieron datos reales en Firebase. Transacción, permisos, concurrencia real y prueba completa iOS/Android quedan pendientes con cuentas de prueba en iPhone.
-
-- El 8 de noviembre de 2026 compiló la carga automática de «Hice caso» con SDK 27.2 para iOS Simulator arm64, sin simulador ni Canvas. Un ejecutable temporal superó 42 comprobaciones con repositorios ficticios, incluidas carga inicial, cabecera disponible sin abrir Estadísticas, votos/no votos, ausencia de dudas cerradas, reutilización de consultas en marcha, caché/refresco, errores, perfil visitante, cancelación y cambios de sesión. No hubo acceso a Firebase real ni ejecución de suites XCTest. Queda comprobar en iPhone la cabecera al entrar y la lectura real de votos existentes.
-
-- El 8 de noviembre de 2026 compiló el menú del perfil visitante con SDK 27.2 para iOS Simulator arm64, sin abrir simulador ni Canvas. Un ejecutable temporal superó 41 comprobaciones con repositorios ficticios: UID seleccionado, éxito/error/reintento, conservación de otros amigos, progreso, exclusión de operaciones simultáneas, cancelación y cambio de sesión, sin crear escuchas ni acceder a Firebase real. No se ejecutaron suites XCTest. Queda probar en iPhone la hoja, cancelar/confirmar, la navegación desde Amigos/feed/detalle y las operaciones reales de eliminar y bloquear.
-
-- El 7 de noviembre de 2026 compiló Estadísticas para iOS Simulator arm64 con SDK 27.2, sin simulador ni Canvas. Treinta y dos comprobaciones temporales con repositorios ficticios verificaron categorías, cierre exacto, exclusión de activas, mayorías/empates/sin votos, porcentaje, errores, caché/reintento, modo visitante, sesión, cancelación y respuestas antiguas. No se ejecutaron suites XCTest ni se consultó Firebase real. Diseño, pestañas, resultados de votos Android y reintento real pendientes de prueba manual en iPhone.
-- El 7 de noviembre de 2026 compiló la persistencia de biografía para iOS Simulator arm64 con SDK 27.2, sin Canvas ni simulador. Veintisiete comprobaciones temporales con repositorios ficticios verificaron valores antiguos, guardado, conservación de metadatos, lectura desde un ViewModel nuevo/de amigo, errores/reintento, duplicados, sesión, cancelación y lecturas antiguas. No hubo escrituras en Firebase real ni ejecución de suites XCTest. Guardar, cerrar/reabrir y consultar desde otra cuenta real quedan pendientes de comprobación manual en iPhone.
-- El 7 de noviembre de 2026 compiló la edición local de biografía con SDK 27.2 para iOS Simulator arm64. Se revisaron el borrador, los dos accesos, la edición solo del perfil propio y la ausencia de cambios de persistencia. No se arrancaron simuladores o Canvas ni se añadieron o ejecutaron pruebas. La presentación del diálogo y Guardar/Cancelar quedan pendientes de comprobación en iPhone.
-- El 7 de noviembre de 2026 compiló la ampliación del borrado de cuenta con SDK 27.2 para iOS Simulator arm64, sin arrancar simulador ni Canvas. Un ejecutable temporal superó 76 comprobaciones de ajustes y borrado con repositorios ficticios, incluidas las nuevas etapas, errores que impiden borrar Auth, reintento y cambios de sesión. No se ejecutaron suites XCTest ni se borraron datos reales. Queda comprobar en iPhone la limpieza en Firebase con una cuenta de prueba; las comprobaciones locales no prueban permisos, lotes ni concurrencia reales del servidor.
-- El 7 de noviembre de 2026 compiló la eliminación de cuenta para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Un ejecutable temporal verificó 60 casos de lógica: las 31 comprobaciones anteriores de ajustes/desbloqueo y 29 de borrado (orden, UID, errores, cancelación de Google, reintento tras borrado parcial, progreso, duplicados y cambios de cuenta). Repositorios ficticios, sin borrar cuentas reales ni ejecutar suites XCTest. Quedan pendientes en iPhone el diálogo, la reautenticación real por contraseña/Google y la limpieza completa en Firebase con una cuenta de prueba.
-- El 7 de noviembre de 2026 compilaron los ajustes y el desbloqueo para iOS Simulator arm64 con SDK 27.2. Treinta y una comprobaciones temporales con repositorios ficticios verificaron lectura por UID, orden y datos incompletos, errores, desbloqueo dirigido, bloqueo inverso, ausencia de escrituras de amistad, cancelación, respuestas antiguas y cambio de sesión. No se accedió a Firebase real ni se ejecutaron suites XCTest. Quedan por comprobar en iPhone el diseño, Amigos desde ajustes, el enlace a notificaciones, cerrar sesión y el desbloqueo real.
-- El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname dentro de ActivePollView para iOS Simulator arm64 con SDK 27.2. El botón usa caprice.userID, requiere que el autor siga en la lista compartida de amigos y reutiliza FriendProfileView. ContentView inyecta esa misma instancia de amistades en la hoja de notificaciones; no crea otra escucha. No se abrieron previews, no se accedió a Firebase real ni se añadieron pruebas nuevas. La ida/vuelta capricho–perfil y la apertura desde notificaciones quedan pendientes de comprobación manual en iPhone.
-- El 7 de noviembre de 2026 compiló el acceso al perfil desde el nickname del feed para iOS Simulator arm64 con SDK 27.2. Nickname y contenido son botones hermanos, con rutas independientes; no hay un botón de perfil dentro de un enlace que abra el capricho. No se abrieron previews ni se accedió a Firebase real; no se añadieron pruebas nuevas. Queda comprobar en iPhone que el nickname abre el perfil, el resto de la publicación abre el capricho y ambos regresan al feed.
-- El 7 de noviembre de 2026 compiló el modo visitante para iOS Simulator arm64 con SDK 27.2, sin arrancar simulador ni Canvas. Veintiséis comprobaciones temporales con repositorios ficticios incluyeron las diecinueve del perfil/recuerdos y siete del visitante: UID consultado/límite, modo propio explícito, destino vacío, ausencia de sesión, respuesta de una sesión anterior, cancelación e independencia del perfil propio. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. Siguen pendientes en iPhone la apertura desde fila/menú, la ocultación de ajustes, la ida/vuelta por recuerdos y la retirada del perfil al desaparecer la amistad.
-- El 7 de noviembre de 2026 compiló el ajuste visual del perfil para iOS Simulator arm64 con SDK 27.2. Se contrastaron colores, medidas y composición con ProfileScreen.kt de Android 2cf1948. La revisión visual en dispositivo queda a cargo del usuario; no se completó la preview del Canvas. Este ajuste solo modifica vistas y estilos locales de perfil; conserva la carga y la navegación existentes.
-- El 7 de noviembre de 2026 compiló la cuadrícula de recuerdos para iOS Simulator arm64 con SDK 27.2. Diecinueve comprobaciones temporales con repositorios ficticios incluyeron las nueve del perfil inicial y diez sobre recuerdos: UID/límite 50, conservación de datos y foto, lista vacía, errores independientes, reintento, conservación tras un refresco fallido, carga concurrente, cancelación, respuestas antiguas y cambio/cierre de sesión. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La presentación de la cuadrícula con fotos, la navegación y el refresco visual siguen pendientes de comprobación manual en la app.
-- El 7 de noviembre de 2026 compiló el perfil propio básico para iOS Simulator arm64 con SDK 27.2, sin firma ni arranque de simulador. Nueve comprobaciones temporales fuera del repo, con repositorio ficticio, verificaron UID y datos, UID vacío sin consulta, perfil ausente, error de consulta, reintento, ausencia de sesión, cancelación, respuestas fuera de orden y cambio de cuenta. No se accedió a Firebase real ni se añadieron o ejecutaron suites XCTest. La pestaña, la hoja de cuenta y el refresco visual siguen pendientes de comprobación manual.
-- El 4 de noviembre de 2026 compiló la apertura de caprichos desde notificaciones propias y de amigos para iOS Simulator arm64 con SDK 27.2. Catorce comprobaciones temporales verificaron la petición conservada antes de preparar la sesión, carga por ID, autor, foto, caprichos cerrados, avisos antiguos, cuentas distintas, borrados, bloqueos, red, reintento y cancelación de cargas. Usaron repositorios ficticios, sin Firebase real, y no sustituyen la comprobación de una pulsación nativa ni del arranque desde cerrado en dispositivo. No se añadieron ni ejecutaron suites XCTest.
-- El 4 de noviembre de 2026 compiló la recuperación del último aviso pendiente por amigo y el historial por cuenta para iOS Simulator arm64 con SDK 27.2. Trece comprobaciones temporales verificaron 400 publicaciones pendientes reducidas a una por amigo, publicaciones cerradas, duplicados, cambios de cuenta, permisos, errores y cancelación. La persistencia de `UserDefaults` se comprobó leyendo las preferencias de prueba desde otro proceso; las preferencias se eliminaron al terminar. No se accedió a Firebase real ni se probaron banners nativos. Sigue pendiente comprobar el recorrido entre dos cuentas reales; no se añadieron ni ejecutaron suites XCTest.
-- El 4 de noviembre de 2026 compiló la escucha de caprichos de amigos y la visualización del tiempo restante/cierre para iOS Simulator arm64 con SDK 27.2. Diez comprobaciones temporales fuera del repositorio verificaron publicaciones antiguas, duplicados, vencimiento, permisos, errores aislados, cambios de amigos y cancelación al salir; terminaron sin escuchas activas. Usaron repositorios ficticios, sin escrituras en la nube. La consulta real y el banner entre dos cuentas siguen pendientes de comprobación manual; no se han añadido ni ejecutado suites XCTest.
-- El 3 de noviembre de 2026 compiló la visualización de fotos opcionales en las tarjetas del feed para iOS Simulator arm64 con SDK 27.2. Se reutiliza el componente de imagen existente. La comprobación manual del feed con fotos, tarjetas sin foto y navegación al poll queda pendiente en la app.
-- El 3 de noviembre de 2026 compiló la incorporación de cámara y se comprobó la descripción de permiso en el bundle generado. Una prueba temporal verificó la conversión de una imagen vertical a WebP de 533 × 800 píxeles y los callbacks de captura/cancelación con una imagen ficticia, sin iniciar una captura real ni acceder a Firebase. El permiso real y la fotografía con hardware siguen pendientes de prueba en iPhone.
-- Corregido el bucle de carga de fotos: la tarea de `CapriceImageView` queda unida a un `ZStack` estable y reutiliza la imagen ya cargada. Una reproducción temporal en iOS Simulator 27.2 pasó de cientos de reinicios a dos cargas y dos imágenes mostradas (bytes WebP y Base64); la app real también compiló. La prueba no inicializó Firebase ni modificó sus datos.
-- El 3 de noviembre de 2026 compiló la incorporación de fotos para iOS Simulator arm64 con SDK 27.2. Una comprobación temporal fuera del repo verificó Base64 con un WebP Android, el guardado y retorno de la imagen, el plazo de cinco minutos y el guardado sin foto, sin acceder a Firestore. La selección y publicación de una foto real siguen pendientes de comprobación manual en la app.
-- El usuario confirmó la navegación tras publicar a la pantalla con cuenta atrás.
-- El 2 de noviembre de 2026 la app compiló para iOS Simulator arm64 con el SDK 27.2, sin firma ni arranque del simulador.
-- El 3 de noviembre de 2026 compiló la navegación desde el feed con el mismo SDK y arquitectura. La apertura de tarjetas activas y cerradas y el regreso al feed quedan pendientes de comprobación manual.
-- La recepción de avisos en primer plano, segundo plano y con la app cerrada sigue pendiente de comprobación en dispositivo.
-- Se adaptó la prueba existente de guardado para comprobar el `.id` del `Caprice` devuelto. No se han ejecutado las suites de nuevo ni añadido pruebas de estos avances.
 
 ## 🤖 Reglas de desarrollo
 

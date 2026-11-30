@@ -129,7 +129,7 @@ struct ProfileView: View {
 
                 if let message = viewModel.errorMessage {
                     VStack(spacing: 12) {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Button("Reintentar") {
@@ -219,12 +219,6 @@ struct ProfileView: View {
                 SearchUserView(viewModel: searchViewModel)
                     .toolbar(.visible, for: .navigationBar)
             }
-        }
-        .navigationDestination(for: Caprice.self) { caprice in
-            ActivePollView(
-                caprice: caprice,
-                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
-            )
         }
         .task {
             await viewModel.load()
@@ -378,7 +372,7 @@ struct ProfileView: View {
 
             if let message = viewModel.memoriesErrorMessage {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(message)
+                    Text(AppLanguage.localized(message))
                         .foregroundStyle(.secondary)
                     Button("Reintentar recuerdos") {
                         Task { await viewModel.load() }
@@ -417,7 +411,7 @@ struct ProfileView: View {
                 }
                 if let message = viewModel.statisticsErrorMessage {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(message)
+                        Text(AppLanguage.localized(message))
                             .foregroundStyle(ProfileStyle.secondary)
                         Button("Reintentar resultados") { resultsRetryRequested = true }
                             .foregroundStyle(ProfileStyle.lime)
@@ -431,7 +425,13 @@ struct ProfileView: View {
                     spacing: 10
                 ) {
                     ForEach(viewModel.caprices) { caprice in
-                        NavigationLink(value: caprice) {
+                        NavigationLink {
+                            ActivePollView(
+                                caprice: caprice,
+                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                            )
+                            .id(caprice.id)
+                        } label: {
                             ProfileMemoryCard(
                                 caprice: caprice,
                                 isActive: Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000) > date,
@@ -454,6 +454,7 @@ struct ProfileView: View {
 @MainActor
 private final class PreviewProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
@@ -496,6 +497,7 @@ private final class PreviewMemoryRepository: CapriceRepository {
 private final class PreviewProfileVoteRepository: VoteRepository {
     func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> { AsyncThrowingStream { $0.finish() } }
     func castVote(_ vote: Vote) async throws -> Vote { vote }
+    func updateVote(_ vote: Vote) async throws -> Vote { vote }
     func getUserVote(capriceID: String, voterID: String) async throws -> Vote? { nil }
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }

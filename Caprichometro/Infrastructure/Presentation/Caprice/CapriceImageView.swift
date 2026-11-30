@@ -5,26 +5,34 @@ struct CapriceImageView: View {
     private enum Source: Equatable {
         case data(Data)
         case location(String)
+        case media(capriceID: String)
     }
 
     private let source: Source
     private let contentMode: ContentMode
     private let zoomScale: Binding<CGFloat>?
     private let onCloseZoom: (() -> Void)?
+    @Environment(CapriceMediaStore.self) private var mediaStore: CapriceMediaStore?
     @State private var image: UIImage?
     @State private var hasFailed = false
     @State private var loadedSource: Source?
 
-    init(data: Data) {
+    init(data: Data, contentMode: ContentMode = .fit) {
         source = .data(data)
-        contentMode = .fit
+        self.contentMode = contentMode
         zoomScale = nil
         onCloseZoom = nil
     }
 
-    init(imageURL: String, contentMode: ContentMode = .fit,
+    init(capriceID: String? = nil, imageURL: String, contentMode: ContentMode = .fit,
          zoomScale: Binding<CGFloat>? = nil, onCloseZoom: (() -> Void)? = nil) {
-        source = .location(imageURL)
+        if !imageURL.isEmpty {
+            source = .location(imageURL)
+        } else if let capriceID, !capriceID.isEmpty {
+            source = .media(capriceID: capriceID)
+        } else {
+            source = .location("")
+        }
         self.contentMode = contentMode
         self.zoomScale = zoomScale
         self.onCloseZoom = onCloseZoom
@@ -35,11 +43,20 @@ struct CapriceImageView: View {
             if let image {
                 if let zoomScale {
                     ZoomableImageView(image: image, zoomScale: zoomScale, onClose: onCloseZoom ?? {})
+                } else if contentMode == .fill {
+                    GeometryReader { geometry in
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .clipped()
+                            .accessibilityLabel("Foto del capricho")
+                    }
                 } else {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: contentMode)
-                        .frame(maxWidth: .infinity, maxHeight: contentMode == .fill ? .infinity : 240)
+                        .frame(maxWidth: .infinity, maxHeight: 240)
                         .accessibilityLabel("Foto del capricho")
                 }
             } else if hasFailed {
@@ -96,32 +113,42 @@ struct CapriceImageView: View {
         case .data(let data):
             return data
         case .location(let location):
-            if location.hasPrefix("data:image/") {
-                let parts = location.split(separator: ",", maxSplits: 1)
-
-                guard parts.count == 2,
-                      parts[0].hasSuffix(";base64"),
-                      let data = Data(base64Encoded: String(parts[1])) else {
-                    throw CapriceImageError.invalidImage
-                }
-
-                return data
-            }
-
-            guard let url = URL(string: location),
-                  url.scheme?.lowercased() == "https",
-                  url.host != nil else {
+            return try await loadData(from: location)
+        case .media(let capriceID):
+            guard let resolvedLocation = try await mediaStore?.imageURL(for: capriceID),
+                  !resolvedLocation.isEmpty else {
                 throw CapriceImageError.invalidImage
             }
+            return try await loadData(from: resolvedLocation)
+        }
+    }
 
-            let (data, response) = try await URLSession.shared.data(from: url)
+    private func loadData(from location: String) async throws -> Data {
+        if location.hasPrefix("data:image/") {
+            let parts = location.split(separator: ",", maxSplits: 1)
 
-            guard let response = response as? HTTPURLResponse,
-                  (200..<300).contains(response.statusCode) else {
+            guard parts.count == 2,
+                  parts[0].hasSuffix(";base64"),
+                  let data = Data(base64Encoded: String(parts[1])) else {
                 throw CapriceImageError.invalidImage
             }
 
             return data
         }
+
+        guard let url = URL(string: location),
+              url.scheme?.lowercased() == "https",
+              url.host != nil else {
+            throw CapriceImageError.invalidImage
+        }
+
+        let (data, response) = try await URLSession.shared.data(from: url)
+
+        guard let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode) else {
+            throw CapriceImageError.invalidImage
+        }
+
+        return data
     }
 }

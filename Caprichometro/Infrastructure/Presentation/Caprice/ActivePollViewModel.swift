@@ -5,6 +5,8 @@ import Observation
 @Observable
 final class ActivePollViewModel {
     private(set) var userVote: Vote?
+    private(set) var pendingVoteOption: Int?
+    private(set) var isCorrectingVote = false
     private(set) var isLoadingVote = false
     private(set) var isCastingVote = false
     private(set) var hasLoadedVote = false
@@ -14,11 +16,17 @@ final class ActivePollViewModel {
     private(set) var isLoadingVotes = false
     private(set) var isObservingVotes = false
     private(set) var votesErrorMessage: String?
+    private(set) var finalDecision: Int?
+    private(set) var finalDecisionAt: Int64?
+    private(set) var isSavingFinalDecision = false
+    private(set) var finalDecisionErrorMessage: String?
     private let caprice: Caprice
     private let calculateVerdictUseCase = CalculateVerdictUseCase()
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
+    private let getCapriceDetailsUseCase: GetCapriceDetailsUseCase?
+    private let confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase?
     private let currentUserIDProvider: @MainActor () -> String?
     // pollState depende de este UID: sus cambios deben actualizar la vista.
     private var loadedUserID: String?
@@ -26,19 +34,26 @@ final class ActivePollViewModel {
     @ObservationIgnored private var observationVersion = 0
     @ObservationIgnored private var observedUserID: String?
     @ObservationIgnored private var observationTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingVoteAllowsChange = false
 
     init(
         caprice: Caprice,
         repository: any VoteRepository,
         castVoteUseCase: CastVoteUseCase,
         observeVotesUseCase: ObserveVotesUseCase,
+        getCapriceDetailsUseCase: GetCapriceDetailsUseCase? = nil,
+        confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.caprice = caprice
         self.repository = repository
         self.castVoteUseCase = castVoteUseCase
         self.observeVotesUseCase = observeVotesUseCase
+        self.getCapriceDetailsUseCase = getCapriceDetailsUseCase
+        self.confirmFinalDecisionUseCase = confirmFinalDecisionUseCase
         self.currentUserIDProvider = currentUserIDProvider
+        self.finalDecision = caprice.finalDecision
+        self.finalDecisionAt = caprice.finalDecisionAt
     }
 
     var isAuthor: Bool { currentUserIDProvider() == caprice.userID }
@@ -49,8 +64,33 @@ final class ActivePollViewModel {
         return calculateVerdictUseCase.execute(caprice: caprice, votes: votes)
     }
 
+    func refreshFinalDecision() async {
+        guard let userID = currentUserIDProvider(),
+              !userID.isEmpty,
+              caprice.isVisible(to: userID),
+              let getCapriceDetailsUseCase else { return }
+
+        do {
+            guard let latestCaprice = try await getCapriceDetailsUseCase.execute(capriceID: caprice.id),
+                  !Task.isCancelled,
+                  currentUserIDProvider() == userID,
+                  latestCaprice.id == caprice.id,
+                  latestCaprice.userID == caprice.userID,
+                  latestCaprice.isVisible(to: userID) else { return }
+
+            let decision = latestCaprice.finalDecision.flatMap { (1...2).contains($0) ? $0 : nil }
+            finalDecision = decision
+            finalDecisionAt = decision == nil ? nil : latestCaprice.finalDecisionAt
+        } catch is CancellationError {
+            return
+        } catch {
+            log(error)
+        }
+    }
+
     func pollState(at date: Date) -> PollState? {
         guard let userID = currentUserIDProvider(), !userID.isEmpty else { return nil }
+        guard caprice.isVisible(to: userID) else { return nil }
         let remaining = max(0, caprice.expirationTimestamp - Int64(date.timeIntervalSince1970 * 1_000))
         let summary = loadedUserID == userID && hasLoadedVotes ? voteSummary : nil
         if remaining == 0 {
@@ -108,6 +148,12 @@ final class ActivePollViewModel {
                     self.votes = updates.filter { $0.capriceID == capriceID && ($0.option == 1 || $0.option == 2) }
                     if let myVote = self.votes.first(where: { $0.voterID == userID }) {
                         self.userVote = myVote
+                        if self.pendingVoteOption == myVote.option {
+                            self.pendingVoteOption = nil
+                            self.pendingVoteAllowsChange = false
+                            self.isCorrectingVote = false
+                            self.errorMessage = nil
+                        }
                     }
                     if !self.hasLoadedVote { self.errorMessage = nil }
                     self.loadedUserID = userID
@@ -150,7 +196,27 @@ final class ActivePollViewModel {
     deinit { observationTask?.cancel() }
 
     func canVote(at date: Date) -> Bool {
-        pollState(at: date)?.allowsVoting == true && !isLoadingVote && !isCastingVote
+        guard !isLoadingVote, !isCastingVote, let state = pollState(at: date) else { return false }
+        if case .active = state { return true }
+        if case .voted = state { return isCorrectingVote }
+        return false
+    }
+
+    func beginVoteCorrection(at date: Date = Date()) {
+        guard !isAuthor, userVote != nil, !isLoadingVote, !isCastingVote,
+              case .voted = pollState(at: date) else { return }
+        isCorrectingVote = true
+        pendingVoteOption = nil
+        pendingVoteAllowsChange = false
+        errorMessage = nil
+    }
+
+    func cancelVoteCorrection() {
+        guard !isCastingVote else { return }
+        isCorrectingVote = false
+        pendingVoteOption = nil
+        pendingVoteAllowsChange = false
+        errorMessage = nil
     }
 
     func loadVote() async {
@@ -158,6 +224,9 @@ final class ActivePollViewModel {
         loadVersion += 1
         let version = loadVersion
         userVote = nil
+        pendingVoteOption = nil
+        pendingVoteAllowsChange = false
+        isCorrectingVote = false
         hasLoadedVote = false
         loadedUserID = nil
         isLoadingVote = false
@@ -177,6 +246,7 @@ final class ActivePollViewModel {
             let vote = try await repository.getUserVote(capriceID: caprice.id, voterID: userID)
             guard !Task.isCancelled, version == loadVersion, currentUserIDProvider() == userID else { return }
             if userVote == nil { userVote = vote }
+            if vote != nil { pendingVoteOption = nil }
             loadedUserID = userID
             hasLoadedVote = true
         } catch is CancellationError {
@@ -192,22 +262,100 @@ final class ActivePollViewModel {
 
     func castVote(option: Int, at date: Date = Date()) async {
         guard canVote(at: date), let userID = currentUserIDProvider() else { return }
+        let allowChange = isCorrectingVote
         isCastingVote = true
+        pendingVoteOption = option
+        pendingVoteAllowsChange = allowChange
         errorMessage = nil
         defer { isCastingVote = false }
         do {
-            let vote = try await castVoteUseCase.execute(caprice: caprice, voterID: userID, option: option)
+            let vote = try await castVoteUseCase.execute(
+                caprice: caprice,
+                voterID: userID,
+                option: option,
+                allowChange: allowChange
+            )
             guard !Task.isCancelled, currentUserIDProvider() == userID, loadedUserID == userID else { return }
             userVote = vote
+            pendingVoteOption = nil
+            pendingVoteAllowsChange = false
+            isCorrectingVote = false
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
-            // La escucha puede confirmar el voto antes de que termine la petición.
-            if userVote == nil {
+            // La escucha puede confirmar el voto mientras se guarda; si falla, se conserva el modo para reintentar.
+            if userVote?.option == option {
+                pendingVoteOption = nil
+                pendingVoteAllowsChange = false
+                isCorrectingVote = false
+                errorMessage = nil
+            } else {
+                pendingVoteOption = option
+                pendingVoteAllowsChange = allowChange
                 errorMessage = message(for: error)
                 log(error)
             }
+        }
+    }
+
+    func retryPendingVote(at date: Date = Date()) async {
+        guard let option = pendingVoteOption else { return }
+        if pendingVoteAllowsChange {
+            guard case .voted = pollState(at: date) else { return }
+            isCorrectingVote = true
+        }
+        guard canVote(at: date) else { return }
+        await castVote(option: option, at: date)
+    }
+
+    func confirmFinalDecision(option: Int) async {
+        guard !isSavingFinalDecision, finalDecision != option else { return }
+        guard let userID = currentUserIDProvider(), !userID.isEmpty else {
+            finalDecisionErrorMessage = "Inicia sesión para guardar tu decisión."
+            return
+        }
+        guard let confirmFinalDecisionUseCase else {
+            finalDecisionErrorMessage = "No se pudo guardar la decisión. Inténtalo de nuevo."
+            return
+        }
+
+        isSavingFinalDecision = true
+        finalDecisionErrorMessage = nil
+        defer { isSavingFinalDecision = false }
+
+        do {
+            let decidedAt = try await confirmFinalDecisionUseCase.execute(
+                caprice: caprice,
+                authorID: userID,
+                option: option,
+                totalVotes: voteSummary.totalCount
+            )
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
+            finalDecision = option
+            finalDecisionAt = decidedAt
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, currentUserIDProvider() == userID else { return }
+            if let decisionError = error as? ConfirmFinalDecisionError {
+                switch decisionError {
+                case .notAuthor:
+                    finalDecisionErrorMessage = "Solo el autor puede guardar esta decisión."
+                case .invalidCaprice:
+                    finalDecisionErrorMessage = "Este capricho ya no está disponible."
+                case .invalidOption:
+                    finalDecisionErrorMessage = "Selecciona una de las dos opciones."
+                case .pollStillOpen:
+                    finalDecisionErrorMessage = "Espera a que se cierre la votación."
+                case .noVotes:
+                    finalDecisionErrorMessage = "Necesitas al menos un voto para decidir."
+                }
+            } else {
+                finalDecisionErrorMessage = "No se pudo guardar la decisión. Inténtalo de nuevo."
+            }
+            let error = error as NSError
+            print("[FinalDecision] \(error.domain) (\(error.code)): \(error.localizedDescription)")
         }
     }
 
@@ -222,6 +370,8 @@ final class ActivePollViewModel {
         case .notFriends: return "Solo puedes votar en los caprichos de tus amigos."
         case .userBlocked: return "No se puede votar entre usuarios bloqueados."
         case .invalidVoteData: return "No se pudo leer tu voto guardado. Inténtalo de nuevo."
+        case .capriceNotVisible: return "Este capricho no está disponible para ti."
+        case .voteNotFound: return "No se encontró tu voto para rectificarlo. Actualiza e inténtalo de nuevo."
         }
     }
 

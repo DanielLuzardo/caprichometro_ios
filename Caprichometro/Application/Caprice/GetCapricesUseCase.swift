@@ -23,4 +23,15 @@ struct GetCapricesUseCase {
             limit: limit
         )
     }
+
+    func execute(
+        userIDs: [String],
+        limitPerUser: Int
+    ) async throws -> [Caprice] {
+        guard limitPerUser > 0 else { return [] }
+        return try await repository.getCaprices(
+            userIDs: userIDs,
+            limitPerUser: limitPerUser
+        )
+    }
 }

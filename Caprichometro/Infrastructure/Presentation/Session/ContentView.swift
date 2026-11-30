@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var friendRequestsViewModel: FriendRequestsViewModel?
     @Environment(CapriceNotificationRouter.self)
     private var notificationRouter: CapriceNotificationRouter?
+    @Environment(CapriceMediaStore.self)
+    private var capriceMediaStore: CapriceMediaStore?
 
     private var notificationRoute: Binding<CapriceNotificationRoute?> {
         Binding(
@@ -64,6 +66,7 @@ struct ContentView: View {
             } else {
                 friendRequestsViewModel?.stopObserving()
                 friendRequestsViewModel = nil
+                capriceMediaStore?.clearCache()
             }
         }
         .alert(
@@ -74,7 +77,7 @@ struct ContentView: View {
                 viewModel.showsSignOutError = false
             }
         } message: {
-            Text(viewModel.signOutError ?? "")
+            Text(AppLanguage.localized(viewModel.signOutError ?? ""))
         }
     }
 }

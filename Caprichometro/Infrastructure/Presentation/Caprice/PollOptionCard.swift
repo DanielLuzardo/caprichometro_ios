@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct PollOptionCard: View {
-    let label: String
     let text: String
     let percentage: Double?
     let voteCount: Int?
@@ -18,15 +17,13 @@ struct PollOptionCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(isSelected || isWinner ? lime : border)
-                    if isSelected {
+                if isSelected {
+                    ZStack {
+                        Circle().fill(lime)
                         Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
-                    } else {
-                        Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(isWinner ? .black : lime)
                     }
+                    .frame(width: 28, height: 28)
                 }
-                .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(text)
                         .font(.system(size: 16, weight: isWinner ? .bold : .semibold))
@@ -44,6 +41,9 @@ struct PollOptionCard: View {
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(percentage > 0 || isSelected || isWinner ? lime : .white)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: 48, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 16)
@@ -68,7 +68,7 @@ struct PollOptionCard: View {
         .buttonStyle(.plain)
         .disabled(!canVote)
         .animation(.easeInOut(duration: 0.3), value: fraction)
-        .accessibilityLabel("Opción \(label): \(text)")
+        .accessibilityLabel(text)
         .accessibilityValue(accessibilitySummary)
     }
 

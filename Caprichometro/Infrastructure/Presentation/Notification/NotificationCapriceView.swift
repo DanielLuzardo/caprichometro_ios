@@ -31,7 +31,7 @@ struct NotificationCapriceView: View {
                     ContentUnavailableView {
                         Label("No se pudo abrir el capricho", systemImage: "bubble.left")
                     } description: {
-                        Text(viewModel.errorMessage ?? "Vuelve a intentarlo.")
+                        Text(AppLanguage.localized(viewModel.errorMessage ?? "Vuelve a intentarlo."))
                     } actions: {
                         Button("Reintentar") { retryVersion += 1 }
                     }

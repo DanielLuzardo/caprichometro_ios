@@ -35,9 +35,20 @@ struct ProfileBiographyEditor: View {
                     .foregroundStyle(.white)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Descripción")
-                        .font(.system(size: 12))
-                        .foregroundStyle(ProfileStyle.secondary)
+                    HStack {
+                        Text("Descripción")
+                            .font(.system(size: 12))
+                            .foregroundStyle(ProfileStyle.secondary)
+                        Spacer()
+                        Text("\(draft.count)/\(UpdateUserBiographyUseCase.maxLength)")
+                            .font(.system(size: 11))
+                            .monospacedDigit()
+                            .foregroundStyle(
+                                draft.count > UpdateUserBiographyUseCase.maxLength
+                                    ? ProfileStyle.color(0xE5484D)
+                                    : ProfileStyle.secondary
+                            )
+                    }
                     TextField("", text: $draft, axis: .vertical)
                         .font(.system(size: 16))
                         .foregroundStyle(.white)
@@ -50,11 +61,23 @@ struct ProfileBiographyEditor: View {
                 .padding(14)
                 .overlay {
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(isFocused ? ProfileStyle.lime : ProfileStyle.divider, lineWidth: 1)
+                        .stroke(
+                            draft.count > UpdateUserBiographyUseCase.maxLength
+                                ? ProfileStyle.color(0xE5484D)
+                                : (isFocused ? ProfileStyle.lime : ProfileStyle.divider),
+                            lineWidth: 1
+                        )
+                }
+
+                if draft.count > UpdateUserBiographyUseCase.maxLength {
+                    Text("La biografía no puede superar los \(UpdateUserBiographyUseCase.maxLength) caracteres.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(ProfileStyle.color(0xE5484D))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let errorMessage {
-                    Text(errorMessage)
+                    Text(AppLanguage.localized(errorMessage))
                         .font(.system(size: 13))
                         .foregroundStyle(ProfileStyle.color(0xE5484D))
                         .fixedSize(horizontal: false, vertical: true)
@@ -66,12 +89,7 @@ struct ProfileBiographyEditor: View {
                         .foregroundStyle(ProfileStyle.secondary)
                         .frame(minHeight: 44)
                     Button {
-                        // Un texto en blanco conserva la biografía anterior.
-                        if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            dismiss()
-                        } else {
-                            saveRequested = true
-                        }
+                        saveRequested = true
                     } label: {
                         HStack(spacing: 8) {
                             if isBusy { ProgressView().controlSize(.mini).tint(ProfileStyle.lime) }
@@ -79,7 +97,12 @@ struct ProfileBiographyEditor: View {
                         }
                     }
                     .fontWeight(.bold)
-                    .foregroundStyle(ProfileStyle.lime)
+                    .foregroundStyle(
+                        draft.count > UpdateUserBiographyUseCase.maxLength
+                            ? ProfileStyle.secondary
+                            : ProfileStyle.lime
+                    )
+                    .disabled(draft.count > UpdateUserBiographyUseCase.maxLength)
                     .frame(minHeight: 44)
                 }
                 .font(.system(size: 14))

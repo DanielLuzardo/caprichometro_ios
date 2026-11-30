@@ -45,7 +45,7 @@ struct FriendProfileOptionsView: View {
                 Image(systemName: icon)
                     .font(.system(size: 22))
                     .frame(width: 22)
-                Text(title)
+                Text(AppLanguage.localized(title))
                     .font(.system(size: 16, weight: .medium))
             }
             .foregroundStyle(color)

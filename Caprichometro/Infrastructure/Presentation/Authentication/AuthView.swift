@@ -192,7 +192,7 @@ private struct AuthForm: View {
             .modifier(AuthFieldStyle())
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
