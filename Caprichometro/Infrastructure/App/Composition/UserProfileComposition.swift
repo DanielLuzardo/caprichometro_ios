@@ -52,14 +52,15 @@ enum UserProfileComposition {
         let auth = Auth.auth()
         return ProfileSettingsViewModel(
             getBlockedUsersUseCase: GetBlockedUsersUseCase(
-                friendshipRepository: friendships,
+                userBlockRepository: friendships,
                 userProfileRepository: profiles
             ),
-            unblockUserUseCase: UnblockUserUseCase(friendshipRepository: friendships),
+            unblockUserUseCase: UnblockUserUseCase(userBlockRepository: friendships),
             deleteAccountUseCase: DeleteAccountUseCase(
                 authRepository: FirebaseAuthRepository(),
                 userProfileRepository: profiles,
-                friendshipRepository: friendships,
+                friendshipMutationRepository: friendships,
+                userBlockRepository: friendships,
                 capriceRepository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),
             requiresPasswordForDeletion: auth.currentUser?.providerData.contains {
@@ -77,7 +78,7 @@ enum UserProfileComposition {
 
         let friendshipRepository = FirestoreFriendshipRepository()
         let sendRequestUseCase = SendFriendRequestUseCase(
-            friendshipRepository: friendshipRepository
+            friendshipMutationRepository: friendshipRepository
         )
 
         let auth = Auth.auth()
@@ -96,20 +97,21 @@ enum UserProfileComposition {
         let profileRepository = cachedProfileRepository
 
         let loadUseCase = LoadIncomingFriendRequestsUseCase(
-            friendshipRepository: friendshipRepository,
+            friendshipReadRepository: friendshipRepository,
+            userBlockRepository: friendshipRepository,
             userProfileRepository: profileRepository
         )
 
         let observeUseCase = ObserveFriendshipsUseCase(
-            friendshipRepository: friendshipRepository
+            friendshipReadRepository: friendshipRepository
         )
         
         let respondUseCase = RespondToFriendRequestUseCase(
-            friendshipRepository: friendshipRepository
+            friendshipMutationRepository: friendshipRepository
         )
 
         let removeFriendUseCase = RemoveFriendUseCase(
-            friendshipRepository: friendshipRepository
+            friendshipMutationRepository: friendshipRepository
         )
 
         let auth = Auth.auth()
@@ -120,7 +122,7 @@ enum UserProfileComposition {
             respondUseCase: respondUseCase,
             removeFriendUseCase: removeFriendUseCase,
             blockUserUseCase: BlockUserUseCase(
-                friendshipRepository: friendshipRepository
+                userBlockRepository: friendshipRepository
             ),
             currentUserIDProvider: {
                 auth.currentUser?.uid

@@ -140,7 +140,11 @@ struct FeedFixture {
 
     func useCase() -> GetFriendsCapricesUseCase {
         GetFriendsCapricesUseCase(
-            loadFriendsUseCase: LoadIncomingFriendRequestsUseCase(friendshipRepository: friendships, userProfileRepository: profiles),
+            loadFriendsUseCase: LoadIncomingFriendRequestsUseCase(
+                friendshipReadRepository: friendships,
+                userBlockRepository: friendships,
+                userProfileRepository: profiles
+            ),
             getCapricesUseCase: GetCapricesUseCase(repository: caprices)
         )
     }

@@ -29,7 +29,7 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
             capriceRepository: nearbyRepository,
             userProfileRepository: profileRepository,
             locationRepository: locationRepository,
-            friendshipRepository: friendshipRepository
+            userBlockRepository: friendshipRepository
         )
 
         var collectedCandidates: [NearbyCapriceCandidate] = []
@@ -55,7 +55,7 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
             capriceRepository: nearbyRepository,
             userProfileRepository: profileRepository,
             locationRepository: FixedLocationRepository(),
-            friendshipRepository: friendshipRepository
+            userBlockRepository: friendshipRepository
         )
 
         do {

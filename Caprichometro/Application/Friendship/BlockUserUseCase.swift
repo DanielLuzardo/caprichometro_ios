@@ -7,10 +7,10 @@ enum BlockUserError: Error {
 
 @MainActor
 struct BlockUserUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let userBlockRepository: any UserBlockRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(userBlockRepository: any UserBlockRepository) {
+        self.userBlockRepository = userBlockRepository
     }
 
     func execute(blockerID: String, blockedUserID: String) async throws {
@@ -21,6 +21,6 @@ struct BlockUserUseCase {
             throw BlockUserError.cannotBlockYourself
         }
 
-        try await friendshipRepository.blockUser(blockedUserID, by: blockerID)
+        try await userBlockRepository.blockUser(blockedUserID, by: blockerID)
     }
 }

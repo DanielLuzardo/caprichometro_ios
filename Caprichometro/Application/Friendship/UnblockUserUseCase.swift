@@ -5,10 +5,10 @@ enum UnblockUserError: Error {
 
 @MainActor
 struct UnblockUserUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let userBlockRepository: any UserBlockRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(userBlockRepository: any UserBlockRepository) {
+        self.userBlockRepository = userBlockRepository
     }
 
     func execute(blockerID: String, blockedUserID: String) async throws {
@@ -19,6 +19,6 @@ struct UnblockUserUseCase {
             throw UnblockUserError.cannotUnblockYourself
         }
         try Task.checkCancellation()
-        try await friendshipRepository.unblockUser(blockedUserID, by: blockerID)
+        try await userBlockRepository.unblockUser(blockedUserID, by: blockerID)
     }
 }

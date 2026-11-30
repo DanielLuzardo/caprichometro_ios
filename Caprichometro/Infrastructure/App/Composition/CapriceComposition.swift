@@ -98,10 +98,12 @@ enum CapriceComposition {
     }
     static func makeNotificationDetailViewModel() -> NotificationCapriceViewModel {
         let auth = Auth.auth()
+        let friendshipRepository = FirestoreFriendshipRepository()
         let useCase = GetNotificationCapriceUseCase(
             repository: FirestoreCapriceDetailsRepository(database: Firestore.firestore()),
             loadFriendsUseCase: LoadIncomingFriendRequestsUseCase(
-                friendshipRepository: FirestoreFriendshipRepository(),
+                friendshipReadRepository: friendshipRepository,
+                userBlockRepository: friendshipRepository,
                 userProfileRepository: UserProfileComposition.cachedProfileRepository
             )
         )
@@ -151,8 +153,10 @@ enum CapriceComposition {
 
         let locationRepository = deviceLocationRepository
         let profileRepository = UserProfileComposition.cachedProfileRepository
+        let friendshipRepository = FirestoreFriendshipRepository()
         let loadFriendsUseCase = LoadIncomingFriendRequestsUseCase(
-            friendshipRepository: FirestoreFriendshipRepository(),
+            friendshipReadRepository: friendshipRepository,
+            userBlockRepository: friendshipRepository,
             userProfileRepository: profileRepository
         )
 
@@ -188,7 +192,7 @@ enum CapriceComposition {
             capriceRepository: FirestoreNearbyCapriceRepository(database: database),
             userProfileRepository: profileRepository,
             locationRepository: deviceLocationRepository,
-            friendshipRepository: FirestoreFriendshipRepository()
+            userBlockRepository: friendshipRepository
         )
         return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
     }

@@ -7,10 +7,10 @@ enum RemoveFriendError: Error {
 
 @MainActor
 struct RemoveFriendUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipMutationRepository: any FriendshipMutationRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(friendshipMutationRepository: any FriendshipMutationRepository) {
+        self.friendshipMutationRepository = friendshipMutationRepository
     }
 
     func execute(userID: String, friendID: String) async throws {
@@ -22,6 +22,6 @@ struct RemoveFriendUseCase {
             throw RemoveFriendError.cannotRemoveYourself
         }
 
-        try await friendshipRepository.removeFriendship(between: userID, and: friendID)
+        try await friendshipMutationRepository.removeFriendship(between: userID, and: friendID)
     }
 }

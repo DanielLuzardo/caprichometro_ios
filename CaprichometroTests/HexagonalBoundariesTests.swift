@@ -98,6 +98,24 @@ final class HexagonalBoundariesTests: XCTestCase {
         XCTAssertEqual(applicationMatches, ["Friendship/\(fileName)"])
     }
 
+    func testFriendshipRepositoryExposesReadMutationAndBlockPorts() throws {
+        let domainRoot = try appSourceRoot().appendingPathComponent("Domain", isDirectory: true)
+        let repositoryFile = domainRoot
+            .appendingPathComponent("Friendship", isDirectory: true)
+            .appendingPathComponent("FriendshipRepository.swift")
+        let source = try String(contentsOf: repositoryFile, encoding: .utf8)
+
+        XCTAssertTrue(source.contains("protocol FriendshipReadRepository"))
+        XCTAssertTrue(source.contains("protocol FriendshipMutationRepository"))
+        XCTAssertTrue(source.contains("protocol UserBlockRepository"))
+        XCTAssertTrue(
+            source.contains(
+                "protocol FriendshipRepository: FriendshipReadRepository,\n    FriendshipMutationRepository,\n    UserBlockRepository"
+            ),
+            "The Firestore adapter port should compose the three feature-specific ports."
+        )
+    }
+
     private func declaredTypeNames(in directory: URL) throws -> Set<String> {
         let declaration = try NSRegularExpression(
             pattern: #"^\s*(?:(?:@[A-Za-z_]\w*(?:\([^\n]*\))?)\s+)*(?:(?:public|internal|private|fileprivate|open|final|nonisolated|indirect|static)\s+)*(?:class|struct|enum|protocol|actor|typealias)\s+([A-Za-z_]\w*)"#

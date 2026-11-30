@@ -139,7 +139,8 @@ private final class CapriceFeedPreviewGraph {
         )
 
         let friendshipLoadUseCase = LoadIncomingFriendRequestsUseCase(
-            friendshipRepository: repository,
+            friendshipReadRepository: repository,
+            userBlockRepository: repository,
             userProfileRepository: repository
         )
         let capriceLoadUseCase = GetCapricesUseCase(repository: repository)
@@ -160,7 +161,7 @@ private final class CapriceFeedPreviewGraph {
             capriceRepository: repository,
             userProfileRepository: repository,
             locationRepository: locationRepository,
-            friendshipRepository: repository
+            userBlockRepository: repository
         )
         nearbyViewModel = NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: nearbyUseCase)
 
@@ -170,13 +171,13 @@ private final class CapriceFeedPreviewGraph {
             currentUserIDProvider: { viewerID }
         )
 
-        let respondUseCase = RespondToFriendRequestUseCase(friendshipRepository: repository)
+        let respondUseCase = RespondToFriendRequestUseCase(friendshipMutationRepository: repository)
         friendRequestsViewModel = FriendRequestsViewModel(
             loadUseCase: friendshipLoadUseCase,
-            observeUseCase: ObserveFriendshipsUseCase(friendshipRepository: repository),
+            observeUseCase: ObserveFriendshipsUseCase(friendshipReadRepository: repository),
             respondUseCase: respondUseCase,
-            removeFriendUseCase: RemoveFriendUseCase(friendshipRepository: repository),
-            blockUserUseCase: BlockUserUseCase(friendshipRepository: repository),
+            removeFriendUseCase: RemoveFriendUseCase(friendshipMutationRepository: repository),
+            blockUserUseCase: BlockUserUseCase(userBlockRepository: repository),
             currentUserIDProvider: { viewerID }
         )
 

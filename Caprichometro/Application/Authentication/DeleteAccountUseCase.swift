@@ -11,18 +11,21 @@ enum DeleteAccountError: Error {
 struct DeleteAccountUseCase {
     private let authRepository: any AuthRepository
     private let userProfileRepository: any UserProfileRepository
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipMutationRepository: any FriendshipMutationRepository
+    private let userBlockRepository: any UserBlockRepository
     private let capriceRepository: any CapriceRepository
 
     init(
         authRepository: any AuthRepository,
         userProfileRepository: any UserProfileRepository,
-        friendshipRepository: any FriendshipRepository,
+        friendshipMutationRepository: any FriendshipMutationRepository,
+        userBlockRepository: any UserBlockRepository,
         capriceRepository: any CapriceRepository
     ) {
         self.authRepository = authRepository
         self.userProfileRepository = userProfileRepository
-        self.friendshipRepository = friendshipRepository
+        self.friendshipMutationRepository = friendshipMutationRepository
+        self.userBlockRepository = userBlockRepository
         self.capriceRepository = capriceRepository
     }
 
@@ -38,9 +41,9 @@ struct DeleteAccountUseCase {
         do {
             try await capriceRepository.deleteCaprices(for: userID)
             try ensureSession(userID)
-            try await friendshipRepository.deleteBlocks(for: userID)
+            try await userBlockRepository.deleteBlocks(for: userID)
             try ensureSession(userID)
-            try await friendshipRepository.deleteFriendships(for: userID)
+            try await friendshipMutationRepository.deleteFriendships(for: userID)
             try ensureSession(userID)
             try await userProfileRepository.deleteProfile(for: userID)
             try ensureSession(userID)

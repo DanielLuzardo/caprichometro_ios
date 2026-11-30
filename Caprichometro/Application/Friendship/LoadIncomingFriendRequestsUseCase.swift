@@ -23,14 +23,17 @@ enum LoadIncomingFriendRequestsError: Error {
 
 @MainActor
 struct LoadIncomingFriendRequestsUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipReadRepository: any FriendshipReadRepository
+    private let userBlockRepository: any UserBlockRepository
     private let userProfileRepository: any UserProfileRepository
 
     init(
-        friendshipRepository: any FriendshipRepository,
+        friendshipReadRepository: any FriendshipReadRepository,
+        userBlockRepository: any UserBlockRepository,
         userProfileRepository: any UserProfileRepository
     ) {
-        self.friendshipRepository = friendshipRepository
+        self.friendshipReadRepository = friendshipReadRepository
+        self.userBlockRepository = userBlockRepository
         self.userProfileRepository = userProfileRepository
     }
 
@@ -41,7 +44,7 @@ struct LoadIncomingFriendRequestsUseCase {
             throw LoadIncomingFriendRequestsError.missingUserID
         }
 
-        let friendships = try await friendshipRepository
+        let friendships = try await friendshipReadRepository
             .incomingRequests(for: userID)
 
         return try await incomingRequests(
@@ -71,7 +74,7 @@ struct LoadIncomingFriendRequestsUseCase {
                 continue
             }
 
-            if try await friendshipRepository.isBlocked(
+            if try await userBlockRepository.isBlocked(
                 between: userID,
                 and: friendship.requestedBy
             ) {
@@ -105,7 +108,7 @@ struct LoadIncomingFriendRequestsUseCase {
             throw LoadIncomingFriendRequestsError.missingUserID
         }
 
-        let friendships = try await friendshipRepository
+        let friendships = try await friendshipReadRepository
             .acceptedFriendships(for: userID)
 
         return try await friends(
@@ -145,7 +148,7 @@ struct LoadIncomingFriendRequestsUseCase {
                 group.addTask { @MainActor in
                     try Task.checkCancellation()
 
-                    let isBlocked = try await friendshipRepository.isBlocked(
+                    let isBlocked = try await userBlockRepository.isBlocked(
                         between: userID,
                         and: friendID
                     )

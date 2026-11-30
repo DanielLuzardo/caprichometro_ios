@@ -11,10 +11,10 @@ enum ObserveFriendshipsError: Error {
 
 @MainActor
 struct ObserveFriendshipsUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipReadRepository: any FriendshipReadRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(friendshipReadRepository: any FriendshipReadRepository) {
+        self.friendshipReadRepository = friendshipReadRepository
     }
 
     func execute(
@@ -24,7 +24,7 @@ struct ObserveFriendshipsUseCase {
             throw ObserveFriendshipsError.missingUserID
         }
 
-        return friendshipRepository.observeFriendships(
+        return friendshipReadRepository.observeFriendships(
             for: userID
         )
     }

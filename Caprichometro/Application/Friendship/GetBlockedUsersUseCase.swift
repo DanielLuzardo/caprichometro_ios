@@ -6,14 +6,14 @@ enum GetBlockedUsersError: Error {
 
 @MainActor
 struct GetBlockedUsersUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let userBlockRepository: any UserBlockRepository
     private let userProfileRepository: any UserProfileRepository
 
     init(
-        friendshipRepository: any FriendshipRepository,
+        userBlockRepository: any UserBlockRepository,
         userProfileRepository: any UserProfileRepository
     ) {
-        self.friendshipRepository = friendshipRepository
+        self.userBlockRepository = userBlockRepository
         self.userProfileRepository = userProfileRepository
     }
 
@@ -21,7 +21,7 @@ struct GetBlockedUsersUseCase {
         guard !userID.isEmpty else { throw GetBlockedUsersError.missingUserID }
         try Task.checkCancellation()
 
-        let blockedIDs = try await friendshipRepository.blockedUserIDs(for: userID)
+        let blockedIDs = try await userBlockRepository.blockedUserIDs(for: userID)
         var profiles: [UserProfile] = []
         for blockedID in blockedIDs {
             try Task.checkCancellation()

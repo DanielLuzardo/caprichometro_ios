@@ -10,18 +10,18 @@ struct GetNearbyCapricesUseCase {
     private let capriceRepository: any NearbyCapriceRepository
     private let userProfileRepository: any UserProfileRepository
     private let locationRepository: any DeviceLocationRepository
-    private let friendshipRepository: (any FriendshipRepository)?
+    private let userBlockRepository: (any UserBlockRepository)?
 
     init(
         capriceRepository: any NearbyCapriceRepository,
         userProfileRepository: any UserProfileRepository,
         locationRepository: any DeviceLocationRepository,
-        friendshipRepository: (any FriendshipRepository)? = nil
+        userBlockRepository: (any UserBlockRepository)? = nil
     ) {
         self.capriceRepository = capriceRepository
         self.userProfileRepository = userProfileRepository
         self.locationRepository = locationRepository
-        self.friendshipRepository = friendshipRepository
+        self.userBlockRepository = userBlockRepository
     }
 
     func execute(userID: String) async throws -> [CapriceFeedItem] {
@@ -52,8 +52,8 @@ struct GetNearbyCapricesUseCase {
             try await locationRepository.currentApproximateLocation()
         }
         let blockedIDsTask = Task { () -> Set<String> in
-            guard let friendshipRepository else { return [] }
-            return Set(try await friendshipRepository.blockedUserIDs(for: userID))
+            guard let userBlockRepository else { return [] }
+            return Set(try await userBlockRepository.blockedUserIDs(for: userID))
         }
         defer {
             locationTask.cancel()
