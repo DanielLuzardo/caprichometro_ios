@@ -63,6 +63,7 @@ struct FeedCommentsPreviewSheet: View {
     let authorUsername: String
     @State private var viewModel: CapriceCommentsViewModel
     @State private var draftComment = ""
+    @State private var selectedCommenter: CapriceComment?
     @FocusState private var isCommentFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -218,11 +219,25 @@ struct FeedCommentsPreviewSheet: View {
         .task(id: caprice.id) {
             await viewModel.observe(limit: nil)
         }
+        .sheet(item: $selectedCommenter) { comment in
+            CommenterProfileSheet(comment: comment)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(ProfileStyle.background)
+        }
     }
 
     private func commentRow(_ comment: CapriceComment) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            commentAvatar(comment, size: 31)
+            Button {
+                selectedCommenter = comment
+            } label: {
+                commentAvatar(comment, size: 38)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Abrir perfil de @\(comment.username)")
+            .accessibilityHint("Muestra el perfil de quien escribió el comentario")
+
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("@\(comment.username)")
@@ -244,10 +259,63 @@ struct FeedCommentsPreviewSheet: View {
 }
 
 private func commentAvatar(_ comment: CapriceComment, size: CGFloat) -> some View {
-    Text(String(comment.username.prefix(1)).uppercased())
-        .font(.system(size: size * 0.42, weight: .bold))
-        .foregroundStyle(.black)
-        .frame(width: size, height: size)
-        .background(ProfileStyle.avatarColor(for: comment.username), in: Circle())
-        .accessibilityHidden(true)
+    UserAvatarView(
+        userID: comment.userID,
+        username: comment.username,
+        photoURL: "",
+        size: size
+    )
+}
+
+private struct CommenterProfileSheet: View {
+    let comment: CapriceComment
+
+    @Environment(FriendRequestsViewModel.self) private var friendships: FriendRequestsViewModel?
+    @State private var profile: UserProfile?
+    @State private var isLoading = true
+
+    private var isFriend: Bool {
+        friendships?.friends.contains { $0.id == comment.userID } == true
+    }
+
+    private var fallbackProfile: UserProfile {
+        UserProfile(
+            id: comment.userID,
+            username: comment.username,
+            createdAt: .distantPast
+        )
+    }
+
+    var body: some View {
+        Group {
+            if isFriend {
+                FriendProfileView(userID: comment.userID)
+                    .id(comment.userID)
+            } else if let profile {
+                GeneralAuthorProfileSheet(profile: profile)
+                    .id(profile.id)
+            } else if isLoading {
+                ProgressView("Cargando perfil…")
+                    .tint(ProfileStyle.lime)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(ProfileStyle.background.ignoresSafeArea())
+            } else {
+                GeneralAuthorProfileSheet(profile: fallbackProfile)
+                    .id(fallbackProfile.id)
+            }
+        }
+        .task(id: comment.userID) {
+            guard !isFriend else { return }
+            isLoading = true
+            defer { isLoading = false }
+
+            do {
+                profile = try await GetUserProfileUseCase(
+                    repository: UserProfileComposition.cachedProfileRepository
+                ).execute(userID: comment.userID)
+            } catch {
+                profile = nil
+            }
+        }
+    }
 }
