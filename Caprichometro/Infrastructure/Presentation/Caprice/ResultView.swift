@@ -8,6 +8,7 @@ struct ResultView: View {
     let canOpenAuthorProfile: Bool
     let onOpenAuthorProfile: () -> Void
     let onOpenPhoto: () -> Void
+    let onOpenComments: () -> Void
     let approximateLocationDescription: String?
     let onClose: () -> Void
     let onRetry: () -> Void
@@ -122,8 +123,13 @@ struct ResultView: View {
             }
             .accessibilityLabel("Volver")
             headerTitle
-            Color.clear.frame(width: 44, height: 44)
-                .accessibilityHidden(true)
+            Button(action: onOpenComments) {
+                Image(systemName: "bubble.left")
+                    .font(.system(size: 20))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Ver comentarios")
+            .disabled(!hasAccess)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)

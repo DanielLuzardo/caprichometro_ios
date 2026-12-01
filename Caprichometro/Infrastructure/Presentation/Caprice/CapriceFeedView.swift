@@ -684,7 +684,7 @@ struct CapriceFeedView: View {
 
             pollOptions(item, now: now)
 
-            FeedCommentPreviewButton {
+            FeedCommentPreviewButton(capriceID: item.id) {
                 selectedSheet = .comments(item)
             }
         }

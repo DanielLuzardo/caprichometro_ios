@@ -244,6 +244,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
                 // El padre debe seguir existiendo si falla la limpieza de sus subcolecciones.
                 try await deleteSubcollection("votes", in: document.reference, for: userID)
                 try await deleteSubcollection("media", in: document.reference, for: userID)
+                try await deleteSubcollection("comments", in: document.reference, for: userID)
                 try ensureDeletionSession(userID)
                 // Las fotos Base64 pueden ser grandes: no agrupar todos los padres.
                 try await document.reference.delete()

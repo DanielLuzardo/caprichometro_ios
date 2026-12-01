@@ -5,6 +5,7 @@
 //  Created by Danii on 24/10/2026.
 //
 
+import Foundation
 import FirebaseAuth
 import FirebaseFirestore
 
@@ -12,6 +13,20 @@ import FirebaseFirestore
 enum CapriceComposition {
     private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
     private static let deviceLocationRepository = CoreLocationLocationRepository()
+
+    static func makeCommentsViewModel(capriceID: String) -> CapriceCommentsViewModel {
+        let repository = FirestoreCapriceCommentRepository()
+        return CapriceCommentsViewModel(
+            capriceID: capriceID,
+            observeComments: ObserveCapriceCommentsUseCase(repository: repository),
+            postComment: PostCapriceCommentUseCase(
+                repository: repository,
+                getProfile: GetUserProfileUseCase(repository: UserProfileComposition.cachedProfileRepository)
+            ),
+            currentUserID: { Auth.auth().currentUser?.uid },
+            isPreview: ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        )
+    }
 
     static func clearSessionCaches() {
         FirestoreCapriceRepository.clearSessionCache()

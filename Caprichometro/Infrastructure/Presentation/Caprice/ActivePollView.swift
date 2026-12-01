@@ -12,6 +12,7 @@ struct ActivePollView: View {
     @State private var placeNameViewModel: ApproximatePlaceNameViewModel
     @State private var showsResult: Bool
     @State private var showsPhoto = false
+    @State private var showsComments = false
     @Environment(\.dismiss) private var dismiss
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
@@ -148,6 +149,7 @@ struct ActivePollView: View {
                     canOpenAuthorProfile: canOpenAuthorProfile,
                     onOpenAuthorProfile: openAuthorProfile,
                     onOpenPhoto: { showsPhoto = true },
+                    onOpenComments: { showsComments = true },
                     approximateLocationDescription: approximatePlaceLabel,
                     onClose: closeResult,
                     onRetry: { observationRetryVersion += 1 }
@@ -170,9 +172,24 @@ struct ActivePollView: View {
         .fullScreenCover(isPresented: $showsPhoto) {
             FullScreenImageViewer(capriceID: caprice.id, imageURL: caprice.imageURL)
         }
+        .sheet(isPresented: $showsComments) {
+            FeedCommentsPreviewSheet(caprice: caprice, authorUsername: authorUsername ?? "Tú")
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showsResult ? .hidden : .visible, for: .navigationBar)
+        .toolbar {
+            if !showsResult && canAccessVotes {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showsComments = true } label: {
+                        Image(systemName: "bubble.left")
+                    }
+                    .accessibilityLabel("Ver comentarios")
+                }
+            }
+        }
         .navigationDestination(item: $selectedAuthorID) { userID in
             FriendProfileView(userID: userID).id(userID)
         }

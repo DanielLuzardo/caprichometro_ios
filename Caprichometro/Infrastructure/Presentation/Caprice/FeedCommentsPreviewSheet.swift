@@ -1,118 +1,80 @@
+import Foundation
 import SwiftUI
 
-private struct FeedCommentSample: Identifiable {
-    let username: String
-    let message: String
-    let time: String
-    let tint: UInt32
-
-    var id: String { username }
-}
-
-private enum FeedCommentSamples {
-    static let all: [FeedCommentSample] = [
-        FeedCommentSample(
-            username: "ana",
-            message: "Son muy tú. Yo digo que sí.",
-            time: "hace 2 min",
-            tint: 0xC9B5EE
-        ),
-        FeedCommentSample(
-            username: "leo",
-            message: "Si las vas a usar a diario, adelante.",
-            time: "hace 1 min",
-            tint: 0xF1C777
-        ),
-        FeedCommentSample(
-            username: "marta",
-            message: "Eso pensaba, que me pegan con todo.",
-            time: "hace 40 s",
-            tint: 0x82C8A9
-        ),
-        FeedCommentSample(
-            username: "dani",
-            message: "Por ese precio, yo sí. Te pegan mucho.",
-            time: "ahora",
-            tint: 0xA8B8F0
-        )
-    ]
-
-    static var latest: FeedCommentSample { all[all.count - 1] }
-
-    static func color(_ hex: UInt32) -> Color {
-        Color(
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
+private enum CommentStyle {
+    static let lime = Color(red: 212.0 / 255, green: 1, blue: 0)
+    static let background = Color(red: 0.055, green: 0.055, blue: 0.06)
 }
 
 struct FeedCommentPreviewButton: View {
     let action: () -> Void
+    @State private var viewModel: CapriceCommentsViewModel
+    private let capriceID: String
+
+    init(capriceID: String, action: @escaping () -> Void) {
+        self.capriceID = capriceID
+        self.action = action
+        _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: capriceID))
+    }
 
     var body: some View {
-        let comment = FeedCommentSamples.latest
-
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 Rectangle()
                     .fill(Color.white.opacity(0.08))
                     .frame(height: 1)
 
-                HStack(alignment: .top, spacing: 9) {
-                    Text(String(comment.username.prefix(1)).uppercased())
-                        .font(.caption2.bold())
-                        .foregroundStyle(.black)
-                        .frame(width: 25, height: 25)
-                        .background(
-                            FeedCommentSamples.color(comment.tint),
-                            in: Circle()
-                        )
-                        .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
+                if let comment = viewModel.comments.first {
+                    HStack(alignment: .top, spacing: 9) {
+                        commentAvatar(comment, size: 25)
+                        VStack(alignment: .leading, spacing: 3) {
                             Text("@\(comment.username)")
                                 .font(.caption.bold())
                                 .foregroundStyle(.white)
-                            Text("Vista previa")
-                                .font(.caption2)
-                                .foregroundStyle(Color.white.opacity(0.58))
+                            Text(comment.text)
+                                .font(.caption)
+                                .foregroundStyle(Color.white.opacity(0.72))
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-
-                        Text(comment.message)
-                            .font(.caption)
-                            .foregroundStyle(Color.white.opacity(0.72))
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        Text("Ver comentarios")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color(red: 212.0 / 255, green: 1, blue: 0))
+                        Image(systemName: "bubble.left")
+                            .foregroundStyle(Color.white.opacity(0.68))
+                            .accessibilityHidden(true)
                     }
-
-                    Image(systemName: "bubble.left")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.68))
-                        .padding(.top, 3)
-                        .accessibilityHidden(true)
                 }
+
+                Text("Ver comentarios")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(CommentStyle.lime)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            "Comentario de vista previa de @\(comment.username): \(comment.message). Abrir comentarios."
-        )
+        .accessibilityLabel("Ver comentarios")
+        .task(id: capriceID) {
+            await viewModel.observe(limit: 1)
+        }
     }
 }
 
 struct FeedCommentsPreviewSheet: View {
-    let item: CapriceFeedItem
+    let caprice: Caprice
+    let authorUsername: String
+    @State private var viewModel: CapriceCommentsViewModel
     @State private var draftComment = ""
+    @FocusState private var isCommentFocused: Bool
     @Environment(\.dismiss) private var dismiss
+
+    init(item: CapriceFeedItem) {
+        self.init(caprice: item.caprice, authorUsername: item.author.username)
+    }
+
+    init(caprice: Caprice, authorUsername: String) {
+        self.caprice = caprice
+        self.authorUsername = authorUsername
+        _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: caprice.id))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -123,15 +85,11 @@ struct FeedCommentsPreviewSheet: View {
                 .padding(.top, 10)
                 .padding(.bottom, 14)
 
-            HStack(spacing: 6) {
+            HStack {
                 Text("Comentarios")
                     .font(.headline.bold())
-                    .foregroundStyle(.white)
-                Text("· Vista previa")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.white.opacity(0.55))
                 Spacer()
-                Button(action: { dismiss() }) {
+                Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.white.opacity(0.75))
@@ -144,10 +102,10 @@ struct FeedCommentsPreviewSheet: View {
             .padding(.bottom, 12)
 
             HStack(spacing: 10) {
-                if item.caprice.hasImage {
+                if caprice.hasImage {
                     CapriceImageView(
-                        capriceID: item.caprice.id,
-                        imageURL: item.caprice.imageURL,
+                        capriceID: caprice.id,
+                        imageURL: caprice.imageURL,
                         contentMode: .fill
                     )
                     .frame(width: 46, height: 46)
@@ -155,20 +113,18 @@ struct FeedCommentsPreviewSheet: View {
                     .accessibilityHidden(true)
                 } else {
                     Image(systemName: "bubble.left.and.bubble.right")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Color(red: 212.0 / 255, green: 1, blue: 0))
+                        .foregroundStyle(CommentStyle.lime)
                         .frame(width: 46, height: 46)
                         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
                         .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("@\(item.author.username)")
+                    Text(authorUsername == "Tú" ? "Tu capricho" : "@\(authorUsername)")
                         .font(.caption)
                         .foregroundStyle(Color.white.opacity(0.6))
-                    Text(item.caprice.question)
+                    Text(caprice.question)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,9 +132,37 @@ struct FeedCommentsPreviewSheet: View {
             .padding(11)
             .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
 
+            if let errorMessage = viewModel.loadErrorMessage {
+                HStack {
+                    Text(AppLanguage.localized(errorMessage))
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    Spacer()
+                    Button("Reintentar") {
+                        Task { await viewModel.observe(limit: nil) }
+                    }
+                    .font(.caption.bold())
+                }
+                .padding(.vertical, 8)
+            }
+
+            if let errorMessage = viewModel.sendErrorMessage {
+                Text(AppLanguage.localized(errorMessage))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(.vertical, 8)
+            }
+
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(FeedCommentSamples.all) { comment in
+                    if viewModel.comments.isEmpty, viewModel.loadErrorMessage == nil {
+                        Text("Todavía no hay comentarios.")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.white.opacity(0.6))
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 30)
+                    }
+                    ForEach(Array(viewModel.comments.reversed())) { comment in
                         commentRow(comment)
                     }
                 }
@@ -186,64 +170,84 @@ struct FeedCommentsPreviewSheet: View {
             .scrollIndicators(.hidden)
         }
         .padding(.horizontal, 18)
-        .background(Color(red: 0.055, green: 0.055, blue: 0.06))
+        .background(CommentStyle.background)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 10) {
-                TextField("Añade un comentario…", text: $draftComment)
+                TextField("Añade un comentario…", text: $draftComment, axis: .vertical)
+                    .lineLimit(1...3)
+                    .focused($isCommentFocused)
                     .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .tint(Color(red: 212.0 / 255, green: 1, blue: 0))
-                    .textFieldStyle(.plain)
+                    .tint(CommentStyle.lime)
                     .padding(.horizontal, 15)
                     .frame(minHeight: 44)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                    .onChange(of: draftComment) { _, value in
+                        if value.count > PostCapriceCommentUseCase.maximumLength {
+                            draftComment = String(value.prefix(PostCapriceCommentUseCase.maximumLength))
+                        }
+                    }
 
-                Image(systemName: "paperplane.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.45))
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.08), in: Circle())
-                    .accessibilityHidden(true)
+                Button {
+                    let text = draftComment
+                    Task {
+                        if await viewModel.send(text) {
+                            draftComment = ""
+                            isCommentFocused = false
+                        }
+                    }
+                } label: {
+                    if viewModel.isSending {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(.black)
+                .frame(width: 44, height: 44)
+                .background(CommentStyle.lime, in: Circle())
+                .disabled(draftComment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSending)
+                .accessibilityLabel("Enviar comentario")
             }
             .padding(.horizontal, 18)
             .padding(.top, 10)
             .padding(.bottom, 8)
-            .background(Color(red: 0.055, green: 0.055, blue: 0.06))
+            .background(CommentStyle.background)
         }
         .preferredColorScheme(.dark)
+        .task(id: caprice.id) {
+            await viewModel.observe(limit: nil)
+        }
     }
 
-    private func commentRow(_ comment: FeedCommentSample) -> some View {
+    private func commentRow(_ comment: CapriceComment) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(String(comment.username.prefix(1)).uppercased())
-                .font(.caption.bold())
-                .foregroundStyle(.black)
-                .frame(width: 31, height: 31)
-                .background(
-                    FeedCommentSamples.color(comment.tint),
-                    in: Circle()
-                )
-                .accessibilityHidden(true)
-
+            commentAvatar(comment, size: 31)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("@\(comment.username)")
                         .font(.caption.bold())
-                        .foregroundStyle(.white)
-                    Text(comment.time)
+                    Text(RelativeDateTimeFormatter().localizedString(for: comment.createdAt, relativeTo: .now))
                         .font(.caption2)
                         .foregroundStyle(Color.white.opacity(0.52))
                 }
-
-                Text(comment.message)
+                Text(comment.text)
                     .font(.subheadline)
                     .foregroundStyle(Color.white.opacity(0.88))
                     .fixedSize(horizontal: false, vertical: true)
             }
-
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 13)
     }
+}
+
+private func commentAvatar(_ comment: CapriceComment, size: CGFloat) -> some View {
+    Text(String(comment.username.prefix(1)).uppercased())
+        .font(.system(size: size * 0.42, weight: .bold))
+        .foregroundStyle(.black)
+        .frame(width: size, height: size)
+        .background(ProfileStyle.avatarColor(for: comment.username), in: Circle())
+        .accessibilityHidden(true)
 }
