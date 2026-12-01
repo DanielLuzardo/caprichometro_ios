@@ -250,7 +250,6 @@
 "Reintentar resultados" = "Retry results";
 "Reintentar voto" = "Retry vote";
 "Resultados no disponibles." = "Results are unavailable.";
-"Resumen de hasta 50 dudas del perfil." = "A summary of up to 50 profile caprices.";
 "Ropa" = "Clothing";
 "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu contraseña para continuar." = "Your account, profile, username, friendships, caprices and their votes, and blocked users will be deleted. This cannot be undone. Confirm your password to continue.";
 "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu identidad con Google para continuar." = "Your account, profile, username, friendships, caprices and their votes, and blocked users will be deleted. This cannot be undone. Confirm your identity with Google to continue.";
@@ -261,7 +260,6 @@
 "Selecciona una de las dos opciones." = "Select one of the two options.";
 "Seleccionar" = "Select";
 "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos." = "This will be public: people browsing General near you can see and vote on it. It will also appear in your friends’ feed.";
-"Si no quieres indicarlo, deja este campo vacío." = "Leave this field blank if you do not want to share it.";
 "Sin conexión. El contenido puede no estar actualizado." = "Offline. Content may be out of date.";
 "Sin votos" = "No votes";
 "Sin votos no puedes confirmar una decisión final." = "You need at least one vote to confirm a final decision.";
@@ -332,10 +330,4 @@
 "¿Qué decidiste al final?" = "What did you decide in the end?";
 "¿Qué opinas?" = "What do you think?";
 "¿Ya tienes cuenta?" = "Already have an account?";
-"🎉 Plan" = "🎉 Plan";
-"🛍️ Compra" = "🛍️ Purchase";
-"👕 Ropa" = "👕 Clothing";
-"📱 Tecnología" = "📱 Technology";
-"🍕 Comida" = "🍕 Food";
-"✈️ Viajes" = "✈️ Travel";
-"✨ Otro" = "✨ Other";
+"GANADOR" = "WINNER";

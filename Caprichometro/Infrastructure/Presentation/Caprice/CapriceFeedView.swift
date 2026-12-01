@@ -480,18 +480,8 @@ struct CapriceFeedView: View {
             .padding(.horizontal, 16)
         } else {
             VStack(spacing: 0) {
-                Text("👀")
-                    .font(.system(size: 30))
-                    .frame(width: 68, height: 68)
-                    .background(Style.card, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(Style.border, lineWidth: 1)
-                    }
-                    .accessibilityHidden(true)
-
                 Text("Nada por aquí todavía")
                     .font(.title3.bold())
-                    .padding(.top, 18)
                 Text("Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes.")
                     .font(.subheadline)
                     .foregroundStyle(Style.secondary)

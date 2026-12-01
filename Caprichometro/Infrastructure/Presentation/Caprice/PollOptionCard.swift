@@ -30,7 +30,7 @@ struct PollOptionCard: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
                     if isWinner {
-                        Text("🏆 GANADOR")
+                        Text(AppLanguage.localized("GANADOR"))
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(lime)
                     }

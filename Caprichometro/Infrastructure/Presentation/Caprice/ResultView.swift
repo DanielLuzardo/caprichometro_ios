@@ -327,7 +327,7 @@ struct ResultView: View {
         return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 if isWinner {
-                    Text("🏆 GANADOR")
+                    Text(AppLanguage.localized("GANADOR"))
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(lime)
                         .lineLimit(1)

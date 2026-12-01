@@ -393,7 +393,6 @@ struct ProfileView: View {
                     .padding(.vertical, 24)
             } else if viewModel.caprices.isEmpty && viewModel.memoriesErrorMessage == nil {
                 VStack(spacing: 8) {
-                    Text("💭").font(.system(size: 36))
                     Text(viewModel.isOwnProfile ? "Aún no tienes caprichos publicados." : "Este usuario aún no tiene caprichos.")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)

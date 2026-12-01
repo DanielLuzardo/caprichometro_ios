@@ -250,7 +250,6 @@
 "Reintentar resultados" = "Reintentar resultados";
 "Reintentar voto" = "Reintentar voto";
 "Resultados no disponibles." = "Resultados no disponibles.";
-"Resumen de hasta 50 dudas del perfil." = "Resumen de hasta 50 dudas del perfil.";
 "Ropa" = "Ropa";
 "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu contraseña para continuar." = "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu contraseña para continuar.";
 "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu identidad con Google para continuar." = "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Confirma tu identidad con Google para continuar.";
@@ -261,7 +260,6 @@
 "Selecciona una de las dos opciones." = "Selecciona una de las dos opciones.";
 "Seleccionar" = "Seleccionar";
 "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos." = "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos.";
-"Si no quieres indicarlo, deja este campo vacío." = "Si no quieres indicarlo, deja este campo vacío.";
 "Sin conexión. El contenido puede no estar actualizado." = "Sin conexión. El contenido puede no estar actualizado.";
 "Sin votos" = "Sin votos";
 "Sin votos no puedes confirmar una decisión final." = "Sin votos no puedes confirmar una decisión final.";
@@ -332,10 +330,4 @@
 "¿Qué decidiste al final?" = "¿Qué decidiste al final?";
 "¿Qué opinas?" = "¿Qué opinas?";
 "¿Ya tienes cuenta?" = "¿Ya tienes cuenta?";
-"🎉 Plan" = "🎉 Plan";
-"🛍️ Compra" = "🛍️ Compra";
-"👕 Ropa" = "👕 Ropa";
-"📱 Tecnología" = "📱 Tecnología";
-"🍕 Comida" = "🍕 Comida";
-"✈️ Viajes" = "✈️ Viajes";
-"✨ Otro" = "✨ Otro";
+"GANADOR" = "GANADOR";

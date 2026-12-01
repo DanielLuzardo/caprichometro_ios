@@ -328,13 +328,13 @@ struct CreateCapriceView: View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("¿De qué se trata?")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                typeButton("🛍️ Compra", value: "Compra")
-                typeButton("🎉 Plan", value: "Plan")
-                typeButton("👕 Ropa", value: "Ropa")
-                typeButton("📱 Tecnología", value: "Tecnología")
-                typeButton("🍕 Comida", value: "Comida")
-                typeButton("✈️ Viajes", value: "Viajes")
-                typeButton("✨ Otro", value: "Otro")
+                typeButton("Compra", value: "Compra")
+                typeButton("Plan", value: "Plan")
+                typeButton("Ropa", value: "Ropa")
+                typeButton("Tecnología", value: "Tecnología")
+                typeButton("Comida", value: "Comida")
+                typeButton("Viajes", value: "Viajes")
+                typeButton("Otro", value: "Otro")
             }
         }
     }
@@ -645,16 +645,10 @@ struct CreateCapriceView: View {
                 }
             }
 
-            if field == .price {
-                if let message = viewModel.priceValidationMessage {
-                    Text(AppLanguage.localized(message))
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                } else {
-                    Text("Si no quieres indicarlo, deja este campo vacío.")
-                        .font(.caption)
-                        .foregroundStyle(Palette.muted)
-                }
+            if field == .price, let message = viewModel.priceValidationMessage {
+                Text(AppLanguage.localized(message))
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
         }
     }
@@ -778,8 +772,6 @@ struct CreateCapriceView: View {
                     Text(AppLanguage.localized(publishTitle))
                 } else {
                     Text(AppLanguage.localized(publishTitle))
-                    Image(systemName: "arrow.right")
-                        .accessibilityHidden(true)
                 }
             }
             .font(.body.bold())

@@ -26,10 +26,6 @@ struct ProfileStatisticsView: View {
                         .tint(ProfileStyle.lime)
                 }
             }
-
-            Text("Resumen de hasta 50 dudas del perfil.")
-                .font(.system(size: 12))
-                .foregroundStyle(ProfileStyle.secondary)
         }
     }
 

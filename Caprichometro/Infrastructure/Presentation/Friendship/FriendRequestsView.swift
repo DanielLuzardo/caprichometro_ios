@@ -31,9 +31,6 @@ struct FriendRequestsView: View {
                             systemImage: "person.crop.circle"
                         )
 
-                        Text("Quiere ser tu amigo.")
-                            .foregroundStyle(.secondary)
-
                         HStack {
                             Button("Aceptar") {
                                 Task {
