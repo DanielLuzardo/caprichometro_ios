@@ -1,16 +1,25 @@
 import Foundation
 
 enum ProfileCategory: String, CaseIterable, Hashable, Sendable {
-    case purchases, plans, clothing, other
+    case purchases, plans, clothing, technology, food, travel, other
 
     init(capriceType: String) {
-        let type = capriceType.lowercased()
+        let type = capriceType
+            .lowercased()
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "es_ES"))
+
         if type.contains("compra") {
             self = .purchases
         } else if type.contains("plan") {
             self = .plans
         } else if type.contains("ropa") {
             self = .clothing
+        } else if type.contains("tecnologia") {
+            self = .technology
+        } else if type.contains("comida") {
+            self = .food
+        } else if type.contains("viaje") {
+            self = .travel
         } else {
             self = .other
         }

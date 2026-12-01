@@ -53,6 +53,10 @@
 "Cerrar foto" = "Close photo";
 "Comentarios" = "Comments";
 "Compra" = "Purchase";
+"Comida" = "Food";
+"Otro" = "Other";
+"Tecnología" = "Technology";
+"Viajes" = "Travel";
 "Compras" = "Purchases";
 "Comprobando sesión…" = "Checking session…";
 "Comprobando tu voto…" = "Checking your vote…";
@@ -80,6 +84,15 @@
 "Ej. Sí, hazlo." = "e.g. Yes, do it.";
 "Ej. ¿Me compro estas zapatillas?" = "e.g. Should I buy these shoes?";
 "Ej. ¿Voy a correr?" = "e.g. Am I going running?";
+"Ej. ¿Me pongo esta chaqueta?" = "e.g. Should I wear this jacket?";
+"Ej. ¿Me compro estos auriculares?" = "e.g. Should I buy these headphones?";
+"Ej. ¿Pido pizza para cenar?" = "e.g. Should I order pizza for dinner?";
+"Ej. ¿Me escapo a Roma este finde?" = "e.g. Should I go to Rome this weekend?";
+"Ej. ¿Me apunto a clases de baile?" = "e.g. Should I sign up for dance classes?";
+"Ej. Sí, póntela" = "e.g. Yes, wear it.";
+"Ej. No, mejor no." = "e.g. No, better not.";
+"Ej. Sí, pídelo" = "e.g. Yes, order it.";
+"Ej. No, esta vez no" = "e.g. No, not this time.";
 "El correo o la contraseña no son correctos." = "The email or password is incorrect.";
 "El precio no puede ser negativo." = "Price cannot be negative.";
 "El precio no puede superar 1.000.000 €." = "Price cannot exceed €1,000,000.";
@@ -319,3 +332,8 @@
 "¿Ya tienes cuenta?" = "Already have an account?";
 "🎉 Plan" = "🎉 Plan";
 "🛍️ Compra" = "🛍️ Purchase";
+"👕 Ropa" = "👕 Clothing";
+"📱 Tecnología" = "📱 Technology";
+"🍕 Comida" = "🍕 Food";
+"✈️ Viajes" = "✈️ Travel";
+"✨ Otro" = "✨ Other";

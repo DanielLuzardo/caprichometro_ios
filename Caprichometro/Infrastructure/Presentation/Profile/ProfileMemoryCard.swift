@@ -10,7 +10,10 @@ struct ProfileMemoryCard: View {
         case "compra", "compras": "🛍️"
         case "comida", "cena", "almuerzo": "🍕"
         case "ropa": "👕"
-        case "plan", "planes", "viaje", "fiesta": "🎉"
+        case "tecnología", "tecnologia": "📱"
+        case "viaje", "viajes": "✈️"
+        case "plan", "planes", "fiesta": "🎉"
+        case "otro", "otros": "✨"
         default: "✨"
         }
     }

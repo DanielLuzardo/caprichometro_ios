@@ -121,9 +121,7 @@ struct CreateCapriceView: View {
 
                 inputField(
                     "Tu duda o capricho",
-                    placeholder: viewModel.type == "Plan"
-                        ? "Ej. ¿Voy a correr?"
-                        : "Ej. ¿Me compro estas zapatillas?",
+                    placeholder: viewModel.questionPlaceholder,
                     text: $viewModel.question,
                     field: .question
                 )
@@ -139,13 +137,13 @@ struct CreateCapriceView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     inputField(
                         "Opción A (Respuesta 1)",
-                        placeholder: viewModel.type == "Plan" ? "Ej. Sí, hazlo." : "Ej. Sí, cómpratelo",
+                        placeholder: viewModel.answer1Placeholder,
                         text: $viewModel.answer1,
                         field: .answer1
                     )
                     inputField(
                         "Opción B (Respuesta 2)",
-                        placeholder: viewModel.type == "Plan" ? "Ej. No, no lo hagas" : "Ej. No, no te lo compres",
+                        placeholder: viewModel.answer2Placeholder,
                         text: $viewModel.answer2,
                         field: .answer2
                     )
@@ -329,9 +327,14 @@ struct CreateCapriceView: View {
     private var typeSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("¿De qué se trata?")
-            HStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 typeButton("🛍️ Compra", value: "Compra")
                 typeButton("🎉 Plan", value: "Plan")
+                typeButton("👕 Ropa", value: "Ropa")
+                typeButton("📱 Tecnología", value: "Tecnología")
+                typeButton("🍕 Comida", value: "Comida")
+                typeButton("✈️ Viajes", value: "Viajes")
+                typeButton("✨ Otro", value: "Otro")
             }
         }
     }

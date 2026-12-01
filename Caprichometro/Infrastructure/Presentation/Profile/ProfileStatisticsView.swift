@@ -85,6 +85,7 @@ struct ProfileStatisticsView: View {
 
     private var categoryCard: some View {
         let statistics = viewModel.categoryStatistics
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
         return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text(viewModel.isOwnProfile ? "Mis categorías" : "Sus categorías")
@@ -97,19 +98,21 @@ struct ProfileStatisticsView: View {
                     .buttonStyle(.plain)
                     .disabled(viewModel.caprices.isEmpty)
             }
-            HStack(alignment: .top, spacing: 8) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                 ForEach(ProfileCategory.allCases, id: \.self) { category in
                     VStack(spacing: 0) {
                         Image(systemName: category.icon)
-                            .font(.system(size: 24))
+                            .font(.system(size: 20))
                             .foregroundStyle(ProfileStyle.color(category.iconColor))
-                            .frame(width: 54, height: 54)
+                            .frame(width: 44, height: 44)
                             .background(ProfileStyle.color(category.backgroundColor), in: Circle())
                             .accessibilityHidden(true)
                         Text(AppLanguage.localized(category.title))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(ProfileStyle.secondary)
-                            .padding(.top, 8)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.top, 6)
                         Text(hasCapricesData ? "\(statistics.count(for: category))" : "—")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(.white)
@@ -257,6 +260,9 @@ private enum CapriceCategoryFilter: CaseIterable, Hashable {
     case purchases
     case plans
     case clothing
+    case technology
+    case food
+    case travel
     case other
 
     var category: ProfileCategory? {
@@ -265,6 +271,9 @@ private enum CapriceCategoryFilter: CaseIterable, Hashable {
         case .purchases: .purchases
         case .plans: .plans
         case .clothing: .clothing
+        case .technology: .technology
+        case .food: .food
+        case .travel: .travel
         case .other: .other
         }
     }
@@ -305,6 +314,9 @@ private extension ProfileCategory {
         case .purchases: "Compras"
         case .plans: "Planes"
         case .clothing: "Ropa"
+        case .technology: "Tecnología"
+        case .food: "Comida"
+        case .travel: "Viajes"
         case .other: "Otros"
         }
     }
@@ -313,6 +325,9 @@ private extension ProfileCategory {
         case .purchases: "bag"
         case .plans: "party.popper"
         case .clothing: "hanger"
+        case .technology: "iphone"
+        case .food: "fork.knife"
+        case .travel: "airplane"
         case .other: "ellipsis"
         }
     }
@@ -321,6 +336,9 @@ private extension ProfileCategory {
         case .purchases: 0x381A26
         case .plans: 0x241B3B
         case .clothing: 0x302B1B
+        case .technology: 0x1C2A3B
+        case .food: 0x3B241E
+        case .travel: 0x1C2C3B
         case .other: 0x242426
         }
     }
@@ -329,6 +347,9 @@ private extension ProfileCategory {
         case .purchases: 0xF472B6
         case .plans: 0xA78BFA
         case .clothing: 0xFBBF24
+        case .technology: 0x60A5FA
+        case .food: 0xFB923C
+        case .travel: 0x60A5FA
         case .other: 0x9CA3AF
         }
     }

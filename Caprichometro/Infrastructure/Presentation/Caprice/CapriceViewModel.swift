@@ -41,6 +41,9 @@ final class CreateCapriceViewModel {
     private let currentUserIDProvider: @MainActor () -> String?
 
     private struct DefaultAnswers {
+        let questionPlaceholder: String
+        let answer1Placeholder: String
+        let answer2Placeholder: String
         let first: String
         let second: String
     }
@@ -64,6 +67,9 @@ final class CreateCapriceViewModel {
     }
 
     var hasDuplicateAnswers: Bool { draft.hasDuplicateAnswers }
+    var questionPlaceholder: String { Self.defaultAnswers(for: type).questionPlaceholder }
+    var answer1Placeholder: String { Self.defaultAnswers(for: type).answer1Placeholder }
+    var answer2Placeholder: String { Self.defaultAnswers(for: type).answer2Placeholder }
 
     func selectType(_ selectedType: String) {
         guard selectedType != type else { return }
@@ -81,9 +87,61 @@ final class CreateCapriceViewModel {
     private static func defaultAnswers(for type: String) -> DefaultAnswers {
         switch type {
         case "Plan":
-            DefaultAnswers(first: "Sí, hazlo.", second: "No, no lo hagas")
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Voy a correr?",
+                answer1Placeholder: "Ej. Sí, hazlo.",
+                answer2Placeholder: "Ej. No, no lo hagas",
+                first: "Sí, hazlo.",
+                second: "No, no lo hagas"
+            )
+        case "Ropa":
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Me pongo esta chaqueta?",
+                answer1Placeholder: "Ej. Sí, póntela",
+                answer2Placeholder: "Ej. No, mejor no.",
+                first: "Sí, póntela",
+                second: "No, mejor no."
+            )
+        case "Tecnología":
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Me compro estos auriculares?",
+                answer1Placeholder: "Ej. Sí, cómpratelo",
+                answer2Placeholder: "Ej. No, no te lo compres",
+                first: "Sí, cómpratelo",
+                second: "No, no te lo compres"
+            )
+        case "Comida":
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Pido pizza para cenar?",
+                answer1Placeholder: "Ej. Sí, pídelo",
+                answer2Placeholder: "Ej. No, mejor no.",
+                first: "Sí, pídelo",
+                second: "No, mejor no."
+            )
+        case "Viajes":
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Me escapo a Roma este finde?",
+                answer1Placeholder: "Ej. Sí, hazlo.",
+                answer2Placeholder: "Ej. No, esta vez no",
+                first: "Sí, hazlo.",
+                second: "No, esta vez no"
+            )
+        case "Otro":
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Me apunto a clases de baile?",
+                answer1Placeholder: "Ej. Sí, hazlo.",
+                answer2Placeholder: "Ej. No, no lo hagas",
+                first: "Sí, hazlo.",
+                second: "No, no lo hagas"
+            )
         default:
-            DefaultAnswers(first: "Sí, cómpratelo", second: "No, no te lo compres")
+            DefaultAnswers(
+                questionPlaceholder: "Ej. ¿Me compro estas zapatillas?",
+                answer1Placeholder: "Ej. Sí, cómpratelo",
+                answer2Placeholder: "Ej. No, no te lo compres",
+                first: "Sí, cómpratelo",
+                second: "No, no te lo compres"
+            )
         }
     }
 

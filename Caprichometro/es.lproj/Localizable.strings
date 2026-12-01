@@ -53,6 +53,10 @@
 "Cerrar foto" = "Cerrar foto";
 "Comentarios" = "Comentarios";
 "Compra" = "Compra";
+"Comida" = "Comida";
+"Otro" = "Otro";
+"Tecnología" = "Tecnología";
+"Viajes" = "Viajes";
 "Compras" = "Compras";
 "Comprobando sesión…" = "Comprobando sesión…";
 "Comprobando tu voto…" = "Comprobando tu voto…";
@@ -80,6 +84,15 @@
 "Ej. Sí, hazlo." = "Ej. Sí, hazlo.";
 "Ej. ¿Me compro estas zapatillas?" = "Ej. ¿Me compro estas zapatillas?";
 "Ej. ¿Voy a correr?" = "Ej. ¿Voy a correr?";
+"Ej. ¿Me pongo esta chaqueta?" = "Ej. ¿Me pongo esta chaqueta?";
+"Ej. ¿Me compro estos auriculares?" = "Ej. ¿Me compro estos auriculares?";
+"Ej. ¿Pido pizza para cenar?" = "Ej. ¿Pido pizza para cenar?";
+"Ej. ¿Me escapo a Roma este finde?" = "Ej. ¿Me escapo a Roma este finde?";
+"Ej. ¿Me apunto a clases de baile?" = "Ej. ¿Me apunto a clases de baile?";
+"Ej. Sí, póntela" = "Ej. Sí, póntela";
+"Ej. No, mejor no." = "Ej. No, mejor no.";
+"Ej. Sí, pídelo" = "Ej. Sí, pídelo";
+"Ej. No, esta vez no" = "Ej. No, esta vez no";
 "El correo o la contraseña no son correctos." = "El correo o la contraseña no son correctos.";
 "El precio no puede ser negativo." = "El precio no puede ser negativo.";
 "El precio no puede superar 1.000.000 €." = "El precio no puede superar 1.000.000 €.";
@@ -319,3 +332,8 @@
 "¿Ya tienes cuenta?" = "¿Ya tienes cuenta?";
 "🎉 Plan" = "🎉 Plan";
 "🛍️ Compra" = "🛍️ Compra";
+"👕 Ropa" = "👕 Ropa";
+"📱 Tecnología" = "📱 Tecnología";
+"🍕 Comida" = "🍕 Comida";
+"✈️ Viajes" = "✈️ Viajes";
+"✨ Otro" = "✨ Otro";
