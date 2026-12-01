@@ -23,6 +23,8 @@ struct LoggedInView: View {
 
     @State private var notificationsViewModel =
         CapriceComposition.makeFriendNotificationsViewModel()
+    @State private var ownCommentNotificationsViewModel =
+        CapriceComposition.makeOwnCommentNotificationsViewModel()
     @State private var notificationRetryVersion = 0
     @State private var connectivityMonitor = NetworkConnectivityMonitor()
 
@@ -41,6 +43,18 @@ struct LoggedInView: View {
             initialFeedReady: feedViewModel.hasSettledInitialLoadForCurrentUser,
             friends: friendRequestsViewModel?.friends ?? [],
             retryVersion: notificationRetryVersion
+        )
+    }
+
+    private struct CommentNotificationObservationID: Equatable {
+        let isInBackground: Bool
+        let userID: String?
+    }
+
+    private var commentNotificationObservationID: CommentNotificationObservationID {
+        CommentNotificationObservationID(
+            isInBackground: scenePhase == .background,
+            userID: feedViewModel.currentUserID
         )
     }
 
@@ -236,6 +250,14 @@ struct LoggedInView: View {
                     friends: friendRequestsViewModel?.friends ?? []
                 )
             }
+        }
+        .task(id: commentNotificationObservationID) {
+            let observation = commentNotificationObservationID
+            guard !observation.isInBackground, let userID = observation.userID else {
+                ownCommentNotificationsViewModel.reset()
+                return
+            }
+            await ownCommentNotificationsViewModel.observe(for: userID)
         }
         .onChange(of: scenePhase) { oldPhase, newPhase in
             guard oldPhase != .active, newPhase == .active,

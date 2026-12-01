@@ -36,6 +36,36 @@ final class UserNotificationsCapriceRepository:
         try await notificationCenter.add(request)
     }
 
+    func showComment(
+        _ comment: CapriceComment,
+        recipientUserID: String
+    ) async throws {
+        try Task.checkCancellation()
+        guard comment.userID != recipientUserID else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = AppLanguage.localized("notification.comment.title")
+        content.body = String.localizedStringWithFormat(
+            AppLanguage.localized("notification.comment.body"),
+            comment.username,
+            String(comment.text.prefix(120))
+        )
+        content.sound = .default
+        content.threadIdentifier = "caprice-comments"
+        content.userInfo = [
+            "capriceID": comment.capriceID,
+            "recipientUserID": recipientUserID,
+            "commentID": comment.id
+        ]
+
+        let request = UNNotificationRequest(
+            identifier: "caprice-comment-\(comment.id)",
+            content: content,
+            trigger: nil
+        )
+        try await notificationCenter.add(request)
+    }
+
     func showFriendCaprice(
         for caprice: Caprice,
         authorUsername: String,

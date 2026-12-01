@@ -310,6 +310,8 @@
 "notification.caprice.closed.title" = "Poll closed!";
 "notification.caprice.created.body" = "Your friends have 5 minutes to vote.";
 "notification.caprice.created.title" = "A caprice is live! ⏳";
+"notification.comment.title" = "New comment on your caprice";
+"notification.comment.body" = "@%@ commented: “%@”";
 "notification.friend.active.body" = "%@\nYou can vote until %@.";
 "notification.friend.closed.body" = "%@\nThe poll closed at %@.";
 "notification.friend.created.title" = "@%@ posted a caprice";

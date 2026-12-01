@@ -17,6 +17,13 @@ struct ObserveCapriceCommentsUseCase {
     func execute(capriceID: String, limit: Int?) -> AsyncThrowingStream<[CapriceComment], Error> {
         repository.observe(capriceID: capriceID, limit: limit)
     }
+
+    func observeNewComments(
+        for capriceOwnerUserID: String,
+        since date: Date
+    ) -> AsyncThrowingStream<[CapriceComment], Error> {
+        repository.observeNewComments(for: capriceOwnerUserID, since: date)
+    }
 }
 
 @MainActor

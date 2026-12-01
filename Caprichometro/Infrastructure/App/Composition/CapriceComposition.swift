@@ -149,6 +149,18 @@ enum CapriceComposition {
         )
     }
 
+    static func makeOwnCommentNotificationsViewModel() -> OwnCapriceCommentNotificationsViewModel {
+        let auth = Auth.auth()
+        let commentRepository = FirestoreCapriceCommentRepository()
+        return OwnCapriceCommentNotificationsViewModel(
+            observeComments: ObserveCapriceCommentsUseCase(repository: commentRepository),
+            notifyComment: NotifyCapriceCommentUseCase(
+                repository: UserNotificationsCapriceRepository()
+            ),
+            currentUserIDProvider: { auth.currentUser?.uid }
+        )
+    }
+
     static func makeFeedViewModel() -> CapriceFeedViewModel {
         let auth = Auth.auth()
         let database = Firestore.firestore()
