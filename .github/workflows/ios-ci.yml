@@ -93,7 +93,7 @@ jobs:
 
       - name: Restore Swift package cache
         id: swiftpm-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/SourcePackages
           key: ${{ runner.os }}-xcode-27.2-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -102,7 +102,7 @@ jobs:
 
       - name: Restore Xcode build cache
         id: xcode-build-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ${{ runner.temp }}/DerivedData/Build
@@ -155,14 +155,14 @@ jobs:
 
       - name: Save Swift package cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/SourcePackages
           key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
 
       - name: Save Xcode build cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ${{ runner.temp }}/DerivedData/Build
