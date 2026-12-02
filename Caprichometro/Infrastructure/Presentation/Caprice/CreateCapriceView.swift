@@ -78,7 +78,7 @@ struct CreateCapriceView: View {
     private var audienceTitle: String {
         if isLoadingFriends { return "Cargando amigos…" }
         if hasAudienceLoadError { return "No se pudieron cargar los amigos" }
-        guard !availableFriends.isEmpty else { return "Solo tú" }
+        guard !availableFriends.isEmpty else { return selectsAllFriends ? "Todos tus amigos" : "Solo tú" }
         if selectsAllFriends { return "Todos tus amigos" }
         return String.localizedStringWithFormat(AppLanguage.localized("audience.selected.friends"), selectedFriendIDs.count, availableFriends.count)
     }
@@ -89,8 +89,8 @@ struct CreateCapriceView: View {
         if viewModel.isNearbyDiscoveryEnabled {
             return "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos."
         }
+        if selectsAllFriends { return "Tus amigos actuales y los que aceptes después podrán verla y votar." }
         if selectedFriendIDs.isEmpty { return "Ningún amigo podrá verla." }
-        if selectsAllFriends { return "Tus amigos podrán verla y votar." }
         return "Solo las personas que elijas podrán verla y votar."
     }
 
@@ -99,7 +99,9 @@ struct CreateCapriceView: View {
         if hasAudienceLoadError { return "Reintenta la carga de amigos" }
         if viewModel.isNearbyDiscoveryEnabled { return "Publicar en General" }
         let count = selectedFriendIDs.count
-        if count == 0 { return "Publicar solo para mí" }
+        if count == 0 {
+            return selectsAllFriends ? "Publicar para mis amigos" : "Publicar solo para mí"
+        }
         if count == 1 { return "Lanzar a 1 amigo" }
         return String.localizedStringWithFormat(AppLanguage.localized("audience.publish.friends"), count)
     }
@@ -172,7 +174,7 @@ struct CreateCapriceView: View {
                             ? "Cargando amigos…"
                             : hasAudienceLoadError
                                 ? "Audiencia no disponible"
-                                : selectedFriendIDs.isEmpty
+                                : selectedFriendIDs.isEmpty && !selectsAllFriends
                                     ? "Capricho privado"
                                     : "Audiencia seleccionada",
                         message: audienceDescription
@@ -194,7 +196,7 @@ struct CreateCapriceView: View {
 
                         Button("Reintentar") {
                             Task {
-                                await viewModel.save(visibleToUserIDs: Array(selectedFriendIDs))
+                                await viewModel.save(visibleToUserIDs: selectsAllFriends ? nil : Array(selectedFriendIDs))
                             }
                         }
                         .font(.footnote.bold())
@@ -758,7 +760,7 @@ struct CreateCapriceView: View {
         Button {
             focusedField = nil
             Task {
-                await viewModel.save(visibleToUserIDs: Array(selectedFriendIDs))
+                await viewModel.save(visibleToUserIDs: selectsAllFriends ? nil : Array(selectedFriendIDs))
             }
         } label: {
             HStack(spacing: 8) {
