@@ -433,7 +433,11 @@ struct ProfileView: View {
                         NavigationLink {
                             ActivePollView(
                                 caprice: caprice,
-                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username
+                                authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username,
+                                onCapriceUpdated: viewModel.updateCapriceLocally,
+                                onCapriceDeleted: { capriceID in
+                                    viewModel.removeCapriceLocally(capriceID, ownerID: caprice.userID)
+                                }
                             )
                             .id(caprice.id)
                         } label: {

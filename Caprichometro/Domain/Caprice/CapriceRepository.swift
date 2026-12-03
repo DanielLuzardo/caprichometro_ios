@@ -8,6 +8,8 @@
 @MainActor
 protocol CapriceRepository: AnyObject {
     func save(_ caprice: Caprice) async throws -> String
+    func updateCaprice(_ caprice: Caprice) async throws
+    func deleteCaprice(id: String, ownerID: String) async throws
     func deleteCaprices(for userID: String) async throws
 
     func getCaprices(
@@ -19,6 +21,21 @@ protocol CapriceRepository: AnyObject {
         userIDs: [String],
         limitPerUser: Int
     ) async throws -> [Caprice]
+}
+
+enum CapriceRepositoryError: Error {
+    case operationNotSupported
+    case capriceNotFound
+}
+
+extension CapriceRepository {
+    func updateCaprice(_ caprice: Caprice) async throws {
+        throw CapriceRepositoryError.operationNotSupported
+    }
+
+    func deleteCaprice(id: String, ownerID: String) async throws {
+        throw CapriceRepositoryError.operationNotSupported
+    }
 }
 
 extension CapriceRepository {

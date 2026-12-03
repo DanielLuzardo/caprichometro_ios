@@ -20,11 +20,16 @@ final class ActivePollViewModel {
     private(set) var finalDecisionAt: Int64?
     private(set) var isSavingFinalDecision = false
     private(set) var finalDecisionErrorMessage: String?
-    private let caprice: Caprice
+    private(set) var isUpdatingCaprice = false
+    private(set) var isDeletingCaprice = false
+    private(set) var capriceMutationErrorMessage: String?
+    private(set) var caprice: Caprice
     private let calculateVerdictUseCase = CalculateVerdictUseCase()
     private let repository: any VoteRepository
     private let castVoteUseCase: CastVoteUseCase
     private let observeVotesUseCase: ObserveVotesUseCase
+    private let updateCapriceUseCase: UpdateCapriceUseCase?
+    private let deleteCapriceUseCase: DeleteCapriceUseCase?
     private let getCapriceDetailsUseCase: GetCapriceDetailsUseCase?
     private let confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase?
     private let currentUserIDProvider: @MainActor () -> String?
@@ -41,6 +46,8 @@ final class ActivePollViewModel {
         repository: any VoteRepository,
         castVoteUseCase: CastVoteUseCase,
         observeVotesUseCase: ObserveVotesUseCase,
+        updateCapriceUseCase: UpdateCapriceUseCase? = nil,
+        deleteCapriceUseCase: DeleteCapriceUseCase? = nil,
         getCapriceDetailsUseCase: GetCapriceDetailsUseCase? = nil,
         confirmFinalDecisionUseCase: ConfirmFinalDecisionUseCase? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
@@ -49,6 +56,8 @@ final class ActivePollViewModel {
         self.repository = repository
         self.castVoteUseCase = castVoteUseCase
         self.observeVotesUseCase = observeVotesUseCase
+        self.updateCapriceUseCase = updateCapriceUseCase
+        self.deleteCapriceUseCase = deleteCapriceUseCase
         self.getCapriceDetailsUseCase = getCapriceDetailsUseCase
         self.confirmFinalDecisionUseCase = confirmFinalDecisionUseCase
         self.currentUserIDProvider = currentUserIDProvider
@@ -62,6 +71,125 @@ final class ActivePollViewModel {
     var verdict: VerdictResult? {
         guard hasLoadedVotes else { return nil }
         return calculateVerdictUseCase.execute(caprice: caprice, votes: votes)
+    }
+
+    func canEditCaprice(at date: Date) -> Bool {
+        guard let userID = currentUserIDProvider(),
+              userID == caprice.userID,
+              loadedUserID == userID else { return false }
+        return Int64(date.timeIntervalSince1970 * 1_000) < caprice.expirationTimestamp
+            && hasLoadedVotes
+            && votes.isEmpty
+            && !isUpdatingCaprice
+            && !isDeletingCaprice
+    }
+
+    func updateCaprice(
+        type: String,
+        question: String,
+        answer1: String,
+        answer2: String,
+        price: Double?
+    ) async -> Caprice? {
+        guard !isUpdatingCaprice, !isDeletingCaprice,
+              let updateCapriceUseCase else { return nil }
+        let ownerID = caprice.userID
+        isUpdatingCaprice = true
+        capriceMutationErrorMessage = nil
+        defer { isUpdatingCaprice = false }
+
+        do {
+            let updated = try await updateCapriceUseCase.execute(
+                caprice: caprice,
+                type: type,
+                question: question,
+                answer1: answer1,
+                answer2: answer2,
+                price: price
+            )
+            guard currentUserIDProvider() == ownerID else { return nil }
+            caprice = updated
+            return updated
+        } catch is CancellationError {
+            return nil
+        } catch {
+            capriceMutationErrorMessage = mutationMessage(for: error, deleting: false)
+            log(error)
+            return nil
+        }
+    }
+
+    func deleteCaprice() async -> Bool {
+        guard !isUpdatingCaprice, !isDeletingCaprice,
+              let deleteCapriceUseCase else { return false }
+        let ownerID = caprice.userID
+        isDeletingCaprice = true
+        capriceMutationErrorMessage = nil
+        defer { isDeletingCaprice = false }
+
+        do {
+            try await deleteCapriceUseCase.execute(capriceID: caprice.id, ownerID: ownerID)
+            return currentUserIDProvider() == ownerID
+        } catch is CancellationError {
+            return false
+        } catch {
+            capriceMutationErrorMessage = mutationMessage(for: error, deleting: true)
+            log(error)
+            return false
+        }
+    }
+
+    func clearCapriceMutationError() {
+        capriceMutationErrorMessage = nil
+    }
+
+    private func mutationMessage(for error: Error, deleting: Bool) -> String {
+        if let error = error as? UpdateCapriceUseCaseError {
+            switch error {
+            case .notAuthor:
+                return "Solo el autor puede modificar esta publicación."
+            case .pollClosed:
+                return "Ya no puedes editar un capricho cerrado."
+            case .hasVotes:
+                return "No puedes editar un capricho que ya recibió votos."
+            }
+        }
+
+        if let error = error as? DeleteCapriceUseCaseError {
+            switch error {
+            case .notAuthor:
+                return "Solo el autor puede modificar esta publicación."
+            case .missingCapriceID:
+                return "No se encontró este capricho."
+            }
+        }
+
+        if let error = error as? CapriceRepositoryError, case .capriceNotFound = error {
+            return "No se encontró este capricho."
+        }
+
+        if let error = error as? CapriceValidationError {
+            switch error {
+            case .questionRequired:
+                return "Escribe una pregunta."
+            case .questionTooShort:
+                return "La pregunta debe tener al menos 6 caracteres."
+            case .questionTooLong:
+                return "La pregunta no puede superar 200 caracteres."
+            case .firstAnswerRequired, .secondAnswerRequired:
+                return "Escribe las dos opciones."
+            case .firstAnswerTooLong, .secondAnswerTooLong:
+                return "Cada opción puede tener hasta 60 caracteres."
+            case .duplicateAnswers:
+                return "Las dos opciones deben ser diferentes."
+            case .invalidPrice:
+                return "Escribe un precio válido entre 0 y 1.000.000 €."
+            }
+        }
+
+        return deleting
+            ? "No se pudo eliminar el capricho. Inténtalo otra vez."
+            : "No se pudo modificar el capricho. Inténtalo otra vez."
     }
 
     func refreshFinalDecision() async {

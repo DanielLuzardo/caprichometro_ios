@@ -5,22 +5,26 @@ import UIKit
 private enum ActivePollSheet: String, Identifiable {
     case comments
     case report
+    case edit
 
     var id: String { rawValue }
 }
 
 struct ActivePollView: View {
-    let caprice: Caprice
+    @State private var caprice: Caprice
     let authorUsername: String?
     let onReturnHome: (() -> Void)?
     let onOpenOwnProfile: (() -> Void)?
     let onOpenGeneralAuthorProfile: (() -> Void)?
     let onReportCaprice: (() -> Void)?
+    let onCapriceUpdated: ((Caprice) -> Void)?
+    let onCapriceDeleted: ((String) -> Void)?
     @State private var viewModel: ActivePollViewModel
     @State private var placeNameViewModel: ApproximatePlaceNameViewModel
     @State private var showsResult: Bool
     @State private var showsPhoto = false
     @State private var activeSheet: ActivePollSheet?
+    @State private var showsDeleteConfirmation = false
     @Environment(\.dismiss) private var dismiss
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
@@ -42,14 +46,18 @@ struct ActivePollView: View {
         onReturnHome: (() -> Void)? = nil,
         onOpenOwnProfile: (() -> Void)? = nil,
         onOpenGeneralAuthorProfile: (() -> Void)? = nil,
-        onReportCaprice: (() -> Void)? = nil
+        onReportCaprice: (() -> Void)? = nil,
+        onCapriceUpdated: ((Caprice) -> Void)? = nil,
+        onCapriceDeleted: ((String) -> Void)? = nil
     ) {
-        self.caprice = caprice
+        _caprice = State(initialValue: caprice)
         self.authorUsername = authorUsername
         self.onReturnHome = onReturnHome
         self.onOpenOwnProfile = onOpenOwnProfile
         self.onOpenGeneralAuthorProfile = onOpenGeneralAuthorProfile
         self.onReportCaprice = onReportCaprice
+        self.onCapriceUpdated = onCapriceUpdated
+        self.onCapriceDeleted = onCapriceDeleted
         _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
         _placeNameViewModel = State(initialValue: CapriceComposition.makeApproximatePlaceNameViewModel())
@@ -99,6 +107,25 @@ struct ActivePollView: View {
         }
     }
 
+    private func handleScenePhaseChange(_ phase: ScenePhase) {
+        guard phase == .active else { return }
+        Task { await refreshLocationAndPendingVote() }
+    }
+
+    private func refreshLocationAndPendingVote() async {
+        await placeNameViewModel.load(cellID: effectiveLocationCell)
+        guard let connectivityMonitor, connectivityMonitor.isConnected else { return }
+        await viewModel.retryPendingVote()
+    }
+
+    private func handleConnectivityChange(wasConnected: Bool?, isConnected: Bool?) {
+        guard wasConnected == false,
+              isConnected == true,
+              scenePhase == .active,
+              viewModel.pendingVoteOption != nil else { return }
+        Task { await viewModel.retryPendingVote() }
+    }
+
     private var observationID: ObservationID {
         ObservationID(
             userID: viewModel.currentUserID,
@@ -146,29 +173,57 @@ struct ActivePollView: View {
             : "Ubicación aproximada"
     }
 
-    var body: some View {
-        ZStack {
-            if !canAccessVotes {
-                unavailableContent
-            } else if showsResult {
-                ResultView(
-                    caprice: caprice,
-                    authorUsername: authorUsername,
-                    viewModel: viewModel,
-                    hasAccess: canAccessVotes,
-                    canOpenAuthorProfile: canOpenAuthorProfile,
-                    onOpenAuthorProfile: openAuthorProfile,
-                    onOpenPhoto: { showsPhoto = true },
-                    onOpenComments: { activeSheet = .comments },
-                    approximateLocationDescription: approximatePlaceLabel,
-                    onReportCaprice: openReportSheet,
-                    onClose: closeResult,
-                    onRetry: { observationRetryVersion += 1 }
-                )
-            } else {
-                pollContent
-            }
+    @ViewBuilder
+    private var mainContent: some View {
+        if !canAccessVotes {
+            unavailableContent
+        } else if showsResult {
+            resultContent
+        } else {
+            pollContent
         }
+    }
+
+    private var resultContent: some View {
+        makeResultView()
+    }
+
+    private func makeResultView() -> ResultView {
+        let hasAccess: Bool = canAccessVotes
+        let canOpenProfile: Bool = canOpenAuthorProfile
+        let onOpenProfile: () -> Void = { openAuthorProfile() }
+        let onOpenPhoto: () -> Void = { showsPhoto = true }
+        let onOpenComments: () -> Void = { activeSheet = .comments }
+        let onReport: (() -> Void)? = { openReportSheet() }
+        let onDelete: (() -> Void)?
+        if viewModel.isAuthor {
+            onDelete = { requestCapriceDeletion() }
+        } else {
+            onDelete = nil
+        }
+        let onClose: () -> Void = { closeResult() }
+        let onRetry: () -> Void = { observationRetryVersion += 1 }
+        let locationDescription: String? = approximatePlaceLabel
+
+        return ResultView(
+            caprice: caprice,
+            authorUsername: authorUsername,
+            viewModel: viewModel,
+            hasAccess: hasAccess,
+            canOpenAuthorProfile: canOpenProfile,
+            onOpenAuthorProfile: onOpenProfile,
+            onOpenPhoto: onOpenPhoto,
+            onOpenComments: onOpenComments,
+            approximateLocationDescription: locationDescription,
+            onReportCaprice: onReport,
+            onDeleteCaprice: onDelete,
+            onClose: onClose,
+            onRetry: onRetry
+        )
+    }
+
+    var body: some View {
+        mainContent
         .simultaneousGesture(
             DragGesture(minimumDistance: 24, coordinateSpace: .local)
                 .onEnded { value in
@@ -203,7 +258,39 @@ struct ActivePollView: View {
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+            case .edit:
+                EditCapriceSheet(
+                    caprice: caprice,
+                    isSaving: viewModel.isUpdatingCaprice,
+                    errorMessage: viewModel.capriceMutationErrorMessage,
+                    onSave: saveCapriceEdits
+                )
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
             }
+        }
+        .confirmationDialog(
+            "¿Eliminar capricho?",
+            isPresented: $showsDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Eliminar capricho", role: .destructive) {
+                Task { await deleteCaprice() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Se eliminarán también sus votos, foto y comentarios. Esta acción no se puede deshacer.")
+        }
+        .alert(
+            "No se pudo completar la acción",
+            isPresented: Binding(
+                get: { viewModel.capriceMutationErrorMessage != nil && activeSheet != .edit },
+                set: { if !$0 { viewModel.clearCapriceMutationError() } }
+            )
+        ) {
+            Button("Entendido", role: .cancel) { viewModel.clearCapriceMutationError() }
+        } message: {
+            Text(AppLanguage.localized(viewModel.capriceMutationErrorMessage ?? "Vuelve a intentarlo."))
         }
         .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
         .navigationBarTitleDisplayMode(.inline)
@@ -216,7 +303,27 @@ struct ActivePollView: View {
                     }
                     .accessibilityLabel("Ver comentarios")
                 }
-                if !viewModel.isAuthor {
+                if viewModel.isAuthor {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            if viewModel.canEditCaprice(at: Date()) {
+                                Button {
+                                    viewModel.clearCapriceMutationError()
+                                    activeSheet = .edit
+                                } label: {
+                                    Label("Editar capricho", systemImage: "pencil")
+                                }
+                            }
+                            Button(role: .destructive, action: requestCapriceDeletion) {
+                                Label("Eliminar capricho", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("Opciones del capricho")
+                        .disabled(viewModel.isUpdatingCaprice || viewModel.isDeletingCaprice)
+                    }
+                } else {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button(role: .destructive, action: openReportSheet) {
@@ -262,24 +369,23 @@ struct ActivePollView: View {
             await placeNameViewModel.load(cellID: effectiveLocationCell)
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            Task {
-                await placeNameViewModel.load(cellID: effectiveLocationCell)
-                if connectivityMonitor?.isConnected == true {
-                    await viewModel.retryPendingVote()
-                }
-            }
+            handleScenePhaseChange(phase)
         }
         .onChange(of: connectivityMonitor?.isConnected) { wasConnected, isConnected in
-            guard wasConnected == false, isConnected == true,
-                  scenePhase == .active,
-                  viewModel.pendingVoteOption != nil else { return }
-            Task { await viewModel.retryPendingVote() }
+            handleConnectivityChange(wasConnected: wasConnected, isConnected: isConnected)
         }
         .task(id: requestedOption) {
             guard let requestedOption else { return }
             defer { self.requestedOption = nil }
             await viewModel.castVote(option: requestedOption)
+        }
+        .overlay {
+            if viewModel.isDeletingCaprice {
+                ProgressView("Eliminando capricho…")
+                    .tint(pollLime)
+                    .padding(20)
+                    .background(pollCardBackground, in: RoundedRectangle(cornerRadius: 16))
+            }
         }
     }
 
@@ -290,6 +396,40 @@ struct ActivePollView: View {
         } else {
             activeSheet = .report
         }
+    }
+
+    private func requestCapriceDeletion() {
+        guard viewModel.isAuthor, !viewModel.isDeletingCaprice else { return }
+        showsDeleteConfirmation = true
+    }
+
+    private func deleteCaprice() async {
+        guard await viewModel.deleteCaprice() else { return }
+        onCapriceDeleted?(caprice.id)
+        if let onReturnHome {
+            onReturnHome()
+        } else {
+            dismiss()
+        }
+    }
+
+    private func saveCapriceEdits(
+        type: String,
+        question: String,
+        answer1: String,
+        answer2: String,
+        price: Double?
+    ) async -> Bool {
+        guard let updated = await viewModel.updateCaprice(
+            type: type,
+            question: question,
+            answer1: answer1,
+            answer2: answer2,
+            price: price
+        ) else { return false }
+        caprice = updated
+        onCapriceUpdated?(updated)
+        return true
     }
 
     @MainActor
@@ -630,6 +770,169 @@ struct ActivePollView: View {
 
     private func formattedTime(_ seconds: Int) -> String {
         String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+private struct EditCapriceSheet: View {
+    private static let categories = [
+        "Compra", "Plan", "Ropa", "Tecnología", "Comida", "Viajes", "Otro"
+    ]
+
+    let caprice: Caprice
+    let isSaving: Bool
+    let errorMessage: String?
+    let onSave: (String, String, String, String, Double?) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var type: String
+    @State private var question: String
+    @State private var answer1: String
+    @State private var answer2: String
+    @State private var priceText: String
+    @State private var isSubmitting = false
+
+    init(
+        caprice: Caprice,
+        isSaving: Bool,
+        errorMessage: String?,
+        onSave: @escaping (String, String, String, String, Double?) async -> Bool
+    ) {
+        self.caprice = caprice
+        self.isSaving = isSaving
+        self.errorMessage = errorMessage
+        self.onSave = onSave
+        _type = State(initialValue: caprice.type)
+        _question = State(initialValue: caprice.question)
+        _answer1 = State(initialValue: caprice.answer1)
+        _answer2 = State(initialValue: caprice.answer2)
+        _priceText = State(
+            initialValue: caprice.price.map {
+                String($0).replacingOccurrences(of: ".", with: ",")
+            } ?? ""
+        )
+    }
+
+    private var cleanQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var cleanAnswer1: String { answer1.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var cleanAnswer2: String { answer2.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var parsedPrice: Double? {
+        let value = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        return Double(value.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private var validationMessage: String? {
+        if cleanQuestion.isEmpty { return "Escribe una pregunta." }
+        if cleanQuestion.count < CapriceDraft.minQuestionLength {
+            return "La pregunta debe tener al menos 6 caracteres."
+        }
+        if cleanQuestion.count > CapriceDraft.maxQuestionLength {
+            return "La pregunta no puede superar 200 caracteres."
+        }
+        if cleanAnswer1.isEmpty || cleanAnswer2.isEmpty { return "Escribe las dos opciones." }
+        if cleanAnswer1.count > CapriceDraft.maxOptionLength || cleanAnswer2.count > CapriceDraft.maxOptionLength {
+            return "Cada opción puede tener hasta 60 caracteres."
+        }
+        if cleanAnswer1.caseInsensitiveCompare(cleanAnswer2) == .orderedSame {
+            return "Las dos opciones deben ser diferentes."
+        }
+        let rawPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !rawPrice.isEmpty {
+            guard let parsedPrice, parsedPrice.isFinite,
+                  parsedPrice >= 0, parsedPrice <= CapriceDraft.maxPrice else {
+                return "Escribe un precio válido entre 0 y 1.000.000 €."
+            }
+        }
+        return nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("¿De qué se trata?", selection: $type) {
+                    ForEach(Self.categories, id: \.self) { category in
+                        Text(AppLanguage.localized(category)).tag(category)
+                    }
+                }
+
+                Section("Tu duda o capricho") {
+                    TextField("Pregunta", text: $question, axis: .vertical)
+                        .lineLimit(2...5)
+                        .onChange(of: question) { _, value in
+                            if value.count > CapriceDraft.maxQuestionLength {
+                                question = String(value.prefix(CapriceDraft.maxQuestionLength))
+                            }
+                        }
+                }
+
+                Section("Opciones") {
+                    TextField("Opción A", text: $answer1)
+                        .onChange(of: answer1) { _, value in
+                            if value.count > CapriceDraft.maxOptionLength {
+                                answer1 = String(value.prefix(CapriceDraft.maxOptionLength))
+                            }
+                        }
+                    TextField("Opción B", text: $answer2)
+                        .onChange(of: answer2) { _, value in
+                            if value.count > CapriceDraft.maxOptionLength {
+                                answer2 = String(value.prefix(CapriceDraft.maxOptionLength))
+                            }
+                        }
+                }
+
+                Section("Precio opcional") {
+                    TextField("Ej. 49,99 €", text: $priceText)
+                        .keyboardType(.decimalPad)
+                }
+
+                if let validationMessage {
+                    Text(AppLanguage.localized(validationMessage))
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+                if let errorMessage {
+                    Text(AppLanguage.localized(errorMessage))
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color(red: 15 / 255, green: 15 / 255, blue: 15 / 255))
+            .foregroundStyle(.white)
+            .navigationTitle("Editar capricho")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                        .disabled(isSaving || isSubmitting)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        Task { await submit() }
+                    } label: {
+                        if isSaving || isSubmitting {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Guardar cambios")
+                        }
+                    }
+                    .disabled(validationMessage != nil || isSaving || isSubmitting)
+                }
+            }
+            .interactiveDismissDisabled(isSaving || isSubmitting)
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    @MainActor
+    private func submit() async {
+        guard validationMessage == nil, !isSaving, !isSubmitting else { return }
+        isSubmitting = true
+        defer { isSubmitting = false }
+        if await onSave(type, cleanQuestion, cleanAnswer1, cleanAnswer2, parsedPrice) {
+            dismiss()
+        }
     }
 }
 

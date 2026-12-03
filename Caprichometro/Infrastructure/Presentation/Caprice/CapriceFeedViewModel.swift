@@ -313,6 +313,25 @@ final class CapriceFeedViewModel {
         pruneReportedCaprices([capriceID])
     }
 
+    func updateCapriceLocally(_ caprice: Caprice) {
+        guard let index = allItems.firstIndex(where: { $0.id == caprice.id }) else { return }
+        let item = allItems[index]
+        allItems[index] = CapriceFeedItem(
+            caprice: caprice,
+            author: item.author,
+            canOpenAuthorProfile: item.canOpenAuthorProfile,
+            approximateDistanceMeters: item.approximateDistanceMeters
+        )
+        items = Array(allItems.prefix(visibleItemCount))
+    }
+
+    func removeCapriceLocally(_ capriceID: String) {
+        guard !capriceID.isEmpty else { return }
+        allItems.removeAll { $0.id == capriceID }
+        visibleItemCount = min(visibleItemCount, allItems.count)
+        items = Array(allItems.prefix(visibleItemCount))
+    }
+
     private func ensureReportedCapriceIDsLoaded(for userID: String) {
         guard let reportCapriceUseCase,
               syncedReportedUserID != userID else { return }

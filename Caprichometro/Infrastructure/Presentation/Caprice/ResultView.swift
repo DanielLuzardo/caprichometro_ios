@@ -11,6 +11,7 @@ struct ResultView: View {
     let onOpenComments: () -> Void
     let approximateLocationDescription: String?
     let onReportCaprice: (() -> Void)?
+    let onDeleteCaprice: (() -> Void)?
     let onClose: () -> Void
     let onRetry: () -> Void
 
@@ -131,7 +132,18 @@ struct ResultView: View {
             }
             .accessibilityLabel("Ver comentarios")
             .disabled(!hasAccess)
-            if hasAccess, !viewModel.isAuthor, let onReportCaprice {
+            if hasAccess, viewModel.isAuthor, let onDeleteCaprice {
+                Menu {
+                    Button(role: .destructive, action: onDeleteCaprice) {
+                        Label("Eliminar capricho", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 20))
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Opciones del capricho")
+            } else if hasAccess, !viewModel.isAuthor, let onReportCaprice {
                 Menu {
                     Button(role: .destructive, action: onReportCaprice) {
                         Label("Denunciar publicación", systemImage: "flag")

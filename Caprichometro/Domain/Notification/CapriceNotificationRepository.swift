@@ -14,4 +14,10 @@ protocol CapriceNotificationRepository: AnyObject {
     func schedulePollExpiration(
         for caprice: Caprice
     ) async throws
+
+    func cancelCapriceNotifications(capriceID: String)
+}
+
+extension CapriceNotificationRepository {
+    func cancelCapriceNotifications(capriceID: String) {}
 }

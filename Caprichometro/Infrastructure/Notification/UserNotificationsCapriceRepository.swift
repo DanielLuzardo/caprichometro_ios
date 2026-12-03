@@ -157,4 +157,13 @@ final class UserNotificationsCapriceRepository:
 
         try await notificationCenter.add(request)
     }
+
+    func cancelCapriceNotifications(capriceID: String) {
+        let identifiers = [
+            "caprice-expired-\(capriceID)",
+            "caprice-created-\(capriceID)"
+        ]
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
 }

@@ -271,6 +271,14 @@ struct CapriceFeedView: View {
                     guard let author = selectedPollAuthor,
                           author.id != viewModel.currentUserID else { return }
                     selectedSheet = .report(CapriceFeedItem(caprice: route.caprice, author: author))
+                },
+                onCapriceUpdated: { updated in
+                    viewModel.updateCapriceLocally(updated)
+                    nearbyViewModel.updateCapriceLocally(updated)
+                },
+                onCapriceDeleted: { capriceID in
+                    viewModel.removeCapriceLocally(capriceID)
+                    nearbyViewModel.removeCapriceLocally(capriceID)
                 }
             )
         }

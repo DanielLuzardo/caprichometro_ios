@@ -49,3 +49,103 @@ struct SaveCapriceUseCase {
         return try builder.setID(documentID).build()
     }
 }
+
+enum UpdateCapriceUseCaseError: Error {
+    case notAuthor
+    case pollClosed
+    case hasVotes
+}
+
+@MainActor
+struct UpdateCapriceUseCase {
+    private let repository: any CapriceRepository
+    private let voteRepository: any VoteRepository
+    private let currentUserIDProvider: @MainActor () -> String?
+
+    init(
+        repository: any CapriceRepository,
+        voteRepository: any VoteRepository,
+        currentUserIDProvider: @escaping @MainActor () -> String?
+    ) {
+        self.repository = repository
+        self.voteRepository = voteRepository
+        self.currentUserIDProvider = currentUserIDProvider
+    }
+
+    func execute(
+        caprice: Caprice,
+        type: String,
+        question: String,
+        answer1: String,
+        answer2: String,
+        price: Double?
+    ) async throws -> Caprice {
+        guard currentUserIDProvider() == caprice.userID else {
+            throw UpdateCapriceUseCaseError.notAuthor
+        }
+        guard Int64(Date().timeIntervalSince1970 * 1_000) < caprice.expirationTimestamp else {
+            throw UpdateCapriceUseCaseError.pollClosed
+        }
+
+        let currentVotes = try await voteRepository.getVotes(capriceID: caprice.id)
+        try Task.checkCancellation()
+        guard currentVotes.isEmpty else { throw UpdateCapriceUseCaseError.hasVotes }
+
+        let draft = CapriceDraft(question: question, answer1: answer1, answer2: answer2)
+        try CapriceValidators.makeChain().validate(draft)
+        if let price, !price.isFinite || price < 0 || price > CapriceDraft.maxPrice {
+            throw CapriceValidationError.invalidPrice
+        }
+
+        let updatedCaprice = Caprice(
+            id: caprice.id,
+            userID: caprice.userID,
+            type: type,
+            question: draft.question,
+            answer1: draft.answer1,
+            answer2: draft.answer2,
+            price: price,
+            timestamp: caprice.timestamp,
+            imageURL: caprice.imageURL,
+            hasImage: caprice.hasImage,
+            visibleToUserIDs: caprice.visibleToUserIDs,
+            nearbyCell: caprice.nearbyCell,
+            locationCell: caprice.locationCell,
+            finalDecision: caprice.finalDecision,
+            finalDecisionAt: caprice.finalDecisionAt,
+        )
+        try await repository.updateCaprice(updatedCaprice)
+        return updatedCaprice
+    }
+}
+
+enum DeleteCapriceUseCaseError: Error {
+    case notAuthor
+    case missingCapriceID
+}
+
+@MainActor
+struct DeleteCapriceUseCase {
+    private let repository: any CapriceRepository
+    private let notificationRepository: (any CapriceNotificationRepository)?
+    private let currentUserIDProvider: @MainActor () -> String?
+
+    init(
+        repository: any CapriceRepository,
+        notificationRepository: (any CapriceNotificationRepository)? = nil,
+        currentUserIDProvider: @escaping @MainActor () -> String?
+    ) {
+        self.repository = repository
+        self.notificationRepository = notificationRepository
+        self.currentUserIDProvider = currentUserIDProvider
+    }
+
+    func execute(capriceID: String, ownerID: String) async throws {
+        guard !capriceID.isEmpty else { throw DeleteCapriceUseCaseError.missingCapriceID }
+        guard currentUserIDProvider() == ownerID else {
+            throw DeleteCapriceUseCaseError.notAuthor
+        }
+        try await repository.deleteCaprice(id: capriceID, ownerID: ownerID)
+        notificationRepository?.cancelCapriceNotifications(capriceID: capriceID)
+    }
+}

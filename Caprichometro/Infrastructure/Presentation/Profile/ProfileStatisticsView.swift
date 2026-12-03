@@ -123,7 +123,11 @@ struct ProfileStatisticsView: View {
             ProfileCategoryCapricesSheet(
                 caprices: viewModel.caprices,
                 authorUsername: viewModel.isOwnProfile ? nil : viewModel.profile?.username,
-                isOwnProfile: viewModel.isOwnProfile
+                isOwnProfile: viewModel.isOwnProfile,
+                onCapriceUpdated: viewModel.updateCapriceLocally,
+                onCapriceDeleted: { capriceID, ownerID in
+                    viewModel.removeCapriceLocally(capriceID, ownerID: ownerID)
+                }
             )
         }
         .padding(20)
@@ -135,6 +139,8 @@ private struct ProfileCategoryCapricesSheet: View {
     let caprices: [Caprice]
     let authorUsername: String?
     let isOwnProfile: Bool
+    let onCapriceUpdated: (Caprice) -> Void
+    let onCapriceDeleted: (String, String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedFilter: CapriceCategoryFilter = .all
@@ -183,7 +189,14 @@ private struct ProfileCategoryCapricesSheet: View {
                         LazyVStack(spacing: 10) {
                             ForEach(filteredCaprices) { caprice in
                                 NavigationLink {
-                                    ActivePollView(caprice: caprice, authorUsername: authorUsername)
+                                    ActivePollView(
+                                        caprice: caprice,
+                                        authorUsername: authorUsername,
+                                        onCapriceUpdated: onCapriceUpdated,
+                                        onCapriceDeleted: { capriceID in
+                                            onCapriceDeleted(capriceID, caprice.userID)
+                                        }
+                                    )
                                         .id(caprice.id)
                                 } label: {
                                     capriceRow(caprice)

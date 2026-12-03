@@ -101,6 +101,24 @@ final class ProfileViewModel {
         ProfileCategoryStatistics(caprices: caprices)
     }
 
+    func updateCapriceLocally(_ caprice: Caprice) {
+        guard isOwnProfile, profile?.id == caprice.userID,
+              let index = caprices.firstIndex(where: { $0.id == caprice.id }) else { return }
+        caprices[index] = caprice
+    }
+
+    func removeCapriceLocally(_ capriceID: String, ownerID: String) {
+        guard isOwnProfile, profile?.id == ownerID,
+              caprices.contains(where: { $0.id == capriceID }) else { return }
+        caprices.removeAll { $0.id == capriceID }
+        statisticsVersion += 1
+        loadedStatisticsIDs = nil
+        loadingStatisticsIDs = nil
+        decisionStatistics = nil
+        statisticsErrorMessage = nil
+        Task { await loadStatistics(at: Date(), forceRefresh: true) }
+    }
+
     func loadStatistics(at date: Date, forceRefresh: Bool = false) async {
         guard !isLoadingMemories, memoriesErrorMessage == nil || !caprices.isEmpty,
               let sessionUserID = currentUserIDProvider(), let profileID = profile?.id,

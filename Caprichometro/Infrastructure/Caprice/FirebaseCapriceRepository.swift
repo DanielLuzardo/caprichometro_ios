@@ -213,6 +213,51 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         return document.documentID
     }
 
+    func updateCaprice(_ caprice: Caprice) async throws {
+        try ensureDeletionSession(caprice.userID)
+
+        var updates: [String: Any] = [
+            "type": caprice.type,
+            "question": caprice.question,
+            "answer1": caprice.answer1,
+            "answer2": caprice.answer2,
+            "hasImage": caprice.hasImage
+        ]
+        if let price = caprice.price {
+            updates["price"] = price
+        } else {
+            updates["price"] = FieldValue.delete()
+        }
+
+        try await database.collection("caprices")
+            .document(caprice.id)
+            .updateData(updates)
+        CapriceReadCache.shared.invalidate(userID: caprice.userID)
+    }
+
+    func deleteCaprice(id: String, ownerID: String) async throws {
+        try ensureDeletionSession(ownerID)
+        CapriceReadCache.shared.invalidate(userID: ownerID)
+
+        let document = database.collection("caprices").document(id)
+        let snapshot = try await document.getDocument(source: .server)
+        try ensureDeletionSession(ownerID)
+        guard snapshot.exists else { throw CapriceRepositoryError.capriceNotFound }
+        guard snapshot.data()?["userId"] as? String == ownerID else {
+            throw AuthenticationError.invalidCredentials
+        }
+
+        // Keep the parent if any child cleanup fails, so a retry can finish it.
+        try await deleteSubcollection("votes", in: document, for: ownerID)
+        try await deleteSubcollection("media", in: document, for: ownerID)
+        try await deleteSubcollection("comments", in: document, for: ownerID)
+        // Reports are private to each reporter and cannot be listed by the caprice owner.
+        // Do not let that denied query prevent deleting the caprice itself.
+        try ensureDeletionSession(ownerID)
+        try await document.delete()
+        CapriceReadCache.shared.invalidate(userID: ownerID)
+    }
+
     func setFinalDecision(
         capriceID: String,
         authorID: String,
@@ -245,6 +290,7 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
                 try await deleteSubcollection("votes", in: document.reference, for: userID)
                 try await deleteSubcollection("media", in: document.reference, for: userID)
                 try await deleteSubcollection("comments", in: document.reference, for: userID)
+                // Reports are private to each reporter and cannot be listed by the caprice owner.
                 try ensureDeletionSession(userID)
                 // Las fotos Base64 pueden ser grandes: no agrupar todos los padres.
                 try await document.reference.delete()
@@ -260,7 +306,8 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         while true {
             try ensureDeletionSession(userID)
             let snapshot = try await caprice.collection(name)
-                .limit(to: 450).getDocuments(source: .server)
+                // Image data URIs can make a multi-document batch exceed Firestore's 10 MiB limit.
+                .limit(to: name == "media" ? 1 : 450).getDocuments(source: .server)
             try ensureDeletionSession(userID)
             guard !snapshot.isEmpty else { return }
             let batch = database.batch()

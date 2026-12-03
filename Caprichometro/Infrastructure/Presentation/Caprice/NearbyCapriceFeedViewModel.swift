@@ -249,6 +249,29 @@ final class NearbyCapriceFeedViewModel {
     func removeReportedCapriceLocally(_ capriceID: String) {
         guard !capriceID.isEmpty else { return }
         reportedCapriceIDs.insert(capriceID)
+        removeCapriceLocally(capriceID)
+    }
+
+    func updateCapriceLocally(_ caprice: Caprice) {
+        guard let candidateIndex = candidates.firstIndex(where: { $0.id == caprice.id }) else { return }
+        let distance = candidates[candidateIndex].distanceMeters
+        candidates[candidateIndex] = NearbyCapriceCandidate(
+            caprice: caprice,
+            distanceMeters: distance
+        )
+        if let item = hydratedItemsByID[caprice.id] {
+            hydratedItemsByID[caprice.id] = CapriceFeedItem(
+                caprice: caprice,
+                author: item.author,
+                canOpenAuthorProfile: item.canOpenAuthorProfile,
+                approximateDistanceMeters: item.approximateDistanceMeters
+            )
+        }
+        refreshVisibleItems()
+    }
+
+    func removeCapriceLocally(_ capriceID: String) {
+        guard !capriceID.isEmpty else { return }
         candidates.removeAll { $0.id == capriceID }
         hydratedItemsByID.removeValue(forKey: capriceID)
         attemptedCandidateIDs.remove(capriceID)
