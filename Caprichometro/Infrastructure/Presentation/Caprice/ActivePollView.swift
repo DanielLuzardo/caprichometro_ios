@@ -2,17 +2,25 @@ import Foundation
 import SwiftUI
 import UIKit
 
+private enum ActivePollSheet: String, Identifiable {
+    case comments
+    case report
+
+    var id: String { rawValue }
+}
+
 struct ActivePollView: View {
     let caprice: Caprice
     let authorUsername: String?
     let onReturnHome: (() -> Void)?
     let onOpenOwnProfile: (() -> Void)?
     let onOpenGeneralAuthorProfile: (() -> Void)?
+    let onReportCaprice: (() -> Void)?
     @State private var viewModel: ActivePollViewModel
     @State private var placeNameViewModel: ApproximatePlaceNameViewModel
     @State private var showsResult: Bool
     @State private var showsPhoto = false
-    @State private var showsComments = false
+    @State private var activeSheet: ActivePollSheet?
     @Environment(\.dismiss) private var dismiss
     @State private var selectedAuthorID: String?
     @State private var requestedOption: Int?
@@ -33,13 +41,15 @@ struct ActivePollView: View {
         viewModel: ActivePollViewModel? = nil,
         onReturnHome: (() -> Void)? = nil,
         onOpenOwnProfile: (() -> Void)? = nil,
-        onOpenGeneralAuthorProfile: (() -> Void)? = nil
+        onOpenGeneralAuthorProfile: (() -> Void)? = nil,
+        onReportCaprice: (() -> Void)? = nil
     ) {
         self.caprice = caprice
         self.authorUsername = authorUsername
         self.onReturnHome = onReturnHome
         self.onOpenOwnProfile = onOpenOwnProfile
         self.onOpenGeneralAuthorProfile = onOpenGeneralAuthorProfile
+        self.onReportCaprice = onReportCaprice
         _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
         _placeNameViewModel = State(initialValue: CapriceComposition.makeApproximatePlaceNameViewModel())
@@ -149,8 +159,9 @@ struct ActivePollView: View {
                     canOpenAuthorProfile: canOpenAuthorProfile,
                     onOpenAuthorProfile: openAuthorProfile,
                     onOpenPhoto: { showsPhoto = true },
-                    onOpenComments: { showsComments = true },
+                    onOpenComments: { activeSheet = .comments },
                     approximateLocationDescription: approximatePlaceLabel,
+                    onReportCaprice: openReportSheet,
                     onClose: closeResult,
                     onRetry: { observationRetryVersion += 1 }
                 )
@@ -172,10 +183,27 @@ struct ActivePollView: View {
         .fullScreenCover(isPresented: $showsPhoto) {
             FullScreenImageViewer(capriceID: caprice.id, imageURL: caprice.imageURL)
         }
-        .sheet(isPresented: $showsComments) {
-            FeedCommentsPreviewSheet(caprice: caprice, authorUsername: authorUsername ?? "Tú")
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .comments:
+                FeedCommentsPreviewSheet(caprice: caprice, authorUsername: authorUsername ?? "Tú")
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            case .report:
+                CapriceReportSheet(
+                    caprice: caprice,
+                    authorUsername: authorUsername ?? "usuario",
+                    reporterUserID: viewModel.currentUserID ?? "",
+                    onSubmit: submitReport,
+                    onReported: {},
+                    onBlockAuthor: {
+                        guard let friendships else { return false }
+                        return await friendships.blockUser(userID: caprice.userID)
+                    }
+                )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+            }
         }
         .navigationTitle(showsResult ? "El veredicto" : (authorUsername == nil ? "Tu capricho" : "Capricho"))
         .navigationBarTitleDisplayMode(.inline)
@@ -183,10 +211,22 @@ struct ActivePollView: View {
         .toolbar {
             if !showsResult && canAccessVotes {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showsComments = true } label: {
+                    Button { activeSheet = .comments } label: {
                         Image(systemName: "bubble.left")
                     }
                     .accessibilityLabel("Ver comentarios")
+                }
+                if !viewModel.isAuthor {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button(role: .destructive, action: openReportSheet) {
+                                Label("Denunciar publicación", systemImage: "flag")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("Más opciones de la publicación")
+                    }
                 }
             }
         }
@@ -240,6 +280,38 @@ struct ActivePollView: View {
             guard let requestedOption else { return }
             defer { self.requestedOption = nil }
             await viewModel.castVote(option: requestedOption)
+        }
+    }
+
+    private func openReportSheet() {
+        guard !viewModel.isAuthor, canAccessVotes else { return }
+        if let onReportCaprice {
+            onReportCaprice()
+        } else {
+            activeSheet = .report
+        }
+    }
+
+    @MainActor
+    private func submitReport(
+        _ caprice: Caprice,
+        _ reason: CapriceReportReason,
+        _ details: String
+    ) async -> Bool {
+        guard let reporterUserID = viewModel.currentUserID else { return false }
+        do {
+            try await CapriceComposition.makeReportCapriceUseCase().execute(
+                capriceID: caprice.id,
+                capriceOwnerUserID: caprice.userID,
+                reporterUserID: reporterUserID,
+                reason: reason,
+                details: details
+            )
+            return viewModel.currentUserID == reporterUserID
+        } catch {
+            let nsError = error as NSError
+            print("[CapriceReport] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            return false
         }
     }
 

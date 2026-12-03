@@ -333,3 +333,19 @@
 "¿Qué opinas?" = "What do you think?";
 "¿Ya tienes cuenta?" = "Already have an account?";
 "GANADOR" = "WINNER";
+
+"Denunciar publicación" = "Report post";
+"Más opciones de la publicación" = "More post options";
+"Motivo de la denuncia" = "Report reason";
+"Elige el motivo que mejor describe esta publicación." = "Choose the reason that best describes this post.";
+"Spam o publicidad" = "Spam or advertising";
+"Contenido ofensivo" = "Offensive content";
+"Contenido inapropiado" = "Inappropriate content";
+"Otro motivo" = "Other";
+"Detalles (opcional)" = "Details (optional)";
+"Enviar denuncia" = "Submit report";
+"Denuncia enviada" = "Report submitted";
+"La publicación se ocultó. ¿Quieres bloquear también a %@?" = "This post was hidden. Do you also want to block %@?";
+"Solo ocultar" = "Hide only";
+"No se pudo enviar la denuncia. Inténtalo otra vez." = "Could not submit the report. Try again.";
+"No se pudo bloquear al usuario. Inténtalo otra vez." = "Could not block this user. Try again.";

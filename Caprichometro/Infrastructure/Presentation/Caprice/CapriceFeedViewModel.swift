@@ -40,6 +40,9 @@ final class CapriceFeedViewModel {
     @ObservationIgnored private var promptedLocationUserID: String?
     @ObservationIgnored private var syncedLocationCells: [String: String] = [:]
     @ObservationIgnored private var isRefreshingFriendsLocation = false
+    @ObservationIgnored private var reportedCapriceIDs = Set<String>()
+    @ObservationIgnored private var syncedReportedUserID: String?
+    @ObservationIgnored private var reportedIDsTask: Task<Void, Never>?
 
     private let pageSize = 10
     private let prefetchThreshold = 5
@@ -47,6 +50,7 @@ final class CapriceFeedViewModel {
     private let cachedViewerLocationLifetime: TimeInterval = 24 * 60 * 60
 
     private let getFriendsCapricesUseCase: GetFriendsCapricesUseCase
+    private let reportCapriceUseCase: ReportCapriceUseCase?
     private let locationRepository: any DeviceLocationRepository
     private let userProfileRepository: any UserProfileRepository
     private let currentUserIDProvider: @MainActor () -> String?
@@ -56,11 +60,13 @@ final class CapriceFeedViewModel {
 
     init(
         getFriendsCapricesUseCase: GetFriendsCapricesUseCase,
+        reportCapriceUseCase: ReportCapriceUseCase? = nil,
         locationRepository: any DeviceLocationRepository,
         userProfileRepository: any UserProfileRepository,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.getFriendsCapricesUseCase = getFriendsCapricesUseCase
+        self.reportCapriceUseCase = reportCapriceUseCase
         self.locationRepository = locationRepository
         self.userProfileRepository = userProfileRepository
         self.currentUserIDProvider = currentUserIDProvider
@@ -177,6 +183,7 @@ final class CapriceFeedViewModel {
             loadedFriendIDs = []
             loadedFriendProfiles = []
             hasLoadedFeed = false
+            resetReportedCapriceIDs()
             clearFeed()
             isLoading = false
             errorMessage = "Inicia sesión para ver los caprichos."
@@ -191,6 +198,7 @@ final class CapriceFeedViewModel {
             clearFeed()
             hasLoadedFeed = false
         }
+        ensureReportedCapriceIDsLoaded(for: userID)
         let isRefreshingLoadedFeed = hasLoadedFeed
         isLoading = true
         errorMessage = nil
@@ -210,8 +218,11 @@ final class CapriceFeedViewModel {
 
                     // Durante el refresco conserva la lista actual hasta completar la ronda.
                     guard !isRefreshingLoadedFeed || isComplete else { return }
-                    self.allItems = self.addingDistances(to: loadedItems)
-                    if !loadedItems.isEmpty || isComplete {
+                    let visibleItems = loadedItems.filter {
+                        !self.reportedCapriceIDs.contains($0.id)
+                    }
+                    self.allItems = self.addingDistances(to: visibleItems)
+                    if !visibleItems.isEmpty || isComplete {
                         self.initialFeedReadyUserID = userID
                     }
                     if isComplete {
@@ -225,8 +236,8 @@ final class CapriceFeedViewModel {
                         }
                     }
                     self.visibleItemCount = min(
-                        loadedItems.count,
-                        max(self.visibleItemCount, min(5, loadedItems.count))
+                        self.allItems.count,
+                        max(self.visibleItemCount, min(5, self.allItems.count))
                     )
                     self.items = Array(self.allItems.prefix(self.visibleItemCount))
                     self.revealItems(for: currentVersion)
@@ -266,6 +277,72 @@ final class CapriceFeedViewModel {
             errorMessage = "No se pudieron cargar los caprichos. Inténtalo de nuevo."
             initialFeedReadyUserID = userID
         }
+    }
+
+
+    func reportCaprice(
+        _ caprice: Caprice,
+        reason: CapriceReportReason,
+        details: String
+    ) async -> Bool {
+        guard let reportCapriceUseCase,
+              let reporterUserID = currentUserIDProvider(),
+              !reporterUserID.isEmpty else { return false }
+
+        do {
+            try await reportCapriceUseCase.execute(
+                capriceID: caprice.id,
+                capriceOwnerUserID: caprice.userID,
+                reporterUserID: reporterUserID,
+                reason: reason,
+                details: details
+            )
+            guard currentUserIDProvider() == reporterUserID else { return false }
+            removeReportedCapriceLocally(caprice.id)
+            return true
+        } catch {
+            let nsError = error as NSError
+            print("[CapriceReport] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
+            return false
+        }
+    }
+
+    func removeReportedCapriceLocally(_ capriceID: String) {
+        guard !capriceID.isEmpty else { return }
+        reportedCapriceIDs.insert(capriceID)
+        pruneReportedCaprices([capriceID])
+    }
+
+    private func ensureReportedCapriceIDsLoaded(for userID: String) {
+        guard let reportCapriceUseCase,
+              syncedReportedUserID != userID else { return }
+        reportedIDsTask?.cancel()
+        reportedCapriceIDs = reportCapriceUseCase.cachedReportedCapriceIDs(for: userID)
+        syncedReportedUserID = userID
+        reportedIDsTask = Task { @MainActor [weak self] in
+            let remoteIDs = await reportCapriceUseCase.loadReportedCapriceIDs(for: userID)
+            guard let self,
+                  !Task.isCancelled,
+                  self.currentUserIDProvider() == userID else { return }
+            let newIDs = remoteIDs.subtracting(self.reportedCapriceIDs)
+            self.reportedCapriceIDs.formUnion(remoteIDs)
+            self.pruneReportedCaprices(newIDs)
+            self.reportedIDsTask = nil
+        }
+    }
+
+    private func resetReportedCapriceIDs() {
+        reportedIDsTask?.cancel()
+        reportedIDsTask = nil
+        reportedCapriceIDs = []
+        syncedReportedUserID = nil
+    }
+
+    private func pruneReportedCaprices(_ capriceIDs: Set<String>) {
+        guard !capriceIDs.isEmpty else { return }
+        allItems.removeAll { capriceIDs.contains($0.id) }
+        visibleItemCount = min(visibleItemCount, allItems.count)
+        items = Array(allItems.prefix(visibleItemCount))
     }
 
     private func revealItems(for version: Int) {

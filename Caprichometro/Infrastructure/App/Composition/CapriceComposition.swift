@@ -13,6 +13,15 @@ import FirebaseFirestore
 enum CapriceComposition {
     private static let approximatePlaceNameRepository = CoreLocationPlaceNameRepository()
     private static let deviceLocationRepository = CoreLocationLocationRepository()
+    private static let capriceReportRepository = FirestoreCapriceReportRepository()
+
+    private static var reportCapriceUseCase: ReportCapriceUseCase {
+        ReportCapriceUseCase(repository: capriceReportRepository)
+    }
+
+    static func makeReportCapriceUseCase() -> ReportCapriceUseCase {
+        reportCapriceUseCase
+    }
 
     static func makeCommentsViewModel(capriceID: String) -> CapriceCommentsViewModel {
         let repository = FirestoreCapriceCommentRepository()
@@ -33,6 +42,7 @@ enum CapriceComposition {
         UserProfileComposition.clearSessionCache()
         deviceLocationRepository.clearSessionCache()
         approximatePlaceNameRepository.clearCache()
+        FirestoreCapriceReportRepository.clearSessionCache()
     }
 
     static func makeCapriceMediaStore() -> CapriceMediaStore {
@@ -195,6 +205,7 @@ enum CapriceComposition {
 
         return CapriceFeedViewModel(
             getFriendsCapricesUseCase: getFriendsCapricesUseCase,
+            reportCapriceUseCase: reportCapriceUseCase,
             locationRepository: locationRepository,
             userProfileRepository: profileRepository,
             currentUserIDProvider: {
@@ -222,6 +233,9 @@ enum CapriceComposition {
             locationRepository: deviceLocationRepository,
             userBlockRepository: friendshipRepository
         )
-        return NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
+        return NearbyCapriceFeedViewModel(
+            getNearbyCapricesUseCase: useCase,
+            reportCapriceUseCase: reportCapriceUseCase
+        )
     }
 }

@@ -289,21 +289,27 @@ final class FriendRequestsViewModel {
 
     @discardableResult
     func blockUser(_ user: UserProfile) async -> Bool {
+        await blockUser(userID: user.id)
+    }
+
+    @discardableResult
+    func blockUser(userID: String) async -> Bool {
         guard !isProcessingFriendship else { return false }
+        guard !userID.isEmpty else { return false }
         guard let blockerID = currentUserIDProvider() else {
             errorMessage = "Inicia sesión para bloquear usuarios."
             return false
         }
 
         errorMessage = nil
-        blockingUserID = user.id
+        blockingUserID = userID
         defer { blockingUserID = nil }
 
         do {
-            try await blockUserUseCase.execute(blockerID: blockerID, blockedUserID: user.id)
+            try await blockUserUseCase.execute(blockerID: blockerID, blockedUserID: userID)
             guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }
-            friends.removeAll { $0.id == user.id }
-            requests.removeAll { $0.sender.id == user.id }
+            friends.removeAll { $0.id == userID }
+            requests.removeAll { $0.sender.id == userID }
             return true
         } catch {
             guard !Task.isCancelled, currentUserIDProvider() == blockerID else { return false }

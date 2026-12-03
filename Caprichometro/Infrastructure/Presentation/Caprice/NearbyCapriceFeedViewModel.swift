@@ -13,6 +13,7 @@ final class NearbyCapriceFeedViewModel {
     private(set) var needsLocationSettings = false
 
     private let getNearbyCapricesUseCase: GetNearbyCapricesUseCase
+    private let reportCapriceUseCase: ReportCapriceUseCase?
     @ObservationIgnored private var activeUserID: String?
     @ObservationIgnored private var loadedUserID: String?
     @ObservationIgnored private var loadedFriendIDs: Set<String>?
@@ -28,12 +29,19 @@ final class NearbyCapriceFeedViewModel {
     @ObservationIgnored private var shouldLoadNextPageWhenInitialPageArrives = false
     @ObservationIgnored private var revealTask: Task<Void, Never>?
     @ObservationIgnored private var nextPageTask: Task<Void, Never>?
+    @ObservationIgnored private var reportedCapriceIDs = Set<String>()
+    @ObservationIgnored private var syncedReportedUserID: String?
+    @ObservationIgnored private var reportedIDsTask: Task<Void, Never>?
 
     private let pageSize = 10
     private let prefetchThreshold = 5
 
-    init(getNearbyCapricesUseCase: GetNearbyCapricesUseCase) {
+    init(
+        getNearbyCapricesUseCase: GetNearbyCapricesUseCase,
+        reportCapriceUseCase: ReportCapriceUseCase? = nil
+    ) {
         self.getNearbyCapricesUseCase = getNearbyCapricesUseCase
+        self.reportCapriceUseCase = reportCapriceUseCase
     }
 
     func loadIfNeeded(userID: String?, friendIDs: [String] = []) async {
@@ -102,6 +110,7 @@ final class NearbyCapriceFeedViewModel {
 
         let currentFriendIDs = Set(friendIDs)
         activeUserID = userID
+        ensureReportedCapriceIDsLoaded(for: userID)
         let isRefreshingLoadedFeed = hasLoadedFeed
             && loadedUserID == userID
             && loadedFriendIDs == currentFriendIDs
@@ -237,9 +246,40 @@ final class NearbyCapriceFeedViewModel {
         return visibleItemsNeedHydration || visibleCandidateCount < pageEnd
     }
 
+    func removeReportedCapriceLocally(_ capriceID: String) {
+        guard !capriceID.isEmpty else { return }
+        reportedCapriceIDs.insert(capriceID)
+        candidates.removeAll { $0.id == capriceID }
+        hydratedItemsByID.removeValue(forKey: capriceID)
+        attemptedCandidateIDs.remove(capriceID)
+        visibleCandidateCount = min(visibleCandidateCount, candidates.count)
+        refreshVisibleItems()
+    }
+
+    private func ensureReportedCapriceIDsLoaded(for userID: String) {
+        guard let reportCapriceUseCase,
+              syncedReportedUserID != userID else { return }
+        reportedIDsTask?.cancel()
+        reportedCapriceIDs = reportCapriceUseCase.cachedReportedCapriceIDs(for: userID)
+        syncedReportedUserID = userID
+        reportedIDsTask = Task { @MainActor [weak self] in
+            let remoteIDs = await reportCapriceUseCase.loadReportedCapriceIDs(for: userID)
+            guard let self,
+                  !Task.isCancelled,
+                  self.activeUserID == userID else { return }
+            let newIDs = remoteIDs.subtracting(self.reportedCapriceIDs)
+            self.reportedCapriceIDs.formUnion(remoteIDs)
+            for id in newIDs {
+                self.removeReportedCapriceLocally(id)
+            }
+            self.reportedIDsTask = nil
+        }
+    }
+
     private func refreshVisibleItems() {
-        items = candidates.prefix(visibleCandidateCount).compactMap {
-            hydratedItemsByID[$0.id]
+        items = candidates.prefix(visibleCandidateCount).compactMap { candidate in
+            guard !reportedCapriceIDs.contains(candidate.id) else { return nil }
+            return hydratedItemsByID[candidate.id]
         }
     }
 
@@ -330,6 +370,10 @@ final class NearbyCapriceFeedViewModel {
     }
 
     private func reset() {
+        reportedIDsTask?.cancel()
+        reportedIDsTask = nil
+        reportedCapriceIDs = []
+        syncedReportedUserID = nil
         loadVersion += 1
         activeUserID = nil
         clearFeed()

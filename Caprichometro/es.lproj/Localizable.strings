@@ -333,3 +333,19 @@
 "¿Qué opinas?" = "¿Qué opinas?";
 "¿Ya tienes cuenta?" = "¿Ya tienes cuenta?";
 "GANADOR" = "GANADOR";
+
+"Denunciar publicación" = "Denunciar publicación";
+"Más opciones de la publicación" = "Más opciones de la publicación";
+"Motivo de la denuncia" = "Motivo de la denuncia";
+"Elige el motivo que mejor describe esta publicación." = "Elige el motivo que mejor describe esta publicación.";
+"Spam o publicidad" = "Spam o publicidad";
+"Contenido ofensivo" = "Contenido ofensivo";
+"Contenido inapropiado" = "Contenido inapropiado";
+"Otro motivo" = "Otro motivo";
+"Detalles (opcional)" = "Detalles (opcional)";
+"Enviar denuncia" = "Enviar denuncia";
+"Denuncia enviada" = "Denuncia enviada";
+"La publicación se ocultó. ¿Quieres bloquear también a %@?" = "La publicación se ocultó. ¿Quieres bloquear también a %@?";
+"Solo ocultar" = "Solo ocultar";
+"No se pudo enviar la denuncia. Inténtalo otra vez." = "No se pudo enviar la denuncia. Inténtalo otra vez.";
+"No se pudo bloquear al usuario. Inténtalo otra vez." = "No se pudo bloquear al usuario. Inténtalo otra vez.";

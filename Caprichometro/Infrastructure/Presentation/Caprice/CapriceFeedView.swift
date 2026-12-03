@@ -121,11 +121,13 @@ struct CapriceFeedView: View {
     private enum FeedSheetRoute: Identifiable {
         case generalAuthor(UserProfile)
         case comments(CapriceFeedItem)
+        case report(CapriceFeedItem)
 
         var id: String {
             switch self {
             case .generalAuthor(let profile): "author-\(profile.id)"
             case .comments(let item): "comments-\(item.id)"
+            case .report(let item): "report-\(item.id)"
             }
         }
     }
@@ -232,6 +234,23 @@ struct CapriceFeedView: View {
                     GeneralAuthorProfileSheet(profile: profile)
                 case .comments(let item):
                     FeedCommentsPreviewSheet(item: item)
+                case .report(let item):
+                    CapriceReportSheet(
+                        caprice: item.caprice,
+                        authorUsername: item.author.username,
+                        reporterUserID: viewModel.currentUserID ?? "",
+                        onSubmit: { caprice, reason, details in
+                            await viewModel.reportCaprice(caprice, reason: reason, details: details)
+                        },
+                        onReported: {
+                            viewModel.removeReportedCapriceLocally(item.id)
+                            nearbyViewModel.removeReportedCapriceLocally(item.id)
+                            selectedPoll = nil
+                        },
+                        onBlockAuthor: {
+                            await friendships.blockUser(item.author)
+                        }
+                    )
                 }
             }
             .presentationDetents([.medium, .large])
@@ -247,6 +266,11 @@ struct CapriceFeedView: View {
                     if let selectedPollAuthor {
                         openAuthorProfile(selectedPollAuthor)
                     }
+                },
+                onReportCaprice: {
+                    guard let author = selectedPollAuthor,
+                          author.id != viewModel.currentUserID else { return }
+                    selectedSheet = .report(CapriceFeedItem(caprice: route.caprice, author: author))
                 }
             )
         }
@@ -266,6 +290,13 @@ struct CapriceFeedView: View {
         .onChange(of: selectedFeed) { _, feed in
             guard feed == .friends else { return }
             Task { await viewModel.refreshFriendsLocationOnForeground() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .capriceWasReported)) { notification in
+            guard let reporterUserID = notification.userInfo?["reporterUserID"] as? String,
+                  reporterUserID == viewModel.currentUserID,
+                  let capriceID = notification.userInfo?["capriceID"] as? String else { return }
+            viewModel.removeReportedCapriceLocally(capriceID)
+            nearbyViewModel.removeReportedCapriceLocally(capriceID)
         }
     }
 
@@ -931,6 +962,23 @@ struct CapriceFeedView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Abrir capricho")
+
+            if item.author.id != viewModel.currentUserID {
+                Menu {
+                    Button(role: .destructive) {
+                        selectedSheet = .report(item)
+                    } label: {
+                        Label("Denunciar publicación", systemImage: "flag")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Style.secondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Más opciones de la publicación")
+            }
         }
     }
 
