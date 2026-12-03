@@ -155,6 +155,9 @@ final class UserNotificationsCapriceRepository:
             trigger: trigger
         )
 
+        notificationCenter.removePendingNotificationRequests(
+            withIdentifiers: [request.identifier]
+        )
         try await notificationCenter.add(request)
     }
 

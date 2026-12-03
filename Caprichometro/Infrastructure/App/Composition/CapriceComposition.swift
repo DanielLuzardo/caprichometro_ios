@@ -63,6 +63,7 @@ enum CapriceComposition {
     static func makeActivePollViewModel(caprice: Caprice) -> ActivePollViewModel {
         let repository = FirestoreVoteRepository()
         let capriceRepository = FirestoreCapriceRepository(database: Firestore.firestore())
+        let notificationRepository = UserNotificationsCapriceRepository()
         return ActivePollViewModel(
             caprice: caprice,
             repository: repository,
@@ -71,11 +72,12 @@ enum CapriceComposition {
             updateCapriceUseCase: UpdateCapriceUseCase(
                 repository: capriceRepository,
                 voteRepository: repository,
+                notificationRepository: notificationRepository,
                 currentUserIDProvider: { Auth.auth().currentUser?.uid }
             ),
             deleteCapriceUseCase: DeleteCapriceUseCase(
                 repository: capriceRepository,
-                notificationRepository: UserNotificationsCapriceRepository(),
+                notificationRepository: notificationRepository,
                 currentUserIDProvider: { Auth.auth().currentUser?.uid }
             ),
             getCapriceDetailsUseCase: GetCapriceDetailsUseCase(

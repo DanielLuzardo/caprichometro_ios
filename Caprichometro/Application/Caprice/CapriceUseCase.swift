@@ -60,15 +60,18 @@ enum UpdateCapriceUseCaseError: Error {
 struct UpdateCapriceUseCase {
     private let repository: any CapriceRepository
     private let voteRepository: any VoteRepository
+    private let notificationRepository: (any CapriceNotificationRepository)?
     private let currentUserIDProvider: @MainActor () -> String?
 
     init(
         repository: any CapriceRepository,
         voteRepository: any VoteRepository,
+        notificationRepository: (any CapriceNotificationRepository)? = nil,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.repository = repository
         self.voteRepository = voteRepository
+        self.notificationRepository = notificationRepository
         self.currentUserIDProvider = currentUserIDProvider
     }
 
@@ -115,6 +118,13 @@ struct UpdateCapriceUseCase {
             finalDecisionAt: caprice.finalDecisionAt,
         )
         try await repository.updateCaprice(updatedCaprice)
+        if let notificationRepository {
+            do {
+                try await notificationRepository.schedulePollExpiration(for: updatedCaprice)
+            } catch {
+                print("[CapriceNotifications] Could not refresh the edited caprice reminder: \(error.localizedDescription)")
+            }
+        }
         return updatedCaprice
     }
 }
