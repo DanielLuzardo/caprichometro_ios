@@ -148,8 +148,17 @@ final class CapriceFeedViewModel {
         if loadedUserID != currentUserIDProvider() || loadedFriendIDs != friendIDs {
             clearFeed()
             hasLoadedFeed = false
+        } else if loadedFriendIDs != friendIDs {
+            let currentFriendIDs = Set(friendIDs)
+            items.removeAll { !currentFriendIDs.contains($0.author.id) }
+            hasLoadedFeed = false
         }
         await load()
+    }
+
+    func removeItems(byAuthorIDs authorIDs: Set<String>) {
+        allItems.removeAll { authorIDs.contains($0.author.id) }
+        items.removeAll { authorIDs.contains($0.author.id) }
     }
 
     func loadNextPageIfNeeded(appearingCapriceID: String) {

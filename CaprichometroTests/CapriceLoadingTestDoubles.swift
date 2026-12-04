@@ -31,6 +31,7 @@ final class FeedTestCapriceRepository: CapriceRepository {
 @MainActor
 final class FeedTestProfileRepository: UserProfileRepository {
     var profiles: [String: UserProfile] = [:]
+    var usernameHandler: (@MainActor (String) async throws -> UserProfile?)?
     var error: Error?
     var handler: (@MainActor (String) async throws -> UserProfile?)?
     private(set) var requestedIDs: [String] = []
@@ -43,7 +44,11 @@ final class FeedTestProfileRepository: UserProfileRepository {
     }
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
     func findByUsername(_ username: String) async throws -> UserProfile? {
-        profiles.values.first { $0.username == username }
+        if let usernameHandler { return try await usernameHandler(username) }
+        return profiles.values.first { $0.username == username }
+    }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        Array(profiles.values.map(\.username).filter { $0.hasPrefix(prefix) }.sorted().prefix(limit))
     }
     func save(_ profile: UserProfile) async throws { profiles[profile.id] = profile }
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }

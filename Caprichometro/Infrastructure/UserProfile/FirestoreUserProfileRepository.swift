@@ -136,6 +136,29 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             locationCell: profileData["locationCell"] as? String
         )
     }
+
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        let normalizedPrefix = UsernameRules.normalize(prefix)
+        guard UsernameRules.isValid(normalizedPrefix), limit > 0 else { return [] }
+
+        let snapshot = try await database
+            .collection("usernames")
+            .order(by: FieldPath.documentID())
+            .start(at: [normalizedPrefix])
+            .end(at: [normalizedPrefix + "\u{f8ff}"])
+            .limit(to: limit)
+            .getDocuments()
+
+        return snapshot.documents.compactMap { document in
+            guard let userID = document.data()["uid"] as? String,
+                  !userID.isEmpty else {
+                return nil
+            }
+
+            return document.documentID
+        }
+    }
+
     func updateBiography(_ biography: String, for userID: String) async throws {
         guard Auth.auth().currentUser?.uid == userID else {
             throw AuthenticationError.invalidCredentials

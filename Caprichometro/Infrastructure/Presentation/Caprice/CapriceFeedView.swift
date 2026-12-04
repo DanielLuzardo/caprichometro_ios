@@ -287,6 +287,9 @@ struct CapriceFeedView: View {
                 self.selectedFriendID = nil
             }
         }
+        .onChange(of: friendships.blockedUserIDs) { _, blockedUserIDs in
+            viewModel.removeItems(byAuthorIDs: blockedUserIDs)
+        }
         .task(id: nearbyLoadID) {
             let loadID = nearbyLoadID
             guard loadID.feed == .nearby else { return }

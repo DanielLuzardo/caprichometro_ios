@@ -7,6 +7,7 @@
 - Borrado de la biografía dejando el campo vacío y pulsando Guardar; se persiste `bio: ""` y se actualiza el perfil tras confirmar la escritura.
 
 - Cabecera de Inicio con foto de perfil real y título Caprichómetro centrado. Un contorno lima indica tu capricho más reciente aún abierto; al pulsar lo recupera y abre, y al terminar los cinco minutos desaparece. Sin capricho activo, el avatar abre tu perfil. La escucha se recupera al volver a la app.
+- Invitaciones como Android: hoja nativa con username real y enlace HTTPS pulsable. Abre Amigos con el usuario buscado; el receptor envía la solicitud y la otra persona la acepta. El enlace es reutilizable y no crea amistades automáticamente.
 
 - Creación con Chain of Responsibility y `Caprice.Builder`, siguiendo los patrones de Android. La pantalla y el guardado reutilizan las reglas de dominio: pregunta de seis caracteres, respuestas no vacías y diferentes. El Builder conserva foto, fecha original e ID devuelto por Firestore; 15 tests nuevos verifican estos recorridos.
 
@@ -408,3 +409,15 @@ git submodule update --init --recursive
 ```
 
 El historial iOS se ha extraído de la rama `develop-ios` del repositorio original. El nuevo repositorio conserva sus commits de iOS con los autores, fechas y mensajes originales.
+
+### Invitaciones por username — 11 de noviembre de 2026
+
+Flujo alineado con Android `3b9e723`: **compartir enlace → abrir la app → buscar al usuario → enviar solicitud → aceptar**. Compartir solo lee el perfil propio mediante `GetUserProfileUseCase` y genera una URL; no crea documentos ni escribe amistades.
+
+`FriendInvitationLink.shareURL(username:)` genera `https://adrianrobaina102.github.io/Caprichometro-Android/invite/?u={username}`: la misma página GitHub Pages que Android ya publica. `FriendInvitationShare.text` junta mensaje y enlace en un único texto para `UIActivityViewController`. La página intenta abrir `caprichometro://invite/{username}` y ofrece un botón de respaldo, compatible con ambas apps. Requiere la app instalada; funciona con Apple gratuita, sin Universal Links o instalación diferida.
+
+`FriendInvitationRouter` conserva el username durante el login. `LoggedInView.onOpenURL` selecciona Inicio, abre `SearchUserView` y ejecuta la búsqueda. Admite path y alias `u`/`user`/`username`, HTTPS de GitHub Pages compartido con Android y enlaces anteriores de Firebase por compatibilidad. El envío sigue siendo manual con `SendFriendRequestUseCase` y su aceptación con `RespondToFriendRequestUseCase`; se conservan los bloqueos y el tratamiento de solicitudes existentes. Las versiones de búsqueda evitan resultados de enlaces anteriores.
+
+Se retiran tokens, uso único, modelos/casos/repositorio de canje y pantalla de amistad automática. Los tokens pendientes locales se descartan. El parser rechaza los tokens anteriores y la colección antigua queda cerrada mediante reglas, manteniendo las demás colecciones. Los documentos previos no se borran. Los enlaces actuales se pueden reutilizar: abrirlos no envía solicitudes ni acepta amistades.
+
+Verificación: app y target real compilados con `build-for-testing` para iOS Simulator arm64/SDK 27.2, sin simulador/Canvas. **95 XCTest superados** en macOS sobre los mismos fuentes puros: 84 anteriores, nueve de compartir/parser/router y dos de búsquedas concurrentes. Tres comprobaciones temporales de reglas en emulador verifican retirada del canje, rollback y continuidad de solicitud/aceptación manual. Se verifica que GitHub Pages responde correctamente y genera un scheme compatible con iOS. No se han enviado mensajes reales por WhatsApp ni solicitudes entre cuentas del usuario.

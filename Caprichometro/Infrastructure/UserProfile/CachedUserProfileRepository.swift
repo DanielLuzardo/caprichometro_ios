@@ -52,6 +52,10 @@ final class CachedUserProfileRepository: UserProfileRepository {
         try await repository.findByUsername(username)
     }
 
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        try await repository.findUsernames(matchingPrefix: prefix, limit: limit)
+    }
+
     func isUsernameAvailable(_ username: String) async throws -> Bool {
         try await repository.isUsernameAvailable(username)
     }

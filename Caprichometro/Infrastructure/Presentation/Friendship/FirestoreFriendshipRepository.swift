@@ -9,8 +9,152 @@ import FirebaseFirestore
 import FirebaseAuth
 
 @MainActor
+private final class FriendshipBlockCache {
+    private struct Entry<Value: Sendable> {
+        let value: Value
+        let storedAt: TimeInterval
+    }
+
+    private struct Flight<Value: Sendable> {
+        let id: UUID
+        let task: Task<Value, Error>
+    }
+
+    private struct PairKey: Hashable {
+        let first: String
+        let second: String
+
+        init(_ userID: String, _ otherUserID: String) {
+            if userID <= otherUserID {
+                first = userID
+                second = otherUserID
+            } else {
+                first = otherUserID
+                second = userID
+            }
+        }
+    }
+
+    static let shared = FriendshipBlockCache()
+
+    private let timeToLive: TimeInterval = 15
+    private var blockedIDs: [String: Entry<Set<String>>] = [:]
+    private var blockedIDsFlights: [String: Flight<Set<String>>] = [:]
+    private var pairStates: [PairKey: Entry<Bool>] = [:]
+    private var pairFlights: [PairKey: Flight<Bool>] = [:]
+
+    func blockedUserIDs(
+        for userID: String,
+        load: @escaping @MainActor () async throws -> Set<String>
+    ) async throws -> Set<String> {
+        if let entry = blockedIDs[userID], isFresh(entry.storedAt) {
+            return entry.value
+        }
+
+        let flight: Flight<Set<String>>
+        if let existingFlight = blockedIDsFlights[userID] {
+            flight = existingFlight
+        } else {
+            let createdFlight = Flight(
+                id: UUID(),
+                task: Task { @MainActor in try await load() }
+            )
+            blockedIDsFlights[userID] = createdFlight
+            flight = createdFlight
+        }
+
+        do {
+            let value = try await flight.task.value
+            if blockedIDsFlights[userID]?.id == flight.id {
+                blockedIDs[userID] = Entry(
+                    value: value,
+                    storedAt: ProcessInfo.processInfo.systemUptime
+                )
+                blockedIDsFlights[userID] = nil
+            }
+            return value
+        } catch {
+            if blockedIDsFlights[userID]?.id == flight.id {
+                blockedIDsFlights[userID] = nil
+            }
+            throw error
+        }
+    }
+
+    func isBlocked(
+        between userID: String,
+        and otherUserID: String,
+        load: @escaping @MainActor () async throws -> Bool
+    ) async throws -> Bool {
+        let key = PairKey(userID, otherUserID)
+        if let entry = pairStates[key], isFresh(entry.storedAt) {
+            return entry.value
+        }
+
+        let flight: Flight<Bool>
+        if let existingFlight = pairFlights[key] {
+            flight = existingFlight
+        } else {
+            let createdFlight = Flight(
+                id: UUID(),
+                task: Task { @MainActor in try await load() }
+            )
+            pairFlights[key] = createdFlight
+            flight = createdFlight
+        }
+
+        do {
+            let value = try await flight.task.value
+            if pairFlights[key]?.id == flight.id {
+                pairStates[key] = Entry(
+                    value: value,
+                    storedAt: ProcessInfo.processInfo.systemUptime
+                )
+                pairFlights[key] = nil
+            }
+            return value
+        } catch {
+            if pairFlights[key]?.id == flight.id {
+                pairFlights[key] = nil
+            }
+            throw error
+        }
+    }
+
+    func invalidate(_ userID: String, and otherUserID: String) {
+        for id in [userID, otherUserID] {
+            blockedIDs[id] = nil
+            blockedIDsFlights[id]?.task.cancel()
+            blockedIDsFlights[id] = nil
+        }
+
+        let key = PairKey(userID, otherUserID)
+        pairStates[key] = nil
+        pairFlights[key]?.task.cancel()
+        pairFlights[key] = nil
+    }
+
+    func clear() {
+        blockedIDsFlights.values.forEach { $0.task.cancel() }
+        pairFlights.values.forEach { $0.task.cancel() }
+        blockedIDs.removeAll()
+        blockedIDsFlights.removeAll()
+        pairStates.removeAll()
+        pairFlights.removeAll()
+    }
+
+    private func isFresh(_ storedAt: TimeInterval) -> Bool {
+        ProcessInfo.processInfo.systemUptime - storedAt < timeToLive
+    }
+}
+
+@MainActor
 final class FirestoreFriendshipRepository: FriendshipRepository {
     private lazy var database = Firestore.firestore()
+
+    static func clearBlockCache() {
+        FriendshipBlockCache.shared.clear()
+    }
 
     private static let transactionErrorDomain =
         "Caprichometro.FriendshipRepository"
@@ -377,29 +521,40 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
     }
 
     func isBlocked(between userID: String, and otherUserID: String) async throws -> Bool {
-        let outgoingReference = Self.blockReference(
-            from: userID, to: otherUserID, in: database
-        )
-        let incomingReference = Self.blockReference(
-            from: otherUserID, to: userID, in: database
-        )
+        let database = self.database
+        return try await FriendshipBlockCache.shared.isBlocked(
+            between: userID,
+            and: otherUserID
+        ) { [database] in
+            async let outgoing = Self.blockReference(
+                from: userID, to: otherUserID, in: database
+            ).getDocument()
+            async let incoming = Self.blockReference(
+                from: otherUserID, to: userID, in: database
+            ).getDocument()
 
-        async let outgoingSnapshot = outgoingReference.getDocument()
-        async let incomingSnapshot = incomingReference.getDocument()
-        let (outgoing, incoming) = try await (outgoingSnapshot, incomingSnapshot)
-        return outgoing.exists || incoming.exists
+            let (outgoingSnapshot, incomingSnapshot) = try await (outgoing, incoming)
+            return outgoingSnapshot.exists || incomingSnapshot.exists
+        }
     }
 
     func blockedUserIDs(for userID: String) async throws -> [String] {
-        let snapshot = try await database.collection("userBlocks").document(userID)
-            .collection("blockedUsers").getDocuments()
-        return snapshot.documents.map(\.documentID)
+        let database = self.database
+        let blockedIDs = try await FriendshipBlockCache.shared.blockedUserIDs(
+            for: userID
+        ) { [database] in
+            let snapshot = try await database.collection("userBlocks").document(userID)
+                .collection("blockedUsers").getDocuments()
+            return Set(snapshot.documents.map(\.documentID))
+        }
+        return blockedIDs.sorted()
     }
 
     func unblockUser(_ blockedUserID: String, by blockerID: String) async throws {
         try await Self.blockReference(
             from: blockerID, to: blockedUserID, in: database
         ).delete()
+        FriendshipBlockCache.shared.invalidate(blockerID, and: blockedUserID)
     }
 
     func blockUser(_ blockedUserID: String, by blockerID: String) async throws {
@@ -444,6 +599,7 @@ final class FirestoreFriendshipRepository: FriendshipRepository {
                 }
                 return nil
             }
+            FriendshipBlockCache.shared.invalidate(blockerID, and: blockedUserID)
         } catch {
             let transactionError = error as NSError
             if transactionError.domain == Self.transactionErrorDomain,

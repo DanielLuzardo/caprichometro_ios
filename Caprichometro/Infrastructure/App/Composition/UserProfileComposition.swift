@@ -30,6 +30,13 @@ enum UserProfileComposition {
         )
     }
 
+    static func makeFriendInvitationViewModel() -> FriendInvitationViewModel {
+        return FriendInvitationViewModel(
+            getProfileUseCase: GetUserProfileUseCase(repository: FirestoreUserProfileRepository()),
+            currentUserIDProvider: { Auth.auth().currentUser?.uid }
+        )
+    }
+
     static func makeProfileViewModel(targetUserID: String? = nil) -> ProfileViewModel {
         let repository = cachedProfileRepository
         let auth = Auth.auth()
@@ -82,7 +89,9 @@ enum UserProfileComposition {
 
         return SearchUserViewModel(
             searchUserByUsernameUseCase: searchUseCase,
-            getCurrentUserProfileUseCase: GetUserProfileUseCase(repository: cachedProfileRepository),
+            suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase(
+                userProfileRepository: profileRepository
+            ),
             sendFriendRequestUseCase: sendRequestUseCase,
             currentUserIDProvider: {
                 auth.currentUser?.uid

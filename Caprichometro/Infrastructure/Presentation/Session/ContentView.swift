@@ -28,6 +28,9 @@ struct ContentView: View {
         )
     }
 
+    @Environment(FriendInvitationRouter.self)
+    private var invitationRouter: FriendInvitationRouter?
+
     private var notificationRoute: Binding<CapriceNotificationRoute?> {
         Binding(
             get: {
@@ -74,6 +77,21 @@ struct ContentView: View {
                 .environment(friendRequestsViewModel)
             }
         }
+        .safeAreaInset(edge: .top) {
+            if !viewModel.isLoggedIn, invitationRouter?.pendingSearchUsername != nil {
+                HStack {
+                    Text("Inicia sesión o regístrate para buscar al usuario de la invitación.")
+                        .font(.callout)
+                    Button("Cancelar") {
+                        if let username = invitationRouter?.pendingSearchUsername {
+                            invitationRouter?.clearSearch(username: username)
+                        }
+                    }
+                }
+                .padding()
+                .background(.bar)
+            }
+        }
         .onAppear(perform: viewModel.startObservingSession)
         .onDisappear(perform: viewModel.stopObservingSession)
         .task(id: sessionState) {
@@ -100,6 +118,7 @@ struct ContentView: View {
             } else {
                 friendRequestsViewModel?.stopObserving()
                 friendRequestsViewModel = nil
+                FirestoreFriendshipRepository.clearBlockCache()
             }
         }
         .alert(

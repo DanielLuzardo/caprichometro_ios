@@ -11,148 +11,26 @@ import UIKit
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
     @State private var selectedFriendID: String?
-    @State private var showsInviteSheet = false
+    @State private var invitationViewModel = UserProfileComposition.makeFriendInvitationViewModel()
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel
 
     var body: some View {
-        List {
-            Section {
-                searchBar
-
-                if let errorMessage = viewModel.errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                }
-
-                if viewModel.hasSearched {
-                    if let result = viewModel.result {
-                        searchResult(result)
-                    } else {
-                        Text("No encontramos ese usuario.")
-                            .foregroundStyle(.secondary)
-                    }
-                }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                introduction
+                searchSection
+                requestsSection
+                friendsSection
+                invitationCard
             }
-
-            if viewModel.currentUsername != nil {
-                Section {
-                    Button {
-                        showsInviteSheet = true
-                    } label: {
-                        Label("Invitar a un amigo", systemImage: "person.badge.plus")
-                            .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
-                    }
-                }
-            }
-
-            Section {
-                if let errorMessage = friendRequestsViewModel.errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                }
-
-                if friendRequestsViewModel.isLoading,
-                   friendRequestsViewModel.requests.isEmpty {
-                    ProgressView("Cargando solicitudes…")
-                } else if friendRequestsViewModel.requests.isEmpty {
-                    Text("No tienes solicitudes pendientes.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(friendRequestsViewModel.requests) { request in
-                        friendRequestRow(request)
-                    }
-                }
-            } header: {
-                HStack {
-                    Text("Solicitudes")
-
-                    Spacer()
-
-                    if !friendRequestsViewModel.requests.isEmpty {
-                        NavigationLink("Ver todas") {
-                            FriendRequestsView(
-                                viewModel: friendRequestsViewModel
-                            )
-                        }
-                    }
-                }
-            }
-
-            Section("Amigos") {
-                if friendRequestsViewModel.isLoading,
-                   friendRequestsViewModel.friends.isEmpty {
-                    ProgressView("Cargando amigos…")
-                } else if friendRequestsViewModel.friends.isEmpty {
-                    Text("Tus amigos aparecerán aquí.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(friendRequestsViewModel.friends) { friend in
-                        HStack(spacing: 12) {
-                            Button {
-                                selectedFriendID = friend.id
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(String(friend.username.prefix(1)).uppercased())
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(ProfileStyle.color(0x1A1A1A))
-                                        .frame(width: 44, height: 44)
-                                        .background(ProfileStyle.avatarColor(for: friend.username), in: Circle())
-                                        .accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(friend.username.prefix(1).uppercased() + friend.username.dropFirst())
-                                            .font(.system(size: 16, weight: .bold))
-                                            .foregroundStyle(.white)
-                                        Text("@\(friend.username)")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(ProfileStyle.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Ver perfil de @\(friend.username)")
-
-                            Menu {
-                                Button("Ver perfil", systemImage: "person.crop.circle") {
-                                    selectedFriendID = friend.id
-                                }
-                                Button("Eliminar amigo", systemImage: "person.badge.minus", role: .destructive) {
-                                    Task {
-                                        if await friendRequestsViewModel.removeFriend(friend) {
-                                            viewModel.resetFriendRequestState(for: friend.id)
-                                        }
-                                    }
-                                }
-                                Button("Bloquear", systemImage: "hand.raised", role: .destructive) {
-                                    Task {
-                                        if await friendRequestsViewModel.blockUser(friend) {
-                                            viewModel.markUserBlocked(friend.id)
-                                        }
-                                    }
-                                }
-                            } label: {
-                                if friendRequestsViewModel.removingFriendID == friend.id
-                                    || friendRequestsViewModel.blockingUserID == friend.id {
-                                    ProgressView()
-                                } else {
-                                    Image(systemName: "ellipsis.circle")
-                                }
-                            }
-                            .disabled(friendRequestsViewModel.isProcessingFriendship)
-                            .accessibilityLabel("Opciones de @\(friend.username)")
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 28)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.black.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .background(ProfileStyle.background.ignoresSafeArea())
         .navigationTitle("Amigos")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
@@ -164,15 +42,7 @@ struct SearchUserView: View {
             )
             .id(userID)
         }
-        .sheet(isPresented: $showsInviteSheet) {
-            if let username = viewModel.currentUsername {
-                InviteFriendSheet(username: username)
-            }
-        }
-        .task {
-            await viewModel.loadCurrentUsername()
-        }
-        .onChange(of: friendRequestsViewModel.friends.map { $0.id }) { _, friendIDs in
+        .onChange(of: friendRequestsViewModel.friends.map(\.id)) { _, friendIDs in
             if let selectedFriendID, !friendIDs.contains(selectedFriendID) {
                 self.selectedFriendID = nil
             }
@@ -180,147 +50,546 @@ struct SearchUserView: View {
         .refreshable {
             friendRequestsViewModel.restartObserving()
         }
+        .sheet(item: $invitationViewModel.share) { share in
+            FriendInvitationShareSheet(share: share)
+        }
+    }
+
+    private var introduction: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Encuentra a tu gente")
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(.white)
+
+            Text("Busca por nombre de usuario y gestiona tus amistades.")
+                .font(.subheadline)
+                .foregroundStyle(ProfileStyle.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var searchSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            searchBar
+
+            if let errorMessage = viewModel.errorMessage {
+                messageCard(errorMessage, isError: true)
+            }
+
+            if viewModel.isLoadingSuggestions {
+                HStack(spacing: 9) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(ProfileStyle.lime)
+                    Text("Buscando usuarios…")
+                        .font(.caption)
+                        .foregroundStyle(ProfileStyle.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+            } else if let suggestionsErrorMessage = viewModel.suggestionsErrorMessage {
+                messageCard(suggestionsErrorMessage, isError: true)
+            } else if !viewModel.usernameSuggestions.isEmpty {
+                usernameSuggestions
+            } else if viewModel.hasLoadedSuggestions {
+                emptyCard(
+                    icon: "person.crop.circle.badge.questionmark",
+                    title: "Sin coincidencias",
+                    message: "No hay usuarios que empiecen por @\(UsernameRules.normalize(viewModel.username))."
+                )
+            }
+
+            if viewModel.hasSearched {
+                if let result = viewModel.result {
+                    searchResult(result)
+                } else {
+                    emptyCard(
+                        icon: "person.crop.circle.badge.questionmark",
+                        title: "No encontramos ese usuario",
+                        message: "Comprueba el @nombre y vuelve a intentarlo."
+                    )
+                }
+            }
+        }
+        .task(id: viewModel.username) {
+            await viewModel.loadUsernameSuggestions(for: viewModel.username)
+        }
+    }
+
+    private var requestsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Solicitudes", count: friendRequestsViewModel.requests.count)
+
+            if let errorMessage = friendRequestsViewModel.errorMessage {
+                messageCard(errorMessage, isError: true)
+            }
+
+            if friendRequestsViewModel.isLoading,
+               friendRequestsViewModel.requests.isEmpty {
+                loadingCard("Cargando solicitudes…")
+            } else if friendRequestsViewModel.requests.isEmpty {
+                emptyCard(
+                    icon: "person.2",
+                    title: "Todo al día",
+                    message: "Cuando alguien te envíe una solicitud, aparecerá aquí."
+                )
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(friendRequestsViewModel.requests) { request in
+                        friendRequestRow(request)
+                    }
+                }
+            }
+        }
+    }
+
+    private var friendsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Amigos", count: friendRequestsViewModel.friends.count)
+
+            if friendRequestsViewModel.isLoading,
+               friendRequestsViewModel.friends.isEmpty {
+                loadingCard("Cargando amigos…")
+            } else if friendRequestsViewModel.friends.isEmpty {
+                emptyCard(
+                    icon: "person.3",
+                    title: "Tu círculo empieza aquí",
+                    message: "Busca un usuario arriba para enviarle una solicitud."
+                )
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(friendRequestsViewModel.friends) { friend in
+                        friendRow(friend)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18)
+                        .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+                }
+            }
+        }
+    }
+
+    private var invitationCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Task { await invitationViewModel.prepareInvitation() }
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "person.crop.circle.badge.plus")
+                        .font(.system(size: 23, weight: .medium))
+                        .foregroundStyle(ProfileStyle.lime)
+                        .frame(width: 46, height: 46)
+                        .background(ProfileStyle.lime.opacity(0.12), in: Circle())
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Invita a un amigo")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text("Comparte tu enlace para que te encuentre.")
+                            .font(.caption)
+                            .foregroundStyle(ProfileStyle.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if invitationViewModel.isProcessing {
+                        ProgressView()
+                            .tint(ProfileStyle.lime)
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(ProfileStyle.lime)
+                    }
+                }
+                .padding(15)
+                .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18)
+                        .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+            .disabled(invitationViewModel.isProcessing)
+            .accessibilityHint("Abre la hoja para compartir tu enlace de invitación")
+
+            if let errorMessage = invitationViewModel.errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
     }
 
     private var searchBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ProfileStyle.secondary)
 
             Text("@")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ProfileStyle.secondary)
 
-            TextField("Agrega o busca amigos", text: $viewModel.username)
+            TextField("Buscar por nombre de usuario", text: $viewModel.username)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .textContentType(.username)
                 .submitLabel(.search)
                 .onSubmit {
-                    Task {
-                        await viewModel.search()
-                    }
+                    search()
                 }
 
             if viewModel.isSearching {
                 ProgressView()
                     .controlSize(.small)
+                    .tint(ProfileStyle.lime)
             } else {
-                Button {
-                    Task {
-                        await viewModel.search()
-                    }
-                } label: {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.title3)
+                Button(action: search) {
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 34, height: 34)
+                        .background(ProfileStyle.lime, in: Circle())
                 }
                 .disabled(!viewModel.canSearch)
+                .opacity(viewModel.canSearch ? 1 : 0.45)
                 .accessibilityLabel("Buscar usuario")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Color.white.opacity(0.09), in: Capsule())
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 12, trailing: 0))
+        .padding(.leading, 15)
+        .padding(.trailing, 9)
+        .frame(minHeight: 54)
+        .background(ProfileStyle.surface, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
     }
 
-    @ViewBuilder
-    private func searchResult(_ result: UserProfile) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 42))
-                .foregroundStyle(.secondary)
+    private var usernameSuggestions: some View {
+        let suggestions = viewModel.usernameSuggestions
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("@\(result.username)")
-                    .font(.headline)
-
-                if let message = viewModel.friendRequestMessage {
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundStyle(
-                            viewModel.friendRequestMessageIsError
-                                ? Color.red
-                                : Color.green
-                        )
-                }
-            }
-
-            Spacer()
-
-            if viewModel.isCurrentUserResult {
-                Text("Tú")
-                    .foregroundStyle(.secondary)
-            } else {
+        return VStack(spacing: 0) {
+            ForEach(suggestions, id: \.self) { username in
                 Button {
-                    Task {
-                        await viewModel.sendFriendRequest()
-                    }
+                    Task { await viewModel.selectUsernameSuggestion(username) }
                 } label: {
-                    if viewModel.isSendingFriendRequest {
-                        ProgressView()
-                    } else if viewModel.isFriendRequestBlocked {
-                        Label("No disponible", systemImage: "hand.raised")
-                    } else if viewModel.hasSentFriendRequest {
-                        Label("Enviada", systemImage: "checkmark")
-                    } else if viewModel.requestAlreadyExists {
-                        Label("Existente", systemImage: "person.2")
-                    } else {
-                        Text("Añadir")
+                    HStack(spacing: 11) {
+                        avatar(username: username, size: 38)
+
+                        Text("@\(username)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+
+                        Spacer()
+
+                        Image(systemName: "arrow.up.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(ProfileStyle.secondary)
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .disabled(!viewModel.canSendFriendRequest)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Buscar a @\(username)")
             }
         }
         .padding(.vertical, 4)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
     }
 
-    private func friendRequestRow(
-        _ request: IncomingFriendRequest
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 42))
-                    .foregroundStyle(.secondary)
+    private func search() {
+        Task { await viewModel.search() }
+    }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("@\(request.sender.username)")
-                        .font(.headline)
+    private func sectionHeading(_ title: String, count: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(.white)
 
-                    Text("Quiere ser tu amigo.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+            Text("\(count)")
+                .font(.caption.bold())
+                .monospacedDigit()
+                .foregroundStyle(ProfileStyle.lime)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(ProfileStyle.lime.opacity(0.12), in: Capsule())
+
+            Spacer()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func searchResult(_ result: UserProfile) -> some View {
+        HStack(spacing: 12) {
+            avatar(username: result.username, size: 48)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("@\(result.username)")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.white)
+
+                if let message = viewModel.friendRequestMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(viewModel.friendRequestMessageIsError ? .red : ProfileStyle.lime)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(viewModel.isCurrentUserResult ? "Este es tu perfil" : "Usuario encontrado")
+                        .font(.caption)
+                        .foregroundStyle(ProfileStyle.secondary)
                 }
             }
 
-            HStack {
-                Button("Aceptar") {
-                    Task {
-                        await friendRequestsViewModel.respond(
-                            to: request,
-                            with: .accept
-                        )
-                    }
-                }
-                .buttonStyle(.borderedProminent)
+            Spacer(minLength: 4)
 
-                Button("Rechazar", role: .destructive) {
+            if viewModel.isCurrentUserResult {
+                Text("Tú")
+                    .font(.caption.bold())
+                    .foregroundStyle(ProfileStyle.secondary)
+            } else if viewModel.isSendingFriendRequest {
+                ProgressView()
+                    .tint(ProfileStyle.lime)
+                    .frame(width: 36, height: 36)
+            } else if let status = relationshipStatus(for: result) {
+                statusPill(status.title, icon: status.icon)
+            } else {
+                Button {
+                    Task { await viewModel.sendFriendRequest() }
+                } label: {
+                    Text("Añadir")
+                        .font(.caption.bold())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(ProfileStyle.lime, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(!viewModel.canSendFriendRequest)
+            }
+        }
+        .padding(14)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
+    }
+
+    private func relationshipStatus(
+        for user: UserProfile
+    ) -> (title: String, icon: String)? {
+        if viewModel.isFriendRequestBlocked
+            || friendRequestsViewModel.blockedUserIDs.contains(user.id) {
+            return ("Bloqueado", "hand.raised")
+        }
+        if friendRequestsViewModel.friends.contains(where: { $0.id == user.id }) {
+            return ("Amigos", "person.2.fill")
+        }
+        if friendRequestsViewModel.requests.contains(where: { $0.sender.id == user.id }) {
+            return ("Recibida", "arrow.down.left")
+        }
+        if viewModel.hasSentFriendRequest
+            || friendRequestsViewModel.sentFriendRequestUserIDs.contains(user.id) {
+            return ("Enviada", "checkmark")
+        }
+        if viewModel.requestAlreadyExists {
+            return ("Existente", "person.2")
+        }
+        return nil
+    }
+
+    private func friendRequestRow(_ request: IncomingFriendRequest) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 11) {
+                avatar(username: request.sender.username, size: 46)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("@\(request.sender.username)")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.white)
+                    Text("Quiere conectar contigo")
+                        .font(.caption)
+                        .foregroundStyle(ProfileStyle.secondary)
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 9) {
+                Button {
                     Task {
-                        if await friendRequestsViewModel.respond(
-                            to: request,
-                            with: .decline
-                        ) {
+                        await friendRequestsViewModel.respond(to: request, with: .accept)
+                    }
+                } label: {
+                    Label("Aceptar", systemImage: "checkmark")
+                        .font(.caption.bold())
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(ProfileStyle.lime, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    Task {
+                        if await friendRequestsViewModel.respond(to: request, with: .decline) {
                             viewModel.resetFriendRequestState(for: request.sender.id)
                         }
                     }
+                } label: {
+                    Text("Rechazar")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(ProfileStyle.divider, in: Capsule())
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
             }
             .disabled(friendRequestsViewModel.isProcessingFriendship)
         }
-        .padding(.vertical, 6)
+        .padding(14)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
+    }
+
+    private func friendRow(_ friend: UserProfile) -> some View {
+        HStack(spacing: 11) {
+            Button {
+                selectedFriendID = friend.id
+            } label: {
+                HStack(spacing: 11) {
+                    avatar(username: friend.username, size: 42)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(friend.username.prefix(1).uppercased() + friend.username.dropFirst())
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text("@\(friend.username)")
+                            .font(.caption)
+                            .foregroundStyle(ProfileStyle.secondary)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ver perfil de @\(friend.username)")
+
+            Menu {
+                Button("Ver perfil", systemImage: "person.crop.circle") {
+                    selectedFriendID = friend.id
+                }
+                Button("Eliminar amigo", systemImage: "person.badge.minus", role: .destructive) {
+                    Task {
+                        if await friendRequestsViewModel.removeFriend(friend) {
+                            viewModel.resetFriendRequestState(for: friend.id)
+                        }
+                    }
+                }
+                Button("Bloquear", systemImage: "hand.raised", role: .destructive) {
+                    Task {
+                        if await friendRequestsViewModel.blockUser(friend) {
+                            viewModel.markUserBlocked(friend.id)
+                        }
+                    }
+                }
+            } label: {
+                if friendRequestsViewModel.removingFriendID == friend.id
+                    || friendRequestsViewModel.blockingUserID == friend.id {
+                    ProgressView()
+                        .frame(width: 36, height: 36)
+                } else {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(ProfileStyle.secondary)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Circle())
+                }
+            }
+            .disabled(friendRequestsViewModel.isProcessingFriendship)
+            .accessibilityLabel("Opciones de @\(friend.username)")
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func emptyCard(icon: String, title: String, message: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(ProfileStyle.lime)
+                .frame(width: 40, height: 40)
+                .background(ProfileStyle.lime.opacity(0.1), in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.white)
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(ProfileStyle.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(ProfileStyle.divider, lineWidth: 1)
+        }
+    }
+
+    private func avatar(username: String, size: CGFloat) -> some View {
+        Text(String(username.prefix(1)).uppercased())
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(ProfileStyle.color(0x1A1A1A))
+            .frame(width: size, height: size)
+            .background(ProfileStyle.avatarColor(for: username), in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private func loadingCard(_ title: String) -> some View {
+        HStack(spacing: 10) {
+            ProgressView().tint(ProfileStyle.lime)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(ProfileStyle.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func messageCard(_ message: String, isError: Bool) -> some View {
+        Text(message)
+            .font(.caption)
+            .foregroundStyle(isError ? .red : ProfileStyle.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(ProfileStyle.surface, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func statusPill(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.caption.bold())
+            .foregroundStyle(ProfileStyle.secondary)
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(ProfileStyle.divider, in: Capsule())
     }
 }
 

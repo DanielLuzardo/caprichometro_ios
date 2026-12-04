@@ -14,6 +14,7 @@ import Observation
 struct CaprichometroApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    @State private var invitationRouter = FriendInvitationRouter()
     @State private var authViewModel = AuthComposition.makeViewModel()
     @State private var userAvatarStore = UserAvatarStore()
     @State private var capriceMediaStore = CapriceComposition.makeCapriceMediaStore()

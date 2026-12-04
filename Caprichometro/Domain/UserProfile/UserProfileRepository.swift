@@ -14,6 +14,7 @@ enum UserProfileRepositoryError: Error {
 protocol UserProfileRepository: AnyObject {
     func isUsernameAvailable(_ username: String) async throws -> Bool
     func findByUsername(_ username: String) async throws -> UserProfile?
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String]
     func save(_ profile: UserProfile) async throws
     func findByID(_ userID: String) async throws -> UserProfile?
     func deleteProfile(for userID: String) async throws

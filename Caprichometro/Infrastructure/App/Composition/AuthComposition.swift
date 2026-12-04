@@ -95,6 +95,7 @@ private final class PreviewUserProfileRepository: UserProfileRepository {
     func findByUsername(_ username: String) async throws -> UserProfile? {
         nil
     }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] { [] }
     func findByID(_ userID: String) async throws -> UserProfile? {
         nil
     }

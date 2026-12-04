@@ -353,6 +353,14 @@ struct LoggedInView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibleHitTarget()
     }
+
+    private func openFriendsSearch(username: String) {
+        guard selectedTab != .home || !showsFeedFriendsSearch || searchViewModel.username != username else { return }
+        searchViewModel.username = username
+        selectedTab = .home
+        showsFeedFriendsSearch = true
+        Task { await searchViewModel.search() }
+    }
 }
 
 private struct FriendsToolbarButton: View {
