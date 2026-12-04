@@ -66,21 +66,38 @@ struct UserAvatarView: View {
     }
 
     private func loadImageData(from photoURL: String) async throws -> Data {
-        let webPDataPrefix = "data:image/webp;base64,"
-        if photoURL.hasPrefix(webPDataPrefix) {
-            let encodedData = photoURL.dropFirst(webPDataPrefix.count)
+        let photoURL = photoURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if photoURL.lowercased().hasPrefix("data:") {
+            guard let separatorIndex = photoURL.firstIndex(of: ",") else {
+                throw CapriceImageError.invalidImage
+            }
+
+            let metadata = photoURL[..<separatorIndex].lowercased()
+            let supportedDataURIs: Set<String> = [
+                "data:image/webp;base64",
+                "data:image/jpeg;base64",
+                "data:image/jpg;base64",
+                "data:image/png;base64"
+            ]
+            guard supportedDataURIs.contains(String(metadata)) else {
+                throw CapriceImageError.invalidImage
+            }
+
+            let encodedData = photoURL[photoURL.index(after: separatorIndex)...]
             guard let data = Data(base64Encoded: String(encodedData)) else {
                 throw CapriceImageError.invalidImage
             }
             return data
         }
-        if photoURL.hasPrefix("data:") {
-            throw CapriceImageError.invalidImage
-        }
 
+        let allowedHosts: Set<String> = [
+            "firebasestorage.googleapis.com",
+            "storage.googleapis.com"
+        ]
         guard let url = URL(string: photoURL),
               url.scheme?.lowercased() == "https",
-              url.host != nil else {
+              let host = url.host?.lowercased(),
+              allowedHosts.contains(host) else {
             throw CapriceImageError.invalidImage
         }
 
