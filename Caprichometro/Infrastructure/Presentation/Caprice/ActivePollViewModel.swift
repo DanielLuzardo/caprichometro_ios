@@ -408,6 +408,7 @@ final class ActivePollViewModel {
             pendingVoteOption = nil
             pendingVoteAllowsChange = false
             isCorrectingVote = false
+            errorMessage = nil
         } catch is CancellationError {
             return
         } catch {
@@ -418,6 +419,12 @@ final class ActivePollViewModel {
                 pendingVoteAllowsChange = false
                 isCorrectingVote = false
                 errorMessage = nil
+            } else if pollHasClosed(at: Date()) || isPollClosedError(error) {
+                pendingVoteOption = nil
+                pendingVoteAllowsChange = false
+                isCorrectingVote = false
+                errorMessage = pollClosureMessage(isCorrection: allowChange)
+                log(error)
             } else {
                 pendingVoteOption = option
                 pendingVoteAllowsChange = allowChange
@@ -427,14 +434,52 @@ final class ActivePollViewModel {
         }
     }
 
+    func expirePendingVoteIfNeeded(at date: Date = Date()) {
+        guard pollHasClosed(at: date) else { return }
+
+        let pendingOption = pendingVoteOption
+        let wasCorrection = pendingVoteAllowsChange || isCorrectingVote
+        guard pendingOption != nil || isCorrectingVote else { return }
+
+        pendingVoteOption = nil
+        pendingVoteAllowsChange = false
+        isCorrectingVote = false
+
+        if let pendingOption, userVote?.option == pendingOption {
+            errorMessage = nil
+        } else {
+            errorMessage = pollClosureMessage(isCorrection: wasCorrection)
+        }
+    }
+
     func retryPendingVote(at date: Date = Date()) async {
         guard let option = pendingVoteOption else { return }
+        guard !pollHasClosed(at: date) else {
+            expirePendingVoteIfNeeded(at: date)
+            return
+        }
         if pendingVoteAllowsChange {
             guard case .voted = pollState(at: date) else { return }
             isCorrectingVote = true
         }
         guard canVote(at: date) else { return }
         await castVote(option: option, at: date)
+    }
+
+    private func pollHasClosed(at date: Date) -> Bool {
+        Int64(date.timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp
+    }
+
+    private func isPollClosedError(_ error: Error) -> Bool {
+        guard let voteError = error as? CastVoteError else { return false }
+        if case .pollClosed = voteError { return true }
+        return false
+    }
+
+    private func pollClosureMessage(isCorrection: Bool) -> String {
+        isCorrection
+            ? "La votación cerró antes de guardar tu cambio."
+            : "La votación cerró antes de poder enviar tu voto pendiente."
     }
 
     func confirmFinalDecision(option: Int) async {

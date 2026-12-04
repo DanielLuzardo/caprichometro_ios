@@ -697,11 +697,15 @@ struct ActivePollView: View {
     }
 
     private func showResultWhenClosed() async {
-        guard !showsResult, scenePhase != .background else { return }
+        guard scenePhase != .background else { return }
         do {
             let remaining = expirationDate.timeIntervalSinceNow
             if remaining > 0 {
                 try await Task.sleep(for: .seconds(remaining))
+            }
+            try Task.checkCancellation()
+            viewModel.expirePendingVoteIfNeeded(at: Date())
+            if remaining > 0 {
                 try await Task.sleep(for: .milliseconds(1_200))
             }
             try Task.checkCancellation()

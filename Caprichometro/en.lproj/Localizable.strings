@@ -157,6 +157,8 @@
 "La solicitud ya no existe. Actualiza la bandeja." = "This request no longer exists. Refresh your inbox.";
 "La ubicación no está disponible en esta pantalla." = "Location is unavailable on this screen.";
 "La votación ya ha cerrado." = "The poll has closed.";
+"La votación cerró antes de guardar tu cambio." = "The poll closed before your change could be saved.";
+"La votación cerró antes de poder enviar tu voto pendiente." = "The poll closed before your pending vote could be sent.";
 "Lanzar a 1 amigo" = "Post to 1 friend";
 "Las dos opciones de respuesta deben ser diferentes." = "The two answer options must be different.";
 "Listo" = "Done";

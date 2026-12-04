@@ -201,8 +201,8 @@ final class AuthViewModel {
             isCompletingSocialSignIn = false
         }
         do {
-            currentSessionUserID = useCases.currentUserID
             try await completeSocialSignInUseCase.execute(provider: provider)
+            currentSessionUserID = useCases.currentUserID
             password = ""
             isLoggedIn = currentSessionUserID != nil
         } catch AuthenticationError.cancelled {
