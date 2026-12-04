@@ -11,6 +11,7 @@ protocol CapriceRepository: AnyObject {
     func updateCaprice(_ caprice: Caprice) async throws
     func deleteCaprice(id: String, ownerID: String) async throws
     func deleteCaprices(for userID: String) async throws
+    func countCaprices(for userID: String) async throws -> Int
 
     func getCaprices(
         userID: String,
@@ -29,6 +30,10 @@ enum CapriceRepositoryError: Error {
 }
 
 extension CapriceRepository {
+    func countCaprices(for userID: String) async throws -> Int {
+        throw CapriceRepositoryError.operationNotSupported
+    }
+
     func updateCaprice(_ caprice: Caprice) async throws {
         throw CapriceRepositoryError.operationNotSupported
     }

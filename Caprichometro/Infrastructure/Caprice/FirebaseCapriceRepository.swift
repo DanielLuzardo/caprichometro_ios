@@ -360,6 +360,14 @@ final class FirestoreCapriceRepository: CapriceRepository, FinalDecisionReposito
         }
     }
 
+    func countCaprices(for userID: String) async throws -> Int {
+        let snapshot = try await database.collection("caprices")
+            .whereField("userId", isEqualTo: userID)
+            .count
+            .getAggregation(source: .server)
+        return snapshot.count.intValue
+    }
+
     func getCaprices(
         userID: String,
         limit: Int

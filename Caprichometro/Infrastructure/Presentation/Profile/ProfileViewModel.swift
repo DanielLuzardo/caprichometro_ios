@@ -20,6 +20,7 @@ final class ProfileViewModel {
 
     private(set) var profile: UserProfile?
     private(set) var caprices: [Caprice] = []
+    private(set) var totalCapriceCount: Int?
     private(set) var isLoading = false
     private(set) var isLoadingMemories = false
     private(set) var isLoadingMoreMemories = false
@@ -43,6 +44,7 @@ final class ProfileViewModel {
     private let targetUserID: String?
     private let currentUserIDProvider: @MainActor () -> String?
     @ObservationIgnored private var loadVersion = 0
+    @ObservationIgnored private var capriceCountVersion = 0
     @ObservationIgnored private var biographyVersion = 0
     @ObservationIgnored private var profilePhotoVersion = 0
     @ObservationIgnored private var statisticsVersion = 0
@@ -93,6 +95,7 @@ final class ProfileViewModel {
 
         guard let sessionUserID = currentUserIDProvider(), !sessionUserID.isEmpty else {
             profile = nil
+            totalCapriceCount = nil
             caprices = []
             decisionStatistics = nil
             cachedStatisticsProfileID = nil
@@ -107,6 +110,7 @@ final class ProfileViewModel {
         let userID = targetUserID ?? sessionUserID
         guard !userID.isEmpty else {
             profile = nil
+            totalCapriceCount = nil
             caprices = []
             decisionStatistics = nil
             isLoading = false
@@ -118,6 +122,7 @@ final class ProfileViewModel {
         let statisticsCacheKey = "\(sessionUserID):\(userID)"
         if cachedStatisticsProfileID != statisticsCacheKey {
             cachedStatisticsProfileID = statisticsCacheKey
+            totalCapriceCount = nil
             verdictCache.removeAll()
             voteCountCache.removeAll()
             decisionStatistics = nil
@@ -125,6 +130,7 @@ final class ProfileViewModel {
 
         if profile?.id != userID {
             profile = nil
+            totalCapriceCount = nil
             caprices = []
             decisionStatistics = nil
             memoriesLimit = Self.memoriesPageSize
@@ -136,10 +142,12 @@ final class ProfileViewModel {
 
         async let profileLoad: Void = loadProfile(userID: userID, sessionUserID: sessionUserID, version: version)
         async let memoriesLoad: Void = loadMemories(userID: userID, sessionUserID: sessionUserID, version: version)
+        async let countLoad: Void = loadCapriceCount(userID: userID, sessionUserID: sessionUserID, version: version)
         _ = await (profileLoad, memoriesLoad)
         guard isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version),
               profile?.id == userID else { return }
         await loadStatistics(at: Date())
+        await countLoad
     }
 
     var categoryStatistics: ProfileCategoryStatistics {
@@ -190,13 +198,21 @@ final class ProfileViewModel {
         guard isOwnProfile, profile?.id == ownerID,
               caprices.contains(where: { $0.id == capriceID }) else { return }
         caprices.removeAll { $0.id == capriceID }
+        if let totalCapriceCount {
+            self.totalCapriceCount = max(0, totalCapriceCount - 1)
+        }
+        let version = loadVersion
         statisticsVersion += 1
         verdictCache.removeValue(forKey: capriceID)
         voteCountCache.removeValue(forKey: capriceID)
         loadingStatisticsIDs = nil
         decisionStatistics = nil
         statisticsErrorMessage = nil
-        Task { await loadStatistics(at: Date(), forceRefresh: true) }
+        Task {
+            async let countLoad: Void = loadCapriceCount(userID: ownerID, sessionUserID: ownerID, version: version)
+            await loadStatistics(at: Date(), forceRefresh: true)
+            await countLoad
+        }
     }
 
     func loadStatistics(at date: Date, forceRefresh: Bool = false) async {
@@ -468,6 +484,21 @@ final class ProfileViewModel {
                 print("[Profile] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
                 errorMessage = isOwnProfile ? "No se pudo cargar tu perfil. Inténtalo de nuevo." : "No se pudo cargar este perfil. Inténtalo de nuevo."
             }
+        }
+    }
+
+    private func loadCapriceCount(userID: String, sessionUserID: String, version: Int) async {
+        guard userID == sessionUserID,
+              isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
+        capriceCountVersion += 1
+        let countVersion = capriceCountVersion
+        do {
+            let count = try await getCapricesUseCase.count(for: userID)
+            guard countVersion == capriceCountVersion,
+                  isCurrentLoad(userID: userID, sessionUserID: sessionUserID, version: version) else { return }
+            totalCapriceCount = count
+        } catch {
+            // Si el servidor no responde, se conserva el último total confirmado.
         }
     }
 

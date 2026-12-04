@@ -442,7 +442,10 @@ struct ProfileView: View {
                 let hasMemories = !viewModel.caprices.isEmpty
                     || (!viewModel.isLoadingMemories && viewModel.memoriesErrorMessage == nil)
                 HStack {
-                    summaryValue(hasMemories ? "\(viewModel.caprices.count)" : "—", label: "dudas")
+                    let count = viewModel.isOwnProfile
+                        ? viewModel.totalCapriceCount
+                        : (hasMemories ? viewModel.caprices.count : nil)
+                    summaryValue(count.map { String($0) } ?? "—", label: "dudas")
                     summaryValue(
                         viewModel.decisionStatistics.map { "\($0.resolvedCount)" } ?? "—",
                         label: "resueltas"
@@ -647,6 +650,9 @@ private final class PreviewProfileRepository: UserProfileRepository {
 private final class PreviewMemoryRepository: CapriceRepository {
     func deleteCaprices(for userID: String) async throws {}
     func save(_ caprice: Caprice) async throws -> String { "preview-saved" }
+    func countCaprices(for userID: String) async throws -> Int {
+        try await getCaprices(userID: userID, limit: Int.max).count
+    }
     func getCaprices(userID: String, limit: Int) async throws -> [Caprice] {
         let now = Int64(Date().timeIntervalSince1970 * 1_000)
         return Array([

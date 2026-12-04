@@ -14,6 +14,10 @@ struct GetCapricesUseCase {
         self.repository = repository
     }
 
+    func count(for userID: String) async throws -> Int {
+        try await repository.countCaprices(for: userID)
+    }
+
     func execute(
         userID: String,
         limit: Int
