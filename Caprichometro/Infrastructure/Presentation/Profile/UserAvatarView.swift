@@ -92,7 +92,8 @@ struct UserAvatarView: View {
 
         let allowedHosts: Set<String> = [
             "firebasestorage.googleapis.com",
-            "storage.googleapis.com"
+            "storage.googleapis.com",
+            "randomuser.me"
         ]
         guard let url = URL(string: photoURL),
               url.scheme?.lowercased() == "https",

@@ -197,6 +197,7 @@ private final class OwnCapriceTestProfileRepository: UserProfileRepository {
         UserProfile(id: userID, username: "dani", createdAt: Date(timeIntervalSince1970: 1))
     }
     func isUsernameAvailable(_ username: String) async throws -> Bool { true }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] { [] }
     func findByUsername(_ username: String) async throws -> UserProfile? { nil }
     func save(_ profile: UserProfile) async throws {}
     func deleteProfile(for userID: String) async throws {}

@@ -53,7 +53,7 @@ final class SearchUserViewModelTests: XCTestCase {
         SearchUserViewModel(
             searchUserByUsernameUseCase: SearchUserByUsernameUseCase(userProfileRepository: profiles),
             suggestUsernamesByPrefixUseCase: SuggestUsernamesByPrefixUseCase(userProfileRepository: profiles),
-            sendFriendRequestUseCase: SendFriendRequestUseCase(friendshipRepository: FeedTestFriendshipRepository()),
+            sendFriendRequestUseCase: SendFriendRequestUseCase(friendshipMutationRepository: FeedTestFriendshipRepository()),
             currentUserIDProvider: { "viewer" }
         )
     }

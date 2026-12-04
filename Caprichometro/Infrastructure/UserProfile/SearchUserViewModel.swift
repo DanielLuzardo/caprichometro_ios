@@ -16,7 +16,6 @@ final class SearchUserViewModel {
     @ObservationIgnored private var suggestionsVersion = 0
 
     private(set) var isSearching = false
-    private(set) var currentUsername: String?
     private(set) var result: UserProfile?
     private(set) var hasSearched = false
     private(set) var errorMessage: String?
@@ -104,6 +103,8 @@ final class SearchUserViewModel {
         isFriendRequestBlocked = false
         friendRequestMessage = nil
         friendRequestMessageIsError = false
+    }
+
     func loadUsernameSuggestions(for rawQuery: String) async {
         guard rawQuery == username else { return }
 

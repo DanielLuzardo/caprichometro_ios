@@ -253,6 +253,10 @@ private final class CapriceFeedPreviewRepository: CapriceRepository,
     func findByUsername(_ username: String) async throws -> UserProfile? {
         profiles.values.first { $0.username == username }
     }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        let usernames = profiles.values.map(\.username).filter { $0.hasPrefix(prefix) }
+        return Array(usernames.sorted().prefix(max(0, limit)))
+    }
     func save(_ profile: UserProfile) async throws { profiles[profile.id] = profile }
     func findByID(_ userID: String) async throws -> UserProfile? { profiles[userID] }
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }

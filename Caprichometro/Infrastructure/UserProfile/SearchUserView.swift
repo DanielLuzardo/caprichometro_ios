@@ -331,7 +331,7 @@ struct SearchUserView: View {
 
     private func searchResult(_ result: UserProfile) -> some View {
         HStack(spacing: 12) {
-            avatar(username: result.username, size: 48)
+            UserAvatarView(userID: result.id, username: result.username, photoURL: result.photoURL, size: 48)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("@\(result.username)")
@@ -411,7 +411,7 @@ struct SearchUserView: View {
     private func friendRequestRow(_ request: IncomingFriendRequest) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 11) {
-                avatar(username: request.sender.username, size: 46)
+                UserAvatarView(userID: request.sender.id, username: request.sender.username, photoURL: request.sender.photoURL, size: 46)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("@\(request.sender.username)")
@@ -470,7 +470,7 @@ struct SearchUserView: View {
                 selectedFriendID = friend.id
             } label: {
                 HStack(spacing: 11) {
-                    avatar(username: friend.username, size: 42)
+                    UserAvatarView(userID: friend.id, username: friend.username, photoURL: friend.photoURL, size: 42)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(friend.username.prefix(1).uppercased() + friend.username.dropFirst())

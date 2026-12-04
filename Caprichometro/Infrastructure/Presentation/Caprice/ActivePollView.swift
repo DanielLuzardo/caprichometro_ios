@@ -211,6 +211,7 @@ struct ActivePollView: View {
         return ResultView(
             caprice: caprice,
             authorUsername: authorUsername,
+            authorPhotoURL: authorPhotoURL,
             viewModel: viewModel,
             hasAccess: hasAccess,
             canOpenAuthorProfile: canOpenProfile,

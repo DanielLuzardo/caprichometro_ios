@@ -3,6 +3,7 @@ import SwiftUI
 struct ResultView: View {
     let caprice: Caprice
     let authorUsername: String?
+    let authorPhotoURL: String?
     let viewModel: ActivePollViewModel
     let hasAccess: Bool
     let canOpenAuthorProfile: Bool
@@ -174,7 +175,7 @@ struct ResultView: View {
                 UserAvatarView(
                     userID: caprice.userID,
                     username: authorUsername ?? "Tú",
-                    photoURL: "",
+                    photoURL: authorPhotoURL ?? "",
                     size: 42
                 )
                 .overlay {

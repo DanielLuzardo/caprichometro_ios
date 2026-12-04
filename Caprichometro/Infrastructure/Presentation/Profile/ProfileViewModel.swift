@@ -191,7 +191,8 @@ final class ProfileViewModel {
               caprices.contains(where: { $0.id == capriceID }) else { return }
         caprices.removeAll { $0.id == capriceID }
         statisticsVersion += 1
-        loadedStatisticsIDs = nil
+        verdictCache.removeValue(forKey: capriceID)
+        voteCountCache.removeValue(forKey: capriceID)
         loadingStatisticsIDs = nil
         decisionStatistics = nil
         statisticsErrorMessage = nil
@@ -213,7 +214,7 @@ final class ProfileViewModel {
         let now = Int64(date.timeIntervalSince1970 * 1_000)
         let closedCaprices = snapshot.filter { $0.expirationTimestamp <= now }
         let closedIDs = closedCaprices.map(\.id)
-        if isLoadingStatistics, loadingStatisticsIDs == closedIDs { return }
+        if !forceRefresh, isLoadingStatistics, loadingStatisticsIDs == closedIDs { return }
 
         decisionStatistics = makeDecisionStatistics(caprices: closedCaprices)
         let pendingCaprices = closedCaprices.filter { caprice in

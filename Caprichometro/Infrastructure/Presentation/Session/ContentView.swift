@@ -28,9 +28,6 @@ struct ContentView: View {
         )
     }
 
-    @Environment(FriendInvitationRouter.self)
-    private var invitationRouter: FriendInvitationRouter?
-
     private var notificationRoute: Binding<CapriceNotificationRoute?> {
         Binding(
             get: {
@@ -78,14 +75,12 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            if !viewModel.isLoggedIn, invitationRouter?.pendingSearchUsername != nil {
+            if !viewModel.isLoggedIn, inviteNavigationRouter?.pendingUsername != nil {
                 HStack {
                     Text("Inicia sesión o regístrate para buscar al usuario de la invitación.")
                         .font(.callout)
                     Button("Cancelar") {
-                        if let username = invitationRouter?.pendingSearchUsername {
-                            invitationRouter?.clearSearch(username: username)
-                        }
+                        inviteNavigationRouter?.clearPendingInvite()
                     }
                 }
                 .padding()
