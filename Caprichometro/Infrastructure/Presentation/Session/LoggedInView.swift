@@ -7,6 +7,8 @@ struct LoggedInView: View {
     @State private var selectedTab = MainTab.home
     @State private var selectedFeed: CapriceFeedSelection = .friends
     @State private var showsFeedFriendsSearch = false
+    @State private var homeNavigationID = 0
+    @State private var profileNavigationID = 0
     @State private var profilePath = NavigationPath()
 
     init(onSignOut: @escaping () -> Void = {}) {
@@ -115,10 +117,7 @@ struct LoggedInView: View {
                     selectedFeed: $selectedFeed,
                     onSearchFriends: { showsFeedFriendsSearch = true },
                     ownCapriceViewModel: ownCapriceViewModel,
-                    onOpenProfile: {
-                        profilePath = NavigationPath()
-                        selectedTab = .profile
-                    },
+                    onOpenProfile: { openTabRoot(.profile) },
                     onRetryOwnCaprice: { ownCapriceRetryVersion += 1 }
                 )
                 .navigationDestination(isPresented: $showsFeedFriendsSearch) {
@@ -130,16 +129,14 @@ struct LoggedInView: View {
             .tabItem {
                 Label("Inicio", systemImage: "house")
             }
+            .id(homeNavigationID)
             .tag(MainTab.home)
 
             NavigationStack {
                 CreateCapriceView(
                     viewModel: viewModel,
-                    onReturnHome: { selectedTab = .home },
-                    onOpenOwnProfile: {
-                        profilePath = NavigationPath()
-                        selectedTab = .profile
-                    }
+                    onReturnHome: { openTabRoot(.home) },
+                    onOpenOwnProfile: { openTabRoot(.profile) }
                 )
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -167,6 +164,7 @@ struct LoggedInView: View {
             .tabItem {
                 Label("Perfil", systemImage: "person")
             }
+            .id(profileNavigationID)
             .tag(MainTab.profile)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -326,6 +324,20 @@ struct LoggedInView: View {
         .background(AccessibilityPalette.color(AccessibilityPalette.tabBarBackground).ignoresSafeArea(edges: .bottom))
     }
 
+    private func openTabRoot(_ tab: MainTab) {
+        switch tab {
+        case .home:
+            showsFeedFriendsSearch = false
+            homeNavigationID += 1
+        case .profile:
+            profilePath = NavigationPath()
+            profileNavigationID += 1
+        case .create:
+            break
+        }
+        selectedTab = tab
+    }
+
     private func tabButton(
         _ title: String,
         icon: String,
@@ -334,7 +346,7 @@ struct LoggedInView: View {
     ) -> some View {
         let isSelected = selectedTab == tab
         return Button {
-            selectedTab = tab
+            openTabRoot(tab)
         } label: {
             Image(systemName: isSelected ? selectedIcon : icon)
                 .symbolVariant(.none)
