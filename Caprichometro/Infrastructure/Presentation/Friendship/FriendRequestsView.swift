@@ -26,10 +26,16 @@ struct FriendRequestsView: View {
             } else {
                 ForEach(viewModel.requests) { request in
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(
-                            "@\(request.sender.username)",
-                            systemImage: "person.crop.circle"
-                        )
+                        HStack(spacing: 12) {
+                            UserAvatarView(
+                                userID: request.sender.id,
+                                username: request.sender.username,
+                                photoURL: request.sender.photoURL,
+                                size: 44
+                            )
+                            Text("@\(request.sender.username)")
+                                .font(.headline)
+                        }
 
                         HStack {
                             Button("Aceptar") {

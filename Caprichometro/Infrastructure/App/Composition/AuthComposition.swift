@@ -86,6 +86,7 @@ private final class PreviewAuthRepository: AuthRepository {
 @MainActor
 private final class PreviewUserProfileRepository: UserProfileRepository {
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
     func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func save(_ profile: UserProfile) async throws {}

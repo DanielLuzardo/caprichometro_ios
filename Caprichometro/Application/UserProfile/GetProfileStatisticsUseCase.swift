@@ -6,28 +6,11 @@ struct GetProfileStatisticsUseCase {
         self.voteRepository = voteRepository
     }
 
-    func execute(caprices: [Caprice], now: Int64) async throws -> ProfileDecisionStatistics {
+    func execute(caprice: Caprice) async throws -> ProfileCapriceStatistics {
         try Task.checkCancellation()
-        let closedCaprices = caprices.filter { $0.expirationTimestamp <= now }
-        let repository = voteRepository
-        let calculateVerdictUseCase = CalculateVerdictUseCase()
-        let verdicts = try await withThrowingTaskGroup(of: (String, VerdictResult).self) { group in
-            for caprice in closedCaprices {
-                group.addTask { @MainActor in
-                    try Task.checkCancellation()
-                    let votes = try await repository.getVotes(capriceID: caprice.id)
-                    try Task.checkCancellation()
-                    return (caprice.id, calculateVerdictUseCase.execute(caprice: caprice, votes: votes))
-                }
-            }
-            var results: [String: VerdictResult] = [:]
-            for try await (capriceID, verdict) in group { results[capriceID] = verdict }
-            return results
-        }
-        return ProfileDecisionStatistics(
-            closedCount: closedCaprices.count,
-            firstOptionWins: verdicts.values.filter { $0.winningOption == 1 }.count,
-            verdicts: verdicts
-        )
+        let votes = try await voteRepository.getVotes(capriceID: caprice.id)
+        try Task.checkCancellation()
+        let verdict = CalculateVerdictUseCase().execute(caprice: caprice, votes: votes)
+        return ProfileCapriceStatistics(verdict: verdict, voteCount: votes.count)
     }
 }

@@ -23,6 +23,7 @@ struct NotificationCapriceView: View {
                     ActivePollView(
                         caprice: details.caprice,
                         authorUsername: details.authorUsername,
+                        authorPhotoURL: details.authorPhotoURL,
                         onCapriceDeleted: { _ in dismiss() }
                     )
                 } else if viewModel.isLoading {

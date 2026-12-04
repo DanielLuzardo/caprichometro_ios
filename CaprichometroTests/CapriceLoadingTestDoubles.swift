@@ -59,6 +59,18 @@ final class FeedTestProfileRepository: UserProfileRepository {
             username: profile.username,
             createdAt: profile.createdAt,
             bio: biography,
+            photoURL: profile.photoURL,
+            locationCell: profile.locationCell
+        )
+    }
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {
+        guard let profile = profiles[userID] else { return }
+        profiles[userID] = UserProfile(
+            id: profile.id,
+            username: profile.username,
+            createdAt: profile.createdAt,
+            bio: profile.bio,
+            photoURL: photoURL,
             locationCell: profile.locationCell
         )
     }
@@ -69,6 +81,7 @@ final class FeedTestProfileRepository: UserProfileRepository {
             username: profile.username,
             createdAt: profile.createdAt,
             bio: profile.bio,
+            photoURL: profile.photoURL,
             locationCell: locationCell
         )
     }

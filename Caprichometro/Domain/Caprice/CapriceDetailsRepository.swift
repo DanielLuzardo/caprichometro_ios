@@ -1,6 +1,13 @@
 struct CapriceDetails {
     let caprice: Caprice
     let authorUsername: String?
+    let authorPhotoURL: String?
+
+    init(caprice: Caprice, authorUsername: String?, authorPhotoURL: String? = nil) {
+        self.caprice = caprice
+        self.authorUsername = authorUsername
+        self.authorPhotoURL = authorPhotoURL
+    }
 }
 
 enum CapriceDetailsError: Error {

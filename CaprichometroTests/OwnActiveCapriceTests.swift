@@ -201,5 +201,6 @@ private final class OwnCapriceTestProfileRepository: UserProfileRepository {
     func save(_ profile: UserProfile) async throws {}
     func deleteProfile(for userID: String) async throws {}
     func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
     func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
 }

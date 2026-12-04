@@ -13,6 +13,7 @@ private enum ActivePollSheet: String, Identifiable {
 struct ActivePollView: View {
     @State private var caprice: Caprice
     let authorUsername: String?
+    let authorPhotoURL: String?
     let onReturnHome: (() -> Void)?
     let onOpenOwnProfile: (() -> Void)?
     let onOpenGeneralAuthorProfile: (() -> Void)?
@@ -42,6 +43,7 @@ struct ActivePollView: View {
     init(
         caprice: Caprice,
         authorUsername: String? = nil,
+        authorPhotoURL: String? = nil,
         viewModel: ActivePollViewModel? = nil,
         onReturnHome: (() -> Void)? = nil,
         onOpenOwnProfile: (() -> Void)? = nil,
@@ -52,6 +54,7 @@ struct ActivePollView: View {
     ) {
         _caprice = State(initialValue: caprice)
         self.authorUsername = authorUsername
+        self.authorPhotoURL = authorPhotoURL
         self.onReturnHome = onReturnHome
         self.onOpenOwnProfile = onOpenOwnProfile
         self.onOpenGeneralAuthorProfile = onOpenGeneralAuthorProfile
@@ -573,7 +576,7 @@ struct ActivePollView: View {
                 UserAvatarView(
                     userID: caprice.userID,
                     username: authorUsername ?? "Tú",
-                    photoURL: "",
+                    photoURL: authorPhotoURL ?? "",
                     size: 42
                 )
                 .overlay {

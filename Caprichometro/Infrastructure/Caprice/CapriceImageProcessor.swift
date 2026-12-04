@@ -37,10 +37,14 @@ enum CapriceImageProcessor {
         return imageData
     }
 
-    nonisolated static func compressToWebP(_ imageData: Data) async throws -> Data {
+    nonisolated static func compressToWebP(
+        _ imageData: Data,
+        maxPixelSize: Int = 800
+    ) async throws -> Data {
         let compressedData = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
-                let image = try thumbnail(from: imageData, maxPixelSize: 800)
+                let primaryPixelSize = max(1, maxPixelSize)
+                let image = try thumbnail(from: imageData, maxPixelSize: primaryPixelSize)
                 let qualities: [CGFloat] = [0.75, 0.55, 0.40, 0.25]
 
                 for quality in qualities {
@@ -57,7 +61,7 @@ enum CapriceImageProcessor {
                     }
                 }
 
-                let smallerImage = try thumbnail(from: imageData, maxPixelSize: 400)
+                let smallerImage = try thumbnail(from: imageData, maxPixelSize: max(1, primaryPixelSize / 2))
                 guard let smallerData = SDImageWebPCoder.shared.encodedData(
                     with: smallerImage,
                     format: .webP,

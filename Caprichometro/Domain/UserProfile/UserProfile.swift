@@ -12,6 +12,7 @@ struct UserProfile: Equatable, Identifiable, Sendable {
     let username: String
     let createdAt: Date
     let bio: String
+    let photoURL: String
     let locationCell: String?
 
     init(
@@ -19,12 +20,14 @@ struct UserProfile: Equatable, Identifiable, Sendable {
         username: String,
         createdAt: Date,
         bio: String = "",
+        photoURL: String = "",
         locationCell: String? = nil
     ) {
         self.id = id
         self.username = username
         self.createdAt = createdAt
         self.bio = bio
+        self.photoURL = photoURL
         self.locationCell = locationCell
     }
 }

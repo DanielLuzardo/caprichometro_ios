@@ -87,9 +87,30 @@ final class CachedUserProfileRepository: UserProfileRepository {
                     username: cached.username,
                     createdAt: cached.createdAt,
                     bio: biography,
+                    photoURL: cached.photoURL,
                     locationCell: cached.locationCell
                 ))
             }
+        }
+    }
+
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {
+        synchronizeSession()
+        let cached = entries[userID]?.profile
+        invalidate(userID)
+        let session = sessionUserID
+        let version = revision
+        try await repository.updatePhotoURL(photoURL, for: userID)
+        guard currentUserIDProvider() == session, revision == version else { return }
+        if let cached {
+            store(UserProfile(
+                id: cached.id,
+                username: cached.username,
+                createdAt: cached.createdAt,
+                bio: cached.bio,
+                photoURL: photoURL,
+                locationCell: cached.locationCell
+            ))
         }
     }
 
@@ -110,6 +131,7 @@ final class CachedUserProfileRepository: UserProfileRepository {
                 username: cached.username,
                 createdAt: cached.createdAt,
                 bio: cached.bio,
+                photoURL: cached.photoURL,
                 locationCell: normalizedCell
             ))
         }

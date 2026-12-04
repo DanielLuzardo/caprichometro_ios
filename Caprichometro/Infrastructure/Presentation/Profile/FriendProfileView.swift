@@ -107,7 +107,9 @@ struct FriendProfileView: View {
         .sheet(isPresented: $showsOptions, onDismiss: presentPendingConfirmation) {
             if let friend {
                 FriendProfileOptionsView(
+                    userID: friend.id,
                     username: friend.username,
+                    photoURL: friend.photoURL,
                     isDisabled: friendships.isProcessingFriendship || isPerformingAction,
                     onRemoveFriend: { select(.remove) },
                     onBlockUser: { select(.block) }
