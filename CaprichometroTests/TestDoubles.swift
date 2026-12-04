@@ -8,7 +8,7 @@ enum TestFailure: Error {
 @MainActor
 final class TestAuthRepository: AuthRepository {
     var currentUserID: String? = "test-user-id"
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
+    func ensureRecentLoginForDeletion(userID: String) async throws {}
     func deleteAccount(userID: String) async throws {
         deleteAccountCallCount += 1
         if let deleteAccountError {
@@ -24,6 +24,11 @@ final class TestAuthRepository: AuthRepository {
     var signOutError: Error?
     var observeSessionError: Error?
     var registeredUserID = "test-user-id"
+    var authenticatedUser = AuthenticatedUser(
+        id: "test-user-id",
+        email: "test@example.com",
+        displayName: "Test User"
+    )
 
     private(set) var signInCallCount = 0
     private(set) var registerCallCount = 0
@@ -62,7 +67,7 @@ final class TestAuthRepository: AuthRepository {
         return registeredUserID
     }
 
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         providerSignInCallCount += 1
         if case .google = provider {
             didRequestGoogleSignIn = true
@@ -71,6 +76,9 @@ final class TestAuthRepository: AuthRepository {
         if let providerSignInError {
             throw providerSignInError
         }
+        currentUserID = authenticatedUser.id
+        sessionObserver?(true)
+        return authenticatedUser
     }
 
     func signOut() throws {

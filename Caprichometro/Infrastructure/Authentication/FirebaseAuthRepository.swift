@@ -6,6 +6,8 @@ import GoogleSignIn
 /// Adaptador de salida que traduce las operaciones y errores de Firebase.
 @MainActor
 final class FirebaseAuthRepository: AuthRepository {
+    private static let recentLoginWindow: TimeInterval = 4 * 60
+
     private let socialSignIn = SocialSignIn()
     private var listener: AuthStateDidChangeListenerHandle?
     private var observedAuth: Auth?
@@ -35,7 +37,7 @@ final class FirebaseAuthRepository: AuthRepository {
             throw mapError(error)
         }
     }
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         do {
             let auth = try configuredAuth()
             let socialCredential: SocialCredential
@@ -47,7 +49,12 @@ final class FirebaseAuthRepository: AuthRepository {
             case let .google(idToken, accessToken):
                 credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
             }
-            _ = try await auth.signIn(with: credential)
+            let result = try await auth.signIn(with: credential)
+            return AuthenticatedUser(
+                id: result.user.uid,
+                email: result.user.email ?? "",
+                displayName: result.user.displayName ?? ""
+            )
         } catch {
             throw mapError(error)
         }
@@ -58,31 +65,16 @@ final class FirebaseAuthRepository: AuthRepository {
         return Auth.auth().currentUser?.uid
     }
 
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {
+    func ensureRecentLoginForDeletion(userID: String) async throws {
         do {
             let auth = try configuredAuth()
             guard let user = auth.currentUser, user.uid == userID else {
                 throw AuthenticationError.invalidCredentials
             }
-            let credential: AuthCredential
-            if user.providerData.contains(where: { $0.providerID == "password" }) {
-                guard let email = user.email, let password, !password.isEmpty else {
-                    throw AuthenticationError.invalidCredentials
-                }
-                credential = EmailAuthProvider.credential(withEmail: email, password: password)
-            } else if user.providerData.contains(where: { $0.providerID == "google.com" }) {
-                let socialCredential = try await socialSignIn.google()
-                switch socialCredential {
-                case let .google(idToken, accessToken):
-                    credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
-                }
-            } else {
-                throw AuthenticationError.operationNotAllowed
+            guard let lastSignInDate = user.metadata.lastSignInDate,
+                  Date().timeIntervalSince(lastSignInDate) <= Self.recentLoginWindow else {
+                throw AuthenticationError.requiresRecentLogin
             }
-            guard auth.currentUser?.uid == userID else {
-                throw AuthenticationError.invalidCredentials
-            }
-            _ = try await user.reauthenticate(with: credential)
         } catch {
             throw mapError(error)
         }

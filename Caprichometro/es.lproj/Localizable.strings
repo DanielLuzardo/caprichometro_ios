@@ -24,6 +24,7 @@
 "Aún no hay caprichos en General" = "Aún no hay caprichos en General";
 "Aún no tienes amigos aceptados. Por ahora, solo tú podrás ver este capricho." = "Aún no tienes amigos aceptados. Por ahora, solo tú podrás ver este capricho.";
 "Aún no tienes caprichos publicados." = "Aún no tienes caprichos publicados.";
+"account_delete_confirmation_message" = "Se eliminarán tu cuenta, tu perfil, tu nombre de usuario, tus amistades, tus caprichos con sus votos y los bloqueos que has creado. Esta acción no se puede deshacer. Por seguridad, debes haber iniciado sesión en los últimos 4 minutos.";
 "Bloqueando usuario…" = "Bloqueando usuario…";
 "Bloquear" = "Bloquear";
 "Bloquear usuario" = "Bloquear usuario";
@@ -72,6 +73,7 @@
 "Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes." = "Cuando tus amigos publiquen una compra o un plan, aparecerán aquí sus dudas más recientes.";
 "Cumpleaños" = "Cumpleaños";
 "Demasiados intentos. Espera un momento y vuelve a intentarlo." = "Demasiados intentos. Espera un momento y vuelve a intentarlo.";
+"Debes tener al menos 13 años para registrarte" = "Debes tener al menos 13 años para registrarte";
 "Desbloquear" = "Desbloquear";
 "Descripción" = "Descripción";
 "Descripción del perfil" = "Descripción del perfil";
@@ -199,6 +201,7 @@
 "No se pudo conectar. Comprueba tu conexión a internet." = "No se pudo conectar. Comprueba tu conexión a internet.";
 "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo." = "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.";
 "No se pudo confirmar tu identidad. Revisa la contraseña o utiliza la misma cuenta de Google." = "No se pudo confirmar tu identidad. Revisa la contraseña o utiliza la misma cuenta de Google.";
+"No se pudo confirmar tu sesión. Vuelve a iniciar sesión antes de eliminar la cuenta." = "No se pudo confirmar tu sesión. Vuelve a iniciar sesión antes de eliminar la cuenta.";
 "No se pudo desbloquear a este usuario. Inténtalo de nuevo." = "No se pudo desbloquear a este usuario. Inténtalo de nuevo.";
 "No se pudo eliminar la amistad. Inténtalo de nuevo." = "No se pudo eliminar la amistad. Inténtalo de nuevo.";
 "No se pudo eliminar la cuenta. Inténtalo de nuevo." = "No se pudo eliminar la cuenta. Inténtalo de nuevo.";
@@ -226,6 +229,7 @@
 "Plan" = "Plan";
 "Planes" = "Planes";
 "Porcentaje de dudas cerradas en las que ganó la primera opción." = "Porcentaje de dudas cerradas en las que ganó la primera opción.";
+"Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta." = "Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta.";
 "Precio opcional" = "Precio opcional";
 "Precio: %@" = "Precio: %@";
 "Preparando foto…" = "Preparando foto…";
@@ -257,6 +261,7 @@
 "Se reintentará al recuperar la conexión." = "Se reintentará al recuperar la conexión.";
 "Seguir idioma del sistema" = "Seguir idioma del sistema";
 "Selecciona tu fecha de nacimiento." = "Selecciona tu fecha de nacimiento.";
+"La fecha de nacimiento no puede ser en el futuro." = "La fecha de nacimiento no puede ser en el futuro.";
 "Selecciona una de las dos opciones." = "Selecciona una de las dos opciones.";
 "Seleccionar" = "Seleccionar";
 "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos." = "Será pública: los usuarios que exploren General por tu zona podrán verla y votar. También aparecerá en el feed de tus amigos.";

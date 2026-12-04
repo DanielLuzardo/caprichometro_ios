@@ -63,9 +63,6 @@ enum UserProfileComposition {
                 userBlockRepository: friendships,
                 capriceRepository: FirestoreCapriceRepository(database: Firestore.firestore())
             ),
-            requiresPasswordForDeletion: auth.currentUser?.providerData.contains {
-                $0.providerID == "password"
-            } ?? false,
             currentUserIDProvider: { auth.currentUser?.uid }
         )
     }

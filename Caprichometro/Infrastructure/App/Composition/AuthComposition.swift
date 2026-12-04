@@ -4,6 +4,10 @@ enum AuthComposition {
         let authRepository = FirebaseAuthRepository()
         let authUseCases = AuthUseCases(repository: authRepository)
         let profileRepository = FirestoreUserProfileRepository()
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: authUseCases,
+            userProfileRepository: profileRepository
+        )
 
         let registerUserUseCase = RegisterUserUseCase(
             authUseCases: authUseCases,
@@ -12,21 +16,28 @@ enum AuthComposition {
 
         return AuthViewModel(
             useCases: authUseCases,
-            registerUserUseCase: registerUserUseCase
+            registerUserUseCase: registerUserUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
     }
 
     static func makePreviewViewModel() -> AuthViewModel {
         let authUseCases = AuthUseCases(repository: PreviewAuthRepository())
+        let profileRepository = PreviewUserProfileRepository()
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: authUseCases,
+            userProfileRepository: profileRepository
+        )
 
         let registerUserUseCase = RegisterUserUseCase(
             authUseCases: authUseCases,
-            userProfileRepository: PreviewUserProfileRepository()
+            userProfileRepository: profileRepository
         )
 
         return AuthViewModel(
             useCases: authUseCases,
-            registerUserUseCase: registerUserUseCase
+            registerUserUseCase: registerUserUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
     }
 }
@@ -35,7 +46,7 @@ enum AuthComposition {
 private final class PreviewAuthRepository: AuthRepository {
     private var onChange: (@MainActor (Bool) -> Void)?
     var currentUserID: String? { "preview-user-id" }
-    func reauthenticateForAccountDeletion(userID: String, password: String?) async throws {}
+    func ensureRecentLoginForDeletion(userID: String) async throws {}
     func deleteAccount(userID: String) async throws { onChange?(false) }
 
     func signIn(email: String, password: String) async throws {
@@ -47,8 +58,13 @@ private final class PreviewAuthRepository: AuthRepository {
         return "preview-user-id"
     }
 
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         onChange?(true)
+        return AuthenticatedUser(
+            id: "preview-user-id",
+            email: "preview@example.com",
+            displayName: "Preview User"
+        )
     }
 
     func signOut() throws {

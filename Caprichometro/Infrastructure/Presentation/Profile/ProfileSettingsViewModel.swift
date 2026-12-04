@@ -10,7 +10,6 @@ final class ProfileSettingsViewModel {
     private(set) var errorMessage: String?
     private(set) var isDeletingAccount = false
     private(set) var accountDeletionErrorMessage: String?
-    let requiresPasswordForDeletion: Bool
 
     private let getBlockedUsersUseCase: GetBlockedUsersUseCase
     private let unblockUserUseCase: UnblockUserUseCase
@@ -23,13 +22,11 @@ final class ProfileSettingsViewModel {
         getBlockedUsersUseCase: GetBlockedUsersUseCase,
         unblockUserUseCase: UnblockUserUseCase,
         deleteAccountUseCase: DeleteAccountUseCase,
-        requiresPasswordForDeletion: Bool,
         currentUserIDProvider: @escaping @MainActor () -> String?
     ) {
         self.getBlockedUsersUseCase = getBlockedUsersUseCase
         self.unblockUserUseCase = unblockUserUseCase
         self.deleteAccountUseCase = deleteAccountUseCase
-        self.requiresPasswordForDeletion = requiresPasswordForDeletion
         self.currentUserIDProvider = currentUserIDProvider
     }
 
@@ -93,7 +90,7 @@ final class ProfileSettingsViewModel {
     }
 
     @discardableResult
-    func deleteAccount(password: String?) async -> Bool {
+    func deleteAccount() async -> Bool {
         guard !isDeletingAccount, unblockingUserID == nil else { return false }
         guard let userID = currentUserIDProvider(), !userID.isEmpty else {
             accountDeletionErrorMessage = "Vuelve a iniciar sesión para eliminar la cuenta."
@@ -109,7 +106,7 @@ final class ProfileSettingsViewModel {
         }
 
         do {
-            try await deleteAccountUseCase.execute(userID: userID, password: password)
+            try await deleteAccountUseCase.execute(userID: userID)
             guard version == loadVersion else { return false }
             blockedUsers = []
             return true
@@ -138,9 +135,9 @@ final class ProfileSettingsViewModel {
         }
         switch error as? AuthenticationError {
         case .invalidCredentials:
-            return "No se pudo confirmar tu identidad. Revisa la contraseña o utiliza la misma cuenta de Google."
+            return "No se pudo confirmar tu sesión. Vuelve a iniciar sesión antes de eliminar la cuenta."
         case .requiresRecentLogin:
-            return "Firebase necesita confirmar tu identidad de nuevo. Vuelve a intentarlo."
+            return "Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta."
         case .network:
             return "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
         case .tooManyRequests:

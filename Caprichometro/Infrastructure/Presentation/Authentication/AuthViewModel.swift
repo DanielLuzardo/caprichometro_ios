@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class AuthViewModel {
+    private static let minimumRegistrationAgeYears = 13
+
     enum Field: Hashable {
         case username
         case email
@@ -22,16 +24,20 @@ final class AuthViewModel {
     private(set) var invalidField: Field?
     private(set) var signOutError: String?
     private var isRegisteringAccount = false
+    private var isCompletingSocialSignIn = false
     private let useCases: AuthUseCases
     private let registerUserUseCase: RegisterUserUseCase
+    private let completeSocialSignInUseCase: CompleteSocialSignInUseCase
 
     init(
         useCases: AuthUseCases,
-        registerUserUseCase: RegisterUserUseCase
+        registerUserUseCase: RegisterUserUseCase,
+        completeSocialSignInUseCase: CompleteSocialSignInUseCase
     ) {
         self.useCases = useCases
         self.registerUserUseCase = registerUserUseCase
         self.currentSessionUserID = useCases.currentUserID
+        self.completeSocialSignInUseCase = completeSocialSignInUseCase
     }
     var showsSignOutError: Bool {
         get { signOutError != nil }
@@ -44,7 +50,8 @@ final class AuthViewModel {
                 guard let self else { return }
                 self.currentSessionUserID = self.useCases.currentUserID
                 self.isCheckingSession = false
-                guard !self.isRegisteringAccount else { return }
+                guard !self.isRegisteringAccount,
+                      !self.isCompletingSocialSignIn else { return }
                 self.isLoggedIn = isLoggedIn
             }
         } catch {
@@ -70,8 +77,28 @@ final class AuthViewModel {
                 invalidField = .username
                 return false
             }
-            guard let birthday, birthday <= Date() else {
+            guard let birthday else {
                 errorMessage = "Selecciona tu fecha de nacimiento."
+                invalidField = nil
+                return false
+            }
+
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let birthDay = calendar.startOfDay(for: birthday)
+
+            guard birthDay <= today else {
+                errorMessage = "La fecha de nacimiento no puede ser en el futuro."
+                invalidField = nil
+                return false
+            }
+
+            guard let earliestAllowedBirthday = calendar.date(
+                byAdding: .year,
+                value: -Self.minimumRegistrationAgeYears,
+                to: today
+            ), birthDay <= earliestAllowedBirthday else {
+                errorMessage = "Debes tener al menos 13 años para registrarte"
                 invalidField = nil
                 return false
             }
@@ -168,15 +195,20 @@ final class AuthViewModel {
         guard !isSubmitting else { return }
         clearError()
         isSubmitting = true
-        defer { isSubmitting = false }
+        isCompletingSocialSignIn = true
+        defer {
+            isSubmitting = false
+            isCompletingSocialSignIn = false
+        }
         do {
-            try await useCases.signIn(provider: provider)
             currentSessionUserID = useCases.currentUserID
-            isLoggedIn = currentSessionUserID != nil
+            try await completeSocialSignInUseCase.execute(provider: provider)
             password = ""
+            isLoggedIn = currentSessionUserID != nil
         } catch AuthenticationError.cancelled {
             // Cancelar el selector no es un fallo de autenticación.
         } catch {
+            isLoggedIn = false
             errorMessage = authenticationMessage(for: error)
         }
     }
