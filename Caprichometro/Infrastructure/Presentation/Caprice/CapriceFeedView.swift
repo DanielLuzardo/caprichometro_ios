@@ -903,8 +903,11 @@ struct CapriceFeedView: View {
         let caprice = item.caprice
         let closingDate = Date(timeIntervalSince1970: Double(caprice.expirationTimestamp) / 1_000)
         let isActive = closingDate > now
+        let distance = (selectedFeed == .nearby || selectedFeed == .friends)
+            ? item.approximateDistanceMeters
+            : nil
 
-        return HStack(spacing: 8) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if item.canOpenAuthorProfile {
                     Button {
@@ -914,6 +917,7 @@ struct CapriceFeedView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Ver perfil de @\(item.author.username)")
+                    .accessibleHitTarget()
                 } else {
                     nearbyAuthorAvatar(item.author)
                 }
@@ -927,68 +931,74 @@ struct CapriceFeedView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Ver perfil de @\(item.author.username)")
+                        .accessibleHitTarget()
                     } else {
                         authorUsername(item.author.username)
-                    }
-
-                    if (selectedFeed == .nearby || selectedFeed == .friends),
-                       let distance = item.approximateDistanceMeters {
-                        Button {
-                            openPoll(item)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .accessibilityHidden(true)
-                                Text(NearbyCellGrid.approximateDistanceLabel(distance))
-                            }
-                            .font(.caption)
-                            .foregroundStyle(Style.secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Abrir capricho")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Button {
-                openPoll(item)
-            } label: {
-                Text(pollStatus(closingAt: closingDate, now: now))
-                    .font(.caption2.bold())
-                    .foregroundStyle(isActive ? Style.lime : Style.secondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        isActive ? Style.lime.opacity(0.16) : Style.closedBadge,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule().strokeBorder(isActive ? Style.lime : Style.border, lineWidth: 1)
-                    }
-                    .fixedSize()
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Abrir capricho")
-
-            if item.author.id != viewModel.currentUserID {
-                Menu {
-                    Button(role: .destructive) {
-                        selectedSheet = .report(item)
+            HStack(spacing: 8) {
+                if let distance {
+                    Button {
+                        openPoll(item)
                     } label: {
-                        Label("Denunciar publicación", systemImage: "flag")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 16, weight: .semibold))
+                        HStack(spacing: 5) {
+                            Image(systemName: "mappin.and.ellipse")
+                                .accessibilityHidden(true)
+                            Text(NearbyCellGrid.approximateDistanceLabel(distance))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .font(.caption)
                         .foregroundStyle(Style.secondary)
-                        .frame(width: 32, height: 32)
+                        .frame(maxWidth: .infinity, minHeight: AccessibilityAudit.minimumHitTarget, alignment: .leading)
                         .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abrir capricho")
+                    .accessibleHitTarget()
                 }
-                .accessibilityLabel("Más opciones de la publicación")
+
+                Button {
+                    openPoll(item)
+                } label: {
+                    Text(pollStatus(closingAt: closingDate, now: now))
+                        .font(.caption2.bold())
+                        .foregroundStyle(isActive ? Style.lime : .white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            isActive ? Style.lime.opacity(0.16) : Style.closedBadge,
+                            in: Capsule()
+                        )
+                        .overlay {
+                            Capsule().strokeBorder(isActive ? Style.lime : Style.border, lineWidth: 1)
+                        }
+                        .fixedSize()
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Abrir capricho")
+                .accessibleHitTarget()
+
+                if item.author.id != viewModel.currentUserID {
+                    Menu {
+                        Button(role: .destructive) {
+                            selectedSheet = .report(item)
+                        } label: {
+                            Label("Denunciar publicación", systemImage: "flag")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Style.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Más opciones de la publicación")
+                    .accessibleHitTarget()
+                }
             }
         }
     }
