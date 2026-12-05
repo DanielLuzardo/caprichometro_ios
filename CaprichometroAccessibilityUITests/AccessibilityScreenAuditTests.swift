@@ -4,7 +4,12 @@ final class AccessibilityScreenAuditTests: XCTestCase {
     @MainActor
     func testFeed() throws {
         let app = launch("feed")
-        try audit(app, after: app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Abrir capricho:")).firstMatch)
+        try audit(
+            app,
+            after: app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "Abrir capricho:"))
+                .firstMatch
+        )
     }
 
     @MainActor
@@ -16,38 +21,49 @@ final class AccessibilityScreenAuditTests: XCTestCase {
     @MainActor
     func testActivePoll() throws {
         let app = launch("activePoll")
-        try audit(app, after: app.staticTexts["¿Me compro estas zapatillas?"].firstMatch)
+        try audit(app, after: app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "¿Me compro estas zapatillas?")
+        ).firstMatch)
     }
 
     @MainActor
     func testResult() throws {
         let app = launch("result")
-        try audit(app, after: app.staticTexts["El veredicto"].firstMatch)
+        try audit(app, after: app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "El veredicto")
+        ).firstMatch)
     }
 
     @MainActor
     func testProfileMemoriesAndStatistics() throws {
         let app = launch("profile")
-        try audit(app, after: app.buttons["Recuerdos"])
-        let statistics = app.buttons["Estadísticas"]
+        let memories = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Recuerdos"))
+            .firstMatch
+        try audit(app, after: memories)
+        let statistics = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Estadísticas"))
+            .firstMatch
         guard statistics.waitForExistence(timeout: 10) else {
             XCTFail("No aparece la pestaña Estadísticas.")
             return
         }
         statistics.tap()
-        try audit(app, after: app.staticTexts["Mis categorías"].firstMatch)
+        try audit(app, after: app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Mis categorías")
+        ).firstMatch)
     }
 
     @MainActor
     func testEditCapriceSheet() throws {
         let app = launch("edit")
-        try audit(app, after: app.navigationBars["Editar capricho"])
+        try audit(app, after: app.staticTexts["Editar capricho"])
     }
 
     @MainActor
     func testReportCapriceSheet() throws {
         let app = launch("report")
-        try audit(app, after: app.navigationBars["Denunciar publicación"])
+        try audit(app, after: app.staticTexts["Denunciar publicación"])
     }
 
     @MainActor
@@ -63,9 +79,14 @@ final class AccessibilityScreenAuditTests: XCTestCase {
     @MainActor
     private func audit(_ app: XCUIApplication, after readyElement: XCUIElement) throws {
         guard readyElement.waitForExistence(timeout: 10) else {
-            XCTFail("La pantalla prevista no llegó a mostrarse: \(readyElement)")
+            XCTFail("La pantalla prevista no llegó a mostrarse: \(readyElement)\n\(app.debugDescription)")
             return
         }
-        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .trait])
+        try app.performAccessibilityAudit(
+            for: [.contrast, .hitRegion, .sufficientElementDescription, .trait]
+        ) { issue in
+            print("Accessibility audit issue: \(issue.detailedDescription)")
+            return false
+        }
     }
 }

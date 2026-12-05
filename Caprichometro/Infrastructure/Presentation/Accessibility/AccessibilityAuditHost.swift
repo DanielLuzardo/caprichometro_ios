@@ -10,6 +10,20 @@ enum AccessibilityAuditScenario: String {
     }
 }
 
+@MainActor
+private final class AccessibilityAuditPlaceNameRepository: ApproximatePlaceNameRepository {
+    func placeName(for location: ApproximateLocation) async throws -> String? { nil }
+}
+
+@MainActor
+private final class AccessibilityAuditLocationRepository: DeviceLocationRepository {
+    var authorizationStatus: DeviceLocationAuthorizationStatus { .notDetermined }
+
+    func currentApproximateLocation() async throws -> ApproximateLocation {
+        throw DeviceLocationError.locationUnavailable
+    }
+}
+
 struct AccessibilityAuditHost: View {
     let scenario: AccessibilityAuditScenario
     @State private var showsSheet = false
@@ -48,6 +62,7 @@ struct AccessibilityAuditHost: View {
                     caprice: sample,
                     authorUsername: scenario == .activePoll ? "lucia" : nil,
                     viewModel: previewPollViewModel(sample, currentUserID: "preview-user"),
+                    placeNameViewModel: makeAuditPlaceNameViewModel(),
                     onOpenOwnProfile: {}
                 )
             }
@@ -78,6 +93,16 @@ struct AccessibilityAuditHost: View {
                     }
                 }
         }
+    }
+
+    @MainActor
+    private func makeAuditPlaceNameViewModel() -> ApproximatePlaceNameViewModel {
+        let placeNameRepository = AccessibilityAuditPlaceNameRepository()
+        let locationRepository = AccessibilityAuditLocationRepository()
+        return ApproximatePlaceNameViewModel(
+            useCase: GetApproximatePlaceNameUseCase(repository: placeNameRepository),
+            locationRepository: locationRepository
+        )
     }
 }
 #endif
