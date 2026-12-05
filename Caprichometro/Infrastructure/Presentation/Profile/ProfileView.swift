@@ -506,6 +506,7 @@ struct ProfileView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
+        .accessibleHitTarget()
     }
 
     private func memoriesSection(at date: Date) -> some View {
@@ -683,7 +684,8 @@ private final class PreviewProfileVoteRepository: VoteRepository {
     func getVotes(capriceID: String) async throws -> [Vote] { [] }
 }
 
-#Preview("Perfil con recuerdos") {
+@MainActor
+func makeProfileMemoriesPreview() -> some View {
     NavigationStack {
         ProfileView(
             viewModel: ProfileViewModel(
@@ -698,4 +700,8 @@ private final class PreviewProfileVoteRepository: VoteRepository {
     }
     .preferredColorScheme(.dark)
     .environment(UserAvatarStore(isEnabled: false))
+}
+
+#Preview("Perfil con recuerdos") {
+    makeProfileMemoriesPreview()
 }

@@ -921,7 +921,8 @@ private final class PreviewCapriceNotificationRepository: CapriceNotificationRep
     func schedulePollExpiration(for caprice: Caprice) async throws {}
 }
 
-#Preview("Crear capricho") {
+@MainActor
+func makeCreateCapricePreview() -> some View {
     let repository = PreviewCapriceRepository()
     let useCase = SaveCapriceUseCase(repository: repository)
     let imageStorageRepository = Base64ImageStorageRepository()
@@ -938,8 +939,12 @@ private final class PreviewCapriceNotificationRepository: CapriceNotificationRep
         currentUserIDProvider: { "preview-user-id" }
     )
 
-    NavigationStack {
+    return NavigationStack {
         CreateCapriceView(viewModel: viewModel)
     }
+}
+
+#Preview("Crear capricho") {
+    makeCreateCapricePreview()
 }
 #endif

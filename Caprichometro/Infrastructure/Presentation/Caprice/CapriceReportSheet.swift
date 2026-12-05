@@ -113,13 +113,14 @@ struct CapriceReportSheet: View {
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
                     .font(.system(size: 19))
                     .foregroundStyle(isSelected ? lime : secondary)
+                    .accessibilityHidden(true)
                 Text(reasonTitle(reason))
                     .font(.subheadline.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(.white)
                 Spacer(minLength: 0)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: AccessibilityAudit.minimumHitTarget, alignment: .leading)
             .background(card, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
@@ -128,6 +129,7 @@ struct CapriceReportSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(reasonTitle(reason))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

@@ -22,6 +22,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     didFinishLaunchingWithOptions launchOptions:
     [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
     #if DEBUG
+    if AccessibilityAuditScenario.requested != nil { return true }
     AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
     #else
     AppCheck.setAppCheckProviderFactory(CaprichometroAppCheckProviderFactory())

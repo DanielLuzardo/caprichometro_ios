@@ -781,7 +781,7 @@ struct ActivePollView: View {
     }
 }
 
-private struct EditCapriceSheet: View {
+struct EditCapriceSheet: View {
     private static let categories = [
         "Compra", "Plan", "Ropa", "Tecnología", "Comida", "Viajes", "Otro"
     ]
@@ -969,7 +969,7 @@ private final class PreviewPollVoteRepository: VoteRepository {
 }
 
 @MainActor
-private func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> ActivePollViewModel {
+func previewPollViewModel(_ caprice: Caprice, currentUserID: String) -> ActivePollViewModel {
     let repository = PreviewPollVoteRepository()
     return ActivePollViewModel(
         caprice: caprice,

@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 @MainActor
-private struct CapriceFeedPreviewHost: View {
+struct CapriceFeedPreviewHost: View {
     private let graph = CapriceFeedPreviewGraph()
 
     var body: some View {
