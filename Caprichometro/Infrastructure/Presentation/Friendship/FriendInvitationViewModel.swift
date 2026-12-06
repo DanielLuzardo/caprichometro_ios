@@ -5,6 +5,9 @@ struct FriendInvitationShare: Identifiable {
     let id = UUID()
     let url: URL
     let message: String
+    let userID: String
+    let username: String
+    let photoURL: String
 
     var text: String { message + "\n\n" + url.absoluteString }
 }
@@ -44,7 +47,10 @@ final class FriendInvitationViewModel {
             let username = UsernameRules.normalize(profile.username)
             share = FriendInvitationShare(
                 url: try FriendInvitationLink.shareURL(username: username),
-                message: "Soy @\(username) en Caprichómetro. Abre el enlace para encontrarme y enviarme una solicitud de amistad."
+                message: "Soy @\(username) en Caprichómetro. Abre el enlace para encontrarme y enviarme una solicitud de amistad.",
+                userID: profile.id,
+                username: username,
+                photoURL: profile.photoURL
             )
         } catch is CancellationError {
         } catch {

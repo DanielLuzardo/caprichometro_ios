@@ -121,7 +121,7 @@ struct LoggedInView: View {
                     onRetryOwnCaprice: { ownCapriceRetryVersion += 1 }
                 )
                 .navigationDestination(isPresented: $showsFeedFriendsSearch) {
-                    SearchUserView(viewModel: searchViewModel)
+                    SearchUserView(viewModel: searchViewModel, onOpenOwnProfile: { openTabRoot(.profile) })
                         .toolbar(.visible, for: .navigationBar)
                 }
             }
@@ -141,7 +141,8 @@ struct LoggedInView: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             FriendsToolbarButton(
-                                searchViewModel: searchViewModel
+                                searchViewModel: searchViewModel,
+                                onOpenOwnProfile: { openTabRoot(.profile) }
                             )
                         }
                     }
@@ -377,6 +378,7 @@ struct LoggedInView: View {
 
 private struct FriendsToolbarButton: View {
     let searchViewModel: SearchUserViewModel
+    let onOpenOwnProfile: () -> Void
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel: FriendRequestsViewModel?
@@ -385,7 +387,7 @@ private struct FriendsToolbarButton: View {
         let pendingCount = friendRequestsViewModel?.requests.count ?? 0
 
         NavigationLink {
-            SearchUserView(viewModel: searchViewModel)
+            SearchUserView(viewModel: searchViewModel, onOpenOwnProfile: onOpenOwnProfile)
         } label: {
             Image(systemName: "person.2")
                 .frame(width: 44, height: 44)

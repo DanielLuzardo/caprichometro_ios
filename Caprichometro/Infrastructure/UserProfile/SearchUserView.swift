@@ -10,11 +10,13 @@ import UIKit
 
 struct SearchUserView: View {
     @Bindable var viewModel: SearchUserViewModel
+    var onOpenOwnProfile: (() -> Void)? = nil
     @State private var selectedFriendID: String?
     @State private var invitationViewModel = UserProfileComposition.makeFriendInvitationViewModel()
 
     @Environment(FriendRequestsViewModel.self)
     private var friendRequestsViewModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -50,8 +52,14 @@ struct SearchUserView: View {
         .refreshable {
             friendRequestsViewModel.restartObserving()
         }
-        .sheet(item: $invitationViewModel.share) { share in
-            FriendInvitationShareSheet(share: share)
+        .sheet(item: $invitationViewModel.share) { invitation in
+            InviteFriendSheet(invitation: invitation) {
+                if let onOpenOwnProfile {
+                    onOpenOwnProfile()
+                } else {
+                    dismiss()
+                }
+            }
         }
     }
 
@@ -594,81 +602,115 @@ struct SearchUserView: View {
 }
 
 private struct InviteFriendSheet: View {
-    let username: String
+    let invitation: FriendInvitationShare
+    let onOpenOwnProfile: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var didCopyLink = false
+    @State private var showsShareSheet = false
 
-    private var webURL: String {
-        InviteDeepLink.buildWebURL(username: username)
-    }
+    private let surface = Color(red: 28 / 255, green: 30 / 255, blue: 24 / 255)
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 22) {
-                VStack(spacing: 12) {
-                    Image(systemName: "ticket.fill")
-                        .font(.system(size: 30))
-                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
-                        .padding(16)
-                        .background(Color.white.opacity(0.08), in: Circle())
-
-                    Text("Invita a tus amigos")
-                        .font(.title2.bold())
-
-                    Text("Comparte tu enlace para que te encuentren y te envíen una solicitud.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-
-                    Text("@\(username)")
-                        .font(.headline)
-                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
-                }
-                .padding(.top, 16)
-
-                HStack(spacing: 10) {
-                    Text(webURL)
-                        .font(.footnote)
-                        .foregroundStyle(Color(red: 0.79, green: 0.96, blue: 0.40))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        ScrollView {
+            VStack(spacing: 12) {
+                VStack(spacing: 14) {
+                    Text("PASE DE CÍRCULO PRIVADO")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1)
+                        .foregroundStyle(ProfileStyle.lime)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(ProfileStyle.lime.opacity(0.14), in: Capsule())
 
                     Button {
-                        UIPasteboard.general.string = webURL
-                        didCopyLink = true
+                        dismiss()
+                        onOpenOwnProfile()
                     } label: {
-                        Image(systemName: didCopyLink ? "checkmark" : "doc.on.doc")
+                        UserAvatarView(
+                            userID: invitation.userID,
+                            username: invitation.username,
+                            photoURL: invitation.photoURL,
+                            size: 48
+                        )
                     }
-                    .accessibilityLabel(didCopyLink ? "Enlace copiado" : "Copiar enlace")
-                }
-                .padding(14)
-                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Abrir mi perfil")
 
-                ShareLink(item: InviteDeepLink.buildShareMessage(username: username)) {
+                    Text("@\(invitation.username)")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+
+                    Text("Abre el enlace para encontrarme y enviarme una solicitud de amistad.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(ProfileStyle.secondary)
+                        .multilineTextAlignment(.center)
+
+                    Button(action: copyLink) {
+                        HStack(spacing: 8) {
+                            Text(invitation.url.absoluteString)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: didCopyLink ? "checkmark" : "doc.on.doc")
+                                .accessibilityHidden(true)
+                        }
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(ProfileStyle.lime)
+                        .padding(14)
+                        .frame(minHeight: 48)
+                        .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(didCopyLink ? "Enlace copiado" : "Copiar enlace de invitación")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(20)
+                .background(surface, in: RoundedRectangle(cornerRadius: 22))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22)
+                        .strokeBorder(ProfileStyle.lime.opacity(0.35), lineWidth: 1)
+                }
+
+                Button {
+                    showsShareSheet = true
+                } label: {
                     Label("Compartir invitación", systemImage: "square.and.arrow.up")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: 52)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color(red: 0.79, green: 0.96, blue: 0.40))
+                .buttonStyle(.plain)
                 .foregroundStyle(.black)
+                .background(ProfileStyle.lime, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.top, 8)
 
-                Spacer(minLength: 0)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Listo") { dismiss() }
+                Button(action: copyLink) {
+                    Label(didCopyLink ? "Enlace copiado" : "Copiar enlace", systemImage: didCopyLink ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
                 }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+            .padding(.bottom, 32)
         }
-        .preferredColorScheme(.dark)
+        .background(Color(red: 20 / 255, green: 20 / 255, blue: 22 / 255))
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showsShareSheet) {
+            FriendInvitationShareSheet(share: invitation)
+        }
+    }
+
+    private func copyLink() {
+        UIPasteboard.general.string = invitation.url.absoluteString
+        didCopyLink = true
     }
 }

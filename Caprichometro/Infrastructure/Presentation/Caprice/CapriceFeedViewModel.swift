@@ -47,7 +47,7 @@ final class CapriceFeedViewModel {
     private let pageSize = 10
     private let prefetchThreshold = 5
     private let maximumFeedCount = 200
-    private let cachedViewerLocationLifetime: TimeInterval = 24 * 60 * 60
+    private let cachedViewerLocationLifetime: TimeInterval = 10 * 60
 
     private let getFriendsCapricesUseCase: GetFriendsCapricesUseCase
     private let reportCapriceUseCase: ReportCapriceUseCase?
