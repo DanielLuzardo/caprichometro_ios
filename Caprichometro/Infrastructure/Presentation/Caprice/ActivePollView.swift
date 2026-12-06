@@ -857,77 +857,106 @@ struct EditCapriceSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Picker("¿De qué se trata?", selection: $type) {
-                    ForEach(Self.categories, id: \.self) { category in
-                        Text(AppLanguage.localized(category)).tag(category)
+            VStack(spacing: 0) {
+                HStack {
+                    Button { dismiss() } label: {
+                        Text("Cancelar")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: AccessibilityAudit.minimumHitTarget)
+                            .background(Color.white.opacity(0.12), in: Capsule())
                     }
-                }
+                    .buttonStyle(.plain)
+                    .disabled(isSaving || isSubmitting)
+                    .accessibleHitTarget()
 
-                Section("Tu duda o capricho") {
-                    TextField("Pregunta", text: $question, axis: .vertical)
-                        .lineLimit(2...5)
-                        .onChange(of: question) { _, value in
-                            if value.count > CapriceDraft.maxQuestionLength {
-                                question = String(value.prefix(CapriceDraft.maxQuestionLength))
-                            }
-                        }
-                }
+                    Spacer(minLength: 12)
 
-                Section("Opciones") {
-                    TextField("Opción A", text: $answer1)
-                        .onChange(of: answer1) { _, value in
-                            if value.count > CapriceDraft.maxOptionLength {
-                                answer1 = String(value.prefix(CapriceDraft.maxOptionLength))
-                            }
-                        }
-                    TextField("Opción B", text: $answer2)
-                        .onChange(of: answer2) { _, value in
-                            if value.count > CapriceDraft.maxOptionLength {
-                                answer2 = String(value.prefix(CapriceDraft.maxOptionLength))
-                            }
-                        }
-                }
-
-                Section("Precio opcional") {
-                    TextField("Ej. 49,99 €", text: $priceText)
-                        .keyboardType(.decimalPad)
-                }
-
-                if let validationMessage {
-                    Text(AppLanguage.localized(validationMessage))
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-                if let errorMessage {
-                    Text(AppLanguage.localized(errorMessage))
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color(red: 15 / 255, green: 15 / 255, blue: 15 / 255))
-            .foregroundStyle(.white)
-            .navigationTitle("Editar capricho")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
-                        .disabled(isSaving || isSubmitting)
-                }
-                ToolbarItem(placement: .confirmationAction) {
                     Button {
                         Task { await submit() }
                     } label: {
-                        if isSaving || isSubmitting {
-                            ProgressView().tint(.white)
-                        } else {
+                        HStack(spacing: 8) {
+                            if isSaving || isSubmitting {
+                                ProgressView().tint(.black)
+                            }
                             Text("Guardar cambios")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: AccessibilityAudit.minimumHitTarget)
+                        .background(Color(red: 212 / 255, green: 1, blue: 0), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(validationMessage != nil || isSaving || isSubmitting)
+                    .accessibleHitTarget()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+
+                Text("Editar capricho")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+
+                Form {
+                    Picker("¿De qué se trata?", selection: $type) {
+                        ForEach(Self.categories, id: \.self) { category in
+                            Text(AppLanguage.localized(category)).tag(category)
                         }
                     }
-                    .disabled(validationMessage != nil || isSaving || isSubmitting)
+
+                    Section("Tu duda o capricho") {
+                        TextField("Pregunta", text: $question, axis: .vertical)
+                            .lineLimit(2...5)
+                            .onChange(of: question) { _, value in
+                                if value.count > CapriceDraft.maxQuestionLength {
+                                    question = String(value.prefix(CapriceDraft.maxQuestionLength))
+                                }
+                            }
+                    }
+
+                    Section("Opciones") {
+                        TextField("Opción A", text: $answer1)
+                            .onChange(of: answer1) { _, value in
+                                if value.count > CapriceDraft.maxOptionLength {
+                                    answer1 = String(value.prefix(CapriceDraft.maxOptionLength))
+                                }
+                            }
+                        TextField("Opción B", text: $answer2)
+                            .onChange(of: answer2) { _, value in
+                                if value.count > CapriceDraft.maxOptionLength {
+                                    answer2 = String(value.prefix(CapriceDraft.maxOptionLength))
+                                }
+                            }
+                    }
+
+                    Section("Precio opcional") {
+                        TextField("Ej. 49,99 €", text: $priceText)
+                            .keyboardType(.decimalPad)
+                    }
+
+                    if let validationMessage {
+                        Text(AppLanguage.localized(validationMessage))
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                    if let errorMessage {
+                        Text(AppLanguage.localized(errorMessage))
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                 }
+                .scrollContentBackground(.hidden)
+                .background(Color(red: 15 / 255, green: 15 / 255, blue: 15 / 255))
+                .foregroundStyle(.white)
             }
+            .background(Color(red: 15 / 255, green: 15 / 255, blue: 15 / 255))
+            .toolbar(.hidden, for: .navigationBar)
             .interactiveDismissDisabled(isSaving || isSubmitting)
         }
         .preferredColorScheme(.dark)

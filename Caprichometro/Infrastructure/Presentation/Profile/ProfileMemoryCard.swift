@@ -6,16 +6,16 @@ struct ProfileMemoryCard: View {
     let isDecisionPending: Bool
     let verdict: VerdictOutcome?
 
-    private var emoji: String {
+    private var categorySymbol: String {
         switch caprice.type.lowercased() {
-        case "compra", "compras": "🛍️"
-        case "comida", "cena", "almuerzo": "🍕"
-        case "ropa": "👕"
-        case "tecnología", "tecnologia": "📱"
-        case "viaje", "viajes": "✈️"
-        case "plan", "planes", "fiesta": "🎉"
-        case "otro", "otros": "✨"
-        default: "✨"
+        case "compra", "compras": "bag.fill"
+        case "comida", "cena", "almuerzo": "fork.knife"
+        case "ropa": "tshirt.fill"
+        case "tecnología", "tecnologia": "iphone"
+        case "viaje", "viajes": "airplane"
+        case "plan", "planes", "fiesta": "party.popper.fill"
+        case "otro", "otros": "sparkles"
+        default: "sparkles"
         }
     }
 
@@ -36,18 +36,21 @@ struct ProfileMemoryCard: View {
                     )
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.75)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
                 }
+
+                LinearGradient(
+                    colors: caprice.hasImage
+                        ? [.clear, .black.opacity(0.75)]
+                        : [.black.opacity(0.65), .black.opacity(0.78)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
 
                 VStack(spacing: 6) {
                     if !caprice.hasImage {
-                        Text(emoji)
+                        Image(systemName: categorySymbol)
                             .font(.system(size: 34))
+                            .accessibilityHidden(true)
                     }
                     Text(caprice.question)
                         .font(.system(size: 11, weight: .bold))
@@ -55,12 +58,12 @@ struct ProfileMemoryCard: View {
 
                     if !caprice.hasImage {
                         Text("\(caprice.answer1) / \(caprice.answer2)")
-                            .font(.system(size: 9))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                     }
                 }
-                .foregroundStyle(.white.opacity(0.95))
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .padding(8)
                 .frame(
@@ -84,7 +87,7 @@ struct ProfileMemoryCard: View {
                     Spacer(minLength: 0)
                     HStack {
                         if isActive {
-                            Text("⏱️")
+                            Image(systemName: "timer")
                                 .font(.system(size: 12))
                                 .frame(width: 26, height: 26)
                                 .background(ProfileStyle.color(0x2E3D18), in: Circle())

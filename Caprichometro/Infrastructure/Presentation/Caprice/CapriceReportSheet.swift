@@ -23,71 +23,105 @@ struct CapriceReportSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Elige el motivo que mejor describe esta publicación.")
-                        .font(.subheadline)
-                        .foregroundStyle(secondary)
-
-                    VStack(spacing: 8) {
-                        ForEach(CapriceReportReason.allCases) { reason in
-                            reasonRow(reason)
-                        }
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    Button { dismiss() } label: {
+                        Text("Cancelar")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: AccessibilityAudit.minimumHitTarget)
+                            .background(card, in: Capsule())
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(AppLanguage.localized("Motivo de la denuncia"))
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("Detalles (opcional)", text: $details, axis: .vertical)
-                            .lineLimit(3...5)
-                            .padding(12)
-                            .background(card, in: RoundedRectangle(cornerRadius: 12))
-                            .onChange(of: details) { _, value in
-                                if value.count > ReportCapriceUseCase.maximumDetailsLength {
-                                    details = String(value.prefix(ReportCapriceUseCase.maximumDetailsLength))
-                                }
-                            }
-
-                        Text("\(details.count)/\(ReportCapriceUseCase.maximumDetailsLength)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(secondary)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-
-                    if let errorMessage {
-                        Text(AppLanguage.localized(errorMessage))
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-
-                    if isBlocking {
-                        ProgressView("Bloqueando usuario…")
-                            .tint(lime)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(20)
-            }
-            .scrollIndicators(.hidden)
-            .background(background.ignoresSafeArea())
-            .navigationTitle("Denunciar publicación")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
-                        .disabled(isSubmitting || isBlocking)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: submitReport) {
-                        if isSubmitting {
-                            ProgressView().tint(lime)
-                        } else {
-                            Text("Enviar denuncia")
-                        }
-                    }
+                    .buttonStyle(.plain)
                     .disabled(isSubmitting || isBlocking)
+                    .accessibleHitTarget()
+
+                    Spacer(minLength: 0)
+
+                    Button(action: submitReport) {
+                        HStack(spacing: 8) {
+                            if isSubmitting {
+                                ProgressView().tint(.black)
+                            }
+                            Text("Enviar denuncia")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: AccessibilityAudit.minimumHitTarget)
+                        .background(lime, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isSubmitting || isBlocking)
+                    .accessibleHitTarget()
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+
+                Text("Denunciar publicación")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Elige el motivo que mejor describe esta publicación.")
+                            .font(.subheadline)
+                            .foregroundStyle(secondary)
+
+                        VStack(spacing: 8) {
+                            ForEach(CapriceReportReason.allCases) { reason in
+                                reasonRow(reason)
+                            }
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(AppLanguage.localized("Motivo de la denuncia"))
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField(
+                                "Detalles (opcional)",
+                                text: $details,
+                                prompt: Text("Detalles (opcional)")
+                                    .foregroundStyle(Color.white.opacity(0.82)),
+                                axis: .vertical
+                            )
+                                .lineLimit(3...5)
+                                .padding(12)
+                                .background(card, in: RoundedRectangle(cornerRadius: 12))
+                                .onChange(of: details) { _, value in
+                                    if value.count > ReportCapriceUseCase.maximumDetailsLength {
+                                        details = String(value.prefix(ReportCapriceUseCase.maximumDetailsLength))
+                                    }
+                                }
+
+                            Text("\(details.count)/\(ReportCapriceUseCase.maximumDetailsLength)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+
+                        if let errorMessage {
+                            Text(AppLanguage.localized(errorMessage))
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+
+                        if isBlocking {
+                            ProgressView("Bloqueando usuario…")
+                                .tint(lime)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(20)
+                }
+                .scrollIndicators(.hidden)
             }
+            .background(background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
         .alert("Denuncia enviada", isPresented: $showsBlockPrompt) {
@@ -111,8 +145,8 @@ struct CapriceReportSheet: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 19))
-                    .foregroundStyle(isSelected ? lime : secondary)
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? lime : .white)
                     .accessibilityHidden(true)
                 Text(reasonTitle(reason))
                     .font(.subheadline.weight(isSelected ? .semibold : .regular))
@@ -124,7 +158,7 @@ struct CapriceReportSheet: View {
             .background(card, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(isSelected ? lime.opacity(0.7) : .white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(isSelected ? lime.opacity(0.7) : .white.opacity(0.5), lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }

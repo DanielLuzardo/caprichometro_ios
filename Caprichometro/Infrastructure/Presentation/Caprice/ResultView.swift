@@ -125,6 +125,7 @@ struct ResultView: View {
                 Image(systemName: "arrow.left").font(.system(size: 22)).frame(width: 44, height: 44)
             }
             .accessibilityLabel("Volver")
+            .accessibleHitTarget()
             headerTitle
             Button(action: onOpenComments) {
                 Image(systemName: "bubble.left")
@@ -132,6 +133,7 @@ struct ResultView: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Ver comentarios")
+            .accessibleHitTarget()
             .disabled(!hasAccess)
             if hasAccess, viewModel.isAuthor, let onDeleteCaprice {
                 Menu {
@@ -144,6 +146,7 @@ struct ResultView: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Opciones del capricho")
+                .accessibleHitTarget()
             } else if hasAccess, !viewModel.isAuthor, let onReportCaprice {
                 Menu {
                     Button(role: .destructive, action: onReportCaprice) {
@@ -155,6 +158,7 @@ struct ResultView: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Más opciones de la publicación")
+                .accessibleHitTarget()
             }
         }
         .buttonStyle(.plain)

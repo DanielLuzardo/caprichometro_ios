@@ -36,6 +36,16 @@ struct CreateCapriceView: View {
         static let lime = Color(red: 212.0 / 255, green: 1, blue: 0)
         static let disabled = Color(red: 44.0 / 255, green: 44.0 / 255, blue: 46.0 / 255)
     }
+
+    private struct PublishButtonStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(isEnabled && configuration.isPressed ? 0.86 : 1)
+        }
+    }
+
     @State private var isGalleryPresented = false
     @State private var isCameraPresented = false
     @State private var isRequestingCameraAccess = false
@@ -784,7 +794,7 @@ struct CreateCapriceView: View {
                 in: RoundedRectangle(cornerRadius: 14)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PublishButtonStyle())
         .disabled(!canPublish)
     }
 

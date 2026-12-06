@@ -71,6 +71,7 @@ struct ProfileStatisticsView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(ProfileStyle.lime)
                         .disabled(viewModel.isLoadingStatistics)
+                        .accessibleHitTarget()
                 }
             }
         }
@@ -93,6 +94,7 @@ struct ProfileStatisticsView: View {
                     .foregroundStyle(ProfileStyle.lime)
                     .buttonStyle(.plain)
                     .disabled(viewModel.caprices.isEmpty)
+                    .accessibleHitTarget()
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                 ForEach(ProfileCategory.allCases, id: \.self) { category in
@@ -217,6 +219,7 @@ private struct ProfileCategoryCapricesSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { dismiss() }
                         .foregroundStyle(ProfileStyle.lime)
+                        .accessibleHitTarget()
                 }
             }
         }
