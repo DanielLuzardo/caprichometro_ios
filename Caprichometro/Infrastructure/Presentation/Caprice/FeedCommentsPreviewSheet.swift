@@ -154,6 +154,13 @@ struct FeedCommentsPreviewSheet: View {
                     .padding(.vertical, 8)
             }
 
+            if let errorMessage = viewModel.deleteErrorMessage {
+                Text(AppLanguage.localized(errorMessage))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(.vertical, 8)
+            }
+
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if viewModel.comments.isEmpty, viewModel.loadErrorMessage == nil {
@@ -252,6 +259,21 @@ struct FeedCommentsPreviewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            if viewModel.canDelete(comment) {
+                Button(role: .destructive) {
+                    Task { await viewModel.delete(comment) }
+                } label: {
+                    if viewModel.deletingCommentIDs.contains(comment.id) {
+                        ProgressView().tint(.red)
+                    } else {
+                        Image(systemName: "trash")
+                            .foregroundStyle(.red)
+                    }
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .disabled(viewModel.deletingCommentIDs.contains(comment.id))
+                .accessibilityLabel("Eliminar comentario")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 13)

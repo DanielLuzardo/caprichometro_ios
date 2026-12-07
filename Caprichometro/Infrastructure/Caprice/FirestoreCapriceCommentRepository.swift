@@ -109,6 +109,18 @@ final class FirestoreCapriceCommentRepository: CapriceCommentRepository {
         ])
     }
 
+    func delete(capriceID: String, commentID: String, userID: String) async throws {
+        guard !capriceID.isEmpty, !commentID.isEmpty else {
+            throw CapriceCommentRepositoryError.invalidCaprice
+        }
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw CapriceCommentRepositoryError.invalidSession
+        }
+        try Task.checkCancellation()
+        try await database.collection("caprices").document(capriceID)
+            .collection("comments").document(commentID).delete()
+    }
+
     private static func decodeComment(
         _ document: QueryDocumentSnapshot,
         capriceID: String

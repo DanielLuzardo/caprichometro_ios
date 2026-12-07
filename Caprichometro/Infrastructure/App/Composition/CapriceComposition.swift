@@ -32,6 +32,7 @@ enum CapriceComposition {
                 repository: repository,
                 getProfile: GetUserProfileUseCase(repository: UserProfileComposition.cachedProfileRepository)
             ),
+            deleteComment: DeleteCapriceCommentUseCase(repository: repository),
             currentUserID: { Auth.auth().currentUser?.uid },
             isPreview: ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
         )

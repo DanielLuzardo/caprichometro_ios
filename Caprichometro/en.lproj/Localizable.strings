@@ -13,11 +13,13 @@
 "Ampliar foto del capricho" = "Expand caprice photo";
 "Antes de lanzarlo" = "Before posting";
 "Añade un comentario…" = "Add a comment…";
+"Eliminar comentario" = "Delete comment";
 "Enviar comentario" = "Send comment";
 "Escribe un comentario." = "Write a comment.";
 "Inicia sesión para comentar." = "Sign in to comment.";
 "Máximo 200 caracteres." = "Maximum 200 characters.";
 "No se pudieron cargar los comentarios." = "Could not load comments.";
+"No se pudo eliminar el comentario. Inténtalo otra vez." = "Could not delete the comment. Try again.";
 "No se pudo enviar el comentario. Inténtalo otra vez." = "Could not send the comment. Try again.";
 "Todavía no hay comentarios." = "There are no comments yet.";
 "Añadir foto. Hacer foto o elegir de la galería" = "Add a photo. Take a photo or choose from your gallery";

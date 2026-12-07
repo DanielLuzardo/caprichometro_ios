@@ -6,6 +6,35 @@ enum PostCapriceCommentError: Error {
     case textTooLong
 }
 
+enum DeleteCapriceCommentError: Error {
+    case notAuthor
+    case invalidComment
+}
+
+@MainActor
+struct DeleteCapriceCommentUseCase {
+    private let repository: any CapriceCommentRepository
+
+    init(repository: any CapriceCommentRepository) {
+        self.repository = repository
+    }
+
+    func execute(_ comment: CapriceComment, userID: String) async throws {
+        guard !comment.id.isEmpty, !comment.capriceID.isEmpty else {
+            throw DeleteCapriceCommentError.invalidComment
+        }
+        guard !userID.isEmpty, comment.userID == userID else {
+            throw DeleteCapriceCommentError.notAuthor
+        }
+        try Task.checkCancellation()
+        try await repository.delete(
+            capriceID: comment.capriceID,
+            commentID: comment.id,
+            userID: userID
+        )
+    }
+}
+
 @MainActor
 struct ObserveCapriceCommentsUseCase {
     private let repository: any CapriceCommentRepository

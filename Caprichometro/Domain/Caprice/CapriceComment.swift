@@ -17,4 +17,5 @@ protocol CapriceCommentRepository: AnyObject {
         since date: Date
     ) -> AsyncThrowingStream<[CapriceComment], Error>
     func add(capriceID: String, userID: String, username: String, text: String) async throws
+    func delete(capriceID: String, commentID: String, userID: String) async throws
 }

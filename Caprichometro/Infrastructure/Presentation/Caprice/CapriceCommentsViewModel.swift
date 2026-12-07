@@ -6,12 +6,15 @@ import Observation
 final class CapriceCommentsViewModel {
     private(set) var comments: [CapriceComment] = []
     private(set) var isSending = false
+    private(set) var deletingCommentIDs = Set<String>()
+    private(set) var deleteErrorMessage: String?
     private(set) var loadErrorMessage: String?
     private(set) var sendErrorMessage: String?
 
     private let capriceID: String
     private let observeComments: ObserveCapriceCommentsUseCase
     private let postComment: PostCapriceCommentUseCase
+    private let deleteComment: DeleteCapriceCommentUseCase
     private let currentUserID: @MainActor () -> String?
     private let isPreview: Bool
 
@@ -19,12 +22,14 @@ final class CapriceCommentsViewModel {
         capriceID: String,
         observeComments: ObserveCapriceCommentsUseCase,
         postComment: PostCapriceCommentUseCase,
+        deleteComment: DeleteCapriceCommentUseCase,
         currentUserID: @escaping @MainActor () -> String?,
         isPreview: Bool = false
     ) {
         self.capriceID = capriceID
         self.observeComments = observeComments
         self.postComment = postComment
+        self.deleteComment = deleteComment
         self.currentUserID = currentUserID
         self.isPreview = isPreview
     }
@@ -41,6 +46,27 @@ final class CapriceCommentsViewModel {
         } catch {
             guard !Task.isCancelled, currentUserID() == userID else { return }
             loadErrorMessage = "No se pudieron cargar los comentarios."
+        }
+    }
+
+    func canDelete(_ comment: CapriceComment) -> Bool {
+        !isPreview && currentUserID() == comment.userID
+    }
+
+    func delete(_ comment: CapriceComment) async {
+        guard canDelete(comment), !deletingCommentIDs.contains(comment.id),
+              let userID = currentUserID() else { return }
+        deletingCommentIDs.insert(comment.id)
+        defer { deletingCommentIDs.remove(comment.id) }
+        do {
+            try await deleteComment.execute(comment, userID: userID)
+            guard currentUserID() == userID else { return }
+            deleteErrorMessage = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            guard currentUserID() == userID else { return }
+            deleteErrorMessage = "No se pudo eliminar el comentario. Inténtalo otra vez."
         }
     }
 
