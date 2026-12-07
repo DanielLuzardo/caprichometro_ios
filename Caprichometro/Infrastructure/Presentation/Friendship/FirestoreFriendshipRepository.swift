@@ -150,7 +150,11 @@ private final class FriendshipBlockCache {
 
 @MainActor
 final class FirestoreFriendshipRepository: FriendshipRepository {
-    private lazy var database = Firestore.firestore()
+    private let database: Firestore
+
+    init(database: Firestore? = nil) {
+        self.database = database ?? Firestore.firestore()
+    }
 
     static func clearBlockCache() {
         FriendshipBlockCache.shared.clear()

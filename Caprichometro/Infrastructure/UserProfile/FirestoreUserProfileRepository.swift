@@ -4,7 +4,11 @@ import FirebaseAuth
 
 @MainActor
 final class FirestoreUserProfileRepository: UserProfileRepository {
-    private lazy var database = Firestore.firestore()
+    private let database: Firestore
+
+    init(database: Firestore? = nil) {
+        self.database = database ?? Firestore.firestore()
+    }
 
     private static let transactionErrorDomain =
         "Caprichometro.UserProfileRepository"
