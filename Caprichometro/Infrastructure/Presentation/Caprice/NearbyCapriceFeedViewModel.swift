@@ -30,6 +30,7 @@ final class NearbyCapriceFeedViewModel {
     @ObservationIgnored private var revealTask: Task<Void, Never>?
     @ObservationIgnored private var nextPageTask: Task<Void, Never>?
     @ObservationIgnored private var reportedCapriceIDs = Set<String>()
+    @ObservationIgnored private var blockedAuthorIDs = Set<String>()
     @ObservationIgnored private var syncedReportedUserID: String?
     @ObservationIgnored private var reportedIDsTask: Task<Void, Never>?
 
@@ -67,6 +68,27 @@ final class NearbyCapriceFeedViewModel {
             loadedAt = nil
         }
         await load(userID: userID, friendIDs: friendIDs)
+    }
+
+    func excludeAuthors(_ authorIDs: Set<String>) {
+        guard blockedAuthorIDs != authorIDs else { return }
+        blockedAuthorIDs = authorIDs
+        loadVersion += 1
+        revealTask?.cancel()
+        revealTask = nil
+        isRevealingItems = false
+        nextPageTask?.cancel()
+        nextPageTask = nil
+        isLoadingNextPage = false
+        nextPageRequest = nil
+        candidates.removeAll { authorIDs.contains($0.caprice.userID) }
+        hydratedItemsByID = hydratedItemsByID.filter {
+            !authorIDs.contains($0.value.author.id)
+        }
+        attemptedCandidateIDs.formIntersection(Set(candidates.map(\.id)))
+        visibleCandidateCount = min(visibleCandidateCount, candidates.count)
+        loadedAt = nil
+        refreshVisibleItems()
     }
 
     func loadNextPageIfNeeded(appearingCapriceID: String) {
@@ -167,11 +189,13 @@ final class NearbyCapriceFeedViewModel {
         _ newCandidates: [NearbyCapriceCandidate],
         isComplete: Bool
     ) {
-        candidates = newCandidates
+        candidates = newCandidates.filter {
+            !blockedAuthorIDs.contains($0.caprice.userID)
+        }
         candidatesAreComplete = isComplete
         visibleCandidateCount = min(
-            newCandidates.count,
-            max(visibleCandidateCount, min(5, newCandidates.count))
+            candidates.count,
+            max(visibleCandidateCount, min(5, candidates.count))
         )
         refreshVisibleItems()
     }
@@ -219,7 +243,7 @@ final class NearbyCapriceFeedViewModel {
                     )
                     guard !Task.isCancelled, version == self.loadVersion else { return }
                     self.attemptedCandidateIDs.formUnion(batch.map(\.id))
-                    for item in hydratedItems {
+                    for item in hydratedItems where !self.blockedAuthorIDs.contains(item.author.id) {
                         self.hydratedItemsByID[item.id] = item
                     }
                 } catch is CancellationError {
@@ -301,7 +325,8 @@ final class NearbyCapriceFeedViewModel {
 
     private func refreshVisibleItems() {
         items = candidates.prefix(visibleCandidateCount).compactMap { candidate in
-            guard !reportedCapriceIDs.contains(candidate.id) else { return nil }
+            guard !reportedCapriceIDs.contains(candidate.id),
+                  !blockedAuthorIDs.contains(candidate.caprice.userID) else { return nil }
             return hydratedItemsByID[candidate.id]
         }
     }
@@ -346,7 +371,7 @@ final class NearbyCapriceFeedViewModel {
             var candidatesByID = Dictionary(
                 uniqueKeysWithValues: candidates.map { ($0.id, $0) }
             )
-            for candidate in page.candidates {
+            for candidate in page.candidates where !blockedAuthorIDs.contains(candidate.caprice.userID) {
                 candidatesByID[candidate.id] = candidate
             }
             candidates = candidatesByID.values.sorted { left, right in
@@ -396,6 +421,7 @@ final class NearbyCapriceFeedViewModel {
         reportedIDsTask?.cancel()
         reportedIDsTask = nil
         reportedCapriceIDs = []
+        blockedAuthorIDs = []
         syncedReportedUserID = nil
         loadVersion += 1
         activeUserID = nil

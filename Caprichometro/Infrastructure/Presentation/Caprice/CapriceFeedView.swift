@@ -60,13 +60,15 @@ struct CapriceFeedView: View {
         let userID: String?
         let feed: CapriceFeedSelection
         let friendIDs: [String]
+        let blockedIDs: [String]
     }
 
     private var nearbyLoadID: NearbyLoadID {
         NearbyLoadID(
             userID: viewModel.currentUserID,
             feed: selectedFeed,
-            friendIDs: friendships.friends.map(\.id).sorted()
+            friendIDs: friendships.friends.map(\.id).sorted(),
+            blockedIDs: friendships.blockedUserIDs.sorted()
         )
     }
 
@@ -289,10 +291,12 @@ struct CapriceFeedView: View {
         }
         .onChange(of: friendships.blockedUserIDs) { _, blockedUserIDs in
             viewModel.removeItems(byAuthorIDs: blockedUserIDs)
+            nearbyViewModel.excludeAuthors(blockedUserIDs)
         }
         .task(id: nearbyLoadID) {
             let loadID = nearbyLoadID
             guard loadID.feed == .nearby else { return }
+            nearbyViewModel.excludeAuthors(Set(loadID.blockedIDs))
             await nearbyViewModel.loadIfNeeded(
                 userID: loadID.userID,
                 friendIDs: loadID.friendIDs
