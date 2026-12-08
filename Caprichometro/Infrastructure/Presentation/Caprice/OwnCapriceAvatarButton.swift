@@ -14,21 +14,31 @@ struct OwnCapriceAvatarButton: View {
                 onOpenProfile()
             }
         } label: {
-            UserAvatarView(
-                userID: viewModel.currentUserID ?? "",
-                username: viewModel.profile?.username ?? "",
-                photoURL: "",
-                size: 34
-            )
-            .padding(5)
-            .overlay {
-                Circle().strokeBorder(
-                    viewModel.activeCaprice == nil ? .clear : lime,
-                    lineWidth: 2
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let remaining = viewModel.activeCaprice.map {
+                    Double($0.expirationTimestamp) / 1_000 - context.date.timeIntervalSince1970
+                } ?? 0
+                let progress = CGFloat(min(1, max(0, remaining / 300)))
+
+                UserAvatarView(
+                    userID: viewModel.currentUserID ?? "",
+                    username: viewModel.profile?.username ?? "",
+                    photoURL: "",
+                    size: 34
                 )
+                .padding(5)
+                .overlay {
+                    if remaining > 0 {
+                        Circle().strokeBorder(.white.opacity(0.18), lineWidth: 2)
+                        Circle()
+                            .trim(from: 0, to: progress)
+                            .stroke(lime, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+                .frame(width: 46, height: 46)
+                .contentShape(Circle())
             }
-            .frame(width: 46, height: 46)
-            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(

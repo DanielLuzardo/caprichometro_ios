@@ -33,7 +33,7 @@ struct SearchUserView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(ProfileStyle.background.ignoresSafeArea())
-        .navigationTitle("Amigos")
+        .navigationTitle("Tu gente")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
         .navigationDestination(item: $selectedFriendID) { userID in
@@ -65,11 +65,11 @@ struct SearchUserView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Encuentra a tu gente")
+            Text("Mejor con los tuyos")
                 .font(.system(size: 25, weight: .bold))
                 .foregroundStyle(.white)
 
-            Text("Busca por nombre de usuario y gestiona tus amistades.")
+            Text("Solo los amigos que aceptes podrán ver tus dudas.")
                 .font(.subheadline)
                 .foregroundStyle(ProfileStyle.secondary)
         }
@@ -154,7 +154,7 @@ struct SearchUserView: View {
 
     private var friendsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeading("Amigos", count: friendRequestsViewModel.friends.count)
+            sectionHeading("Mis amigos", count: friendRequestsViewModel.friends.count)
 
             if friendRequestsViewModel.isLoading,
                friendRequestsViewModel.friends.isEmpty {

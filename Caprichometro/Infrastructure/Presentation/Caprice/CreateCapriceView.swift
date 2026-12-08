@@ -339,15 +339,18 @@ struct CreateCapriceView: View {
     private var typeSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("¿De qué se trata?")
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                typeButton("Compra", value: "Compra")
-                typeButton("Plan", value: "Plan")
-                typeButton("Ropa", value: "Ropa")
-                typeButton("Tecnología", value: "Tecnología")
-                typeButton("Comida", value: "Comida")
-                typeButton("Viajes", value: "Viajes")
-                typeButton("Otro", value: "Otro")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) {
+                    typeButton("Compra", value: "Compra")
+                    typeButton("Plan", value: "Plan")
+                    typeButton("Ropa", value: "Ropa")
+                    typeButton("Tecnología", value: "Tecnología")
+                    typeButton("Comida", value: "Comida")
+                    typeButton("Viajes", value: "Viajes")
+                    typeButton("Otro", value: "Otro")
+                }
             }
+            .frame(height: 44)
         }
     }
 
@@ -358,11 +361,13 @@ struct CreateCapriceView: View {
         } label: {
             Text(AppLanguage.localized(title))
                 .font(.subheadline.bold())
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
                 .foregroundStyle(isSelected ? .black : .white)
                 .background(
                     isSelected ? Palette.lime : Palette.surface,
-                    in: RoundedRectangle(cornerRadius: 12)
+                    in: Capsule()
                 )
         }
         .buttonStyle(.plain)

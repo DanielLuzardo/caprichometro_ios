@@ -939,6 +939,10 @@ struct CapriceFeedView: View {
                     } else {
                         authorUsername(item.author.username)
                     }
+                    Text(AppLanguage.localized(caprice.type))
+                        .font(.caption)
+                        .foregroundStyle(Style.secondary)
+                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -955,8 +959,8 @@ struct CapriceFeedView: View {
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }
-                        .font(.caption)
-                        .foregroundStyle(Style.secondary)
+                        .font(.caption.bold())
+                        .foregroundStyle(Style.lime)
                         .frame(maxWidth: .infinity, minHeight: AccessibilityAudit.minimumHitTarget, alignment: .leading)
                         .contentShape(Rectangle())
                     }
