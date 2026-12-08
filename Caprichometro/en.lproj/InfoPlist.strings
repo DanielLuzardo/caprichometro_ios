@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Caprichómetro uses the camera only when you choose to take a photo for a caprice.";
+"NSLocationWhenInUseUsageDescription" = "Caprichómetro uses your approximate location to sort nearby public caprices.";

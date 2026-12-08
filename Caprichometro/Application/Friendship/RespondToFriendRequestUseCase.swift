@@ -13,10 +13,10 @@ enum RespondToFriendRequestError: Error {
 
 @MainActor
 struct RespondToFriendRequestUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipMutationRepository: any FriendshipMutationRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(friendshipMutationRepository: any FriendshipMutationRepository) {
+        self.friendshipMutationRepository = friendshipMutationRepository
     }
 
     func execute(
@@ -28,7 +28,7 @@ struct RespondToFriendRequestUseCase {
             throw RespondToFriendRequestError.missingID
         }
 
-        try await friendshipRepository.respond(
+        try await friendshipMutationRepository.respond(
             to: friendshipID,
             by: userID,
             with: decision

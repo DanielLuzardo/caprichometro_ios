@@ -1,9 +1,14 @@
 import Foundation
 import FirebaseFirestore
+import FirebaseAuth
 
 @MainActor
 final class FirestoreUserProfileRepository: UserProfileRepository {
-    private lazy var database = Firestore.firestore()
+    private let database: Firestore
+
+    init(database: Firestore? = nil) {
+        self.database = database ?? Firestore.firestore()
+    }
 
     private static let transactionErrorDomain =
         "Caprichometro.UserProfileRepository"
@@ -28,10 +33,16 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
             .collection("usernames")
             .document(profile.username)
 
-        let profileData: [String: Any] = [
+        var newProfileData: [String: Any] = [
             "username": profile.username,
             "createdAt": profile.createdAt
         ]
+        if !profile.bio.isEmpty { newProfileData["bio"] = profile.bio }
+        if !profile.photoURL.isEmpty { newProfileData["photoUrl"] = profile.photoURL }
+        if let locationCell = profile.locationCell {
+            newProfileData["locationCell"] = locationCell
+        }
+        let profileData = newProfileData
 
         do {
             _ = try await database.runTransaction {
@@ -125,9 +136,89 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         return UserProfile(
             id: userID,
             username: storedUsername,
-            createdAt: createdAt.dateValue()
+            createdAt: createdAt.dateValue(),
+            bio: profileData["bio"] as? String ?? "",
+            photoURL: profileData["photoUrl"] as? String ?? "",
+            locationCell: profileData["locationCell"] as? String
         )
     }
+
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] {
+        let normalizedPrefix = UsernameRules.normalize(prefix)
+        guard UsernameRules.isValid(normalizedPrefix), limit > 0 else { return [] }
+
+        let snapshot = try await database
+            .collection("usernames")
+            .order(by: FieldPath.documentID())
+            .start(at: [normalizedPrefix])
+            .end(at: [normalizedPrefix + "\u{f8ff}"])
+            .limit(to: limit)
+            .getDocuments()
+
+        return snapshot.documents.compactMap { document in
+            guard let userID = document.data()["uid"] as? String,
+                  !userID.isEmpty else {
+                return nil
+            }
+
+            return document.documentID
+        }
+    }
+
+    func updateBiography(_ biography: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        // updateData no recrea un perfil eliminado ni modifica username/createdAt.
+        try await database.collection("users").document(userID)
+            .updateData(["bio": biography])
+    }
+
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        try await database.collection("users").document(userID)
+            .updateData(["photoUrl": photoURL])
+    }
+
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let normalizedCell = locationCell.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedCell.isEmpty else { return }
+        try await database.collection("users").document(userID)
+            .updateData(["locationCell": normalizedCell])
+    }
+
+    func deleteProfile(for userID: String) async throws {
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let usernames = try await database.collection("usernames")
+            .whereField("uid", isEqualTo: userID).getDocuments(source: .server)
+        guard Auth.auth().currentUser?.uid == userID else {
+            throw AuthenticationError.invalidCredentials
+        }
+        let profileReference = database.collection("users").document(userID)
+        let usernameReferences = usernames.documents.map(\.reference)
+        _ = try await database.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                // Leer antes de escribir y comprobar el propietario de cada reserva.
+                let snapshots = try usernameReferences.map { try transaction.getDocument($0) }
+                for snapshot in snapshots where snapshot.data()?["uid"] as? String == userID {
+                    transaction.deleteDocument(snapshot.reference)
+                }
+                transaction.deleteDocument(profileReference)
+                return nil
+            } catch let error as NSError {
+                errorPointer?.pointee = error
+                return nil
+            }
+        }
+    }
+
     func findByID(_ userID: String) async throws -> UserProfile? {
         let snapshot = try await database
             .collection("users")
@@ -148,7 +239,10 @@ final class FirestoreUserProfileRepository: UserProfileRepository {
         return UserProfile(
             id: snapshot.documentID,
             username: username,
-            createdAt: createdAt.dateValue()
+            createdAt: createdAt.dateValue(),
+            bio: data["bio"] as? String ?? "",
+            photoURL: data["photoUrl"] as? String ?? "",
+            locationCell: data["locationCell"] as? String
         )
     }
 }

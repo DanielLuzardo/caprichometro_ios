@@ -14,7 +14,7 @@ struct FriendRequestsView: View {
     var body: some View {
         List {
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .foregroundStyle(.red)
             }
 
@@ -26,13 +26,16 @@ struct FriendRequestsView: View {
             } else {
                 ForEach(viewModel.requests) { request in
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(
-                            "@\(request.sender.username)",
-                            systemImage: "person.crop.circle"
-                        )
-
-                        Text("Quiere ser tu amigo.")
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            UserAvatarView(
+                                userID: request.sender.id,
+                                username: request.sender.username,
+                                photoURL: request.sender.photoURL,
+                                size: 44
+                            )
+                            Text("@\(request.sender.username)")
+                                .font(.headline)
+                        }
 
                         HStack {
                             Button("Aceptar") {
@@ -53,7 +56,7 @@ struct FriendRequestsView: View {
                                 }
                             }
                         }
-                        .disabled(viewModel.processingRequestID != nil)
+                        .disabled(viewModel.isProcessingFriendship)
                     }
                     .padding(.vertical, 8)
                 }
@@ -63,20 +66,16 @@ struct FriendRequestsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task {
-                        await viewModel.load()
-                    }
+                    viewModel.restartObserving()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .disabled(viewModel.isProcessingFriendship)
                 .accessibilityLabel("Actualizar solicitudes")
             }
         }
-        .task {
-            await viewModel.load()
-        }
         .refreshable {
-            await viewModel.load()
+            viewModel.restartObserving()
         }
     }
 }

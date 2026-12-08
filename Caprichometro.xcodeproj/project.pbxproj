@@ -11,10 +11,19 @@
 		33554D74308C045800FD809A /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D73308C045800FD809A /* FirebaseAnalytics */; };
 		33554D76308C045800FD809A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D75308C045800FD809A /* FirebaseAuth */; };
 		33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 33554D77308C045800FD809A /* FirebaseFirestore */; };
+		33CDBC1E30A7B428007F3448 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */; };
+		EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */ = {isa = PBXBuildFile; productRef = 6507873633B74C767720FEB6 /* SDWebImageWebPCoder */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		33C9E91F30909F2C00E5FA98 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33554D57308BED7300FD809A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 33554D5E308BED7300FD809A;
+			remoteInfo = Caprichometro;
+		};
+		D4059C5E0C559EDEC7993A70 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 33554D57308BED7300FD809A /* Project object */;
 			proxyType = 1;
@@ -26,10 +35,11 @@
 /* Begin PBXFileReference section */
 		33554D5F308BED7300FD809A /* Caprichometro.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caprichometro.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33C9E91B30909F2C00E5FA98 /* CaprichometroTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaprichometroTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		74A8A817C575AA0EB22BD386 /* CaprichometroAccessibilityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaprichometroAccessibilityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		33CE4546308CC8630021A222 /* Exceptions for "Caprichometro" folder in "Caprichometro" target */ = {
+		33CE4546308CC8630021A222 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -39,10 +49,19 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		198CC00698EB0FF8F1A2A58C /* CaprichometroAccessibilityUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = CaprichometroAccessibilityUITests;
+			sourceTree = "<group>";
+		};
 		33554D61308BED7300FD809A /* Caprichometro */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				33CE4546308CC8630021A222 /* Exceptions for "Caprichometro" folder in "Caprichometro" target */,
+				33CE4546308CC8630021A222 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
 			path = Caprichometro;
 			sourceTree = "<group>";
@@ -63,10 +82,19 @@
 				33554D76308C045800FD809A /* FirebaseAuth in Frameworks */,
 				33554D78308C045800FD809A /* FirebaseFirestore in Frameworks */,
 				0A06CC657F68EFE6EE380A44 /* GoogleSignIn in Frameworks */,
+				33CDBC1E30A7B428007F3448 /* FirebaseAppCheck in Frameworks */,
+				EC2FE717880FA2BCDE6A2A9A /* SDWebImageWebPCoder in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		33C9E91830909F2C00E5FA98 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DC454DF5FC013B42300CEAC8 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -81,7 +109,9 @@
 			children = (
 				33554D61308BED7300FD809A /* Caprichometro */,
 				33C9E91C30909F2C00E5FA98 /* CaprichometroTests */,
+				33CDBC1C30A7B428007F3448 /* Frameworks */,
 				33554D60308BED7300FD809A /* Products */,
+				198CC00698EB0FF8F1A2A58C /* CaprichometroAccessibilityUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -90,8 +120,16 @@
 			children = (
 				33554D5F308BED7300FD809A /* Caprichometro.app */,
 				33C9E91B30909F2C00E5FA98 /* CaprichometroTests.xctest */,
+				74A8A817C575AA0EB22BD386 /* CaprichometroAccessibilityUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		33CDBC1C30A7B428007F3448 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -118,6 +156,8 @@
 				33554D75308C045800FD809A /* FirebaseAuth */,
 				33554D77308C045800FD809A /* FirebaseFirestore */,
 				B44C65449BA2804CED466A4D /* GoogleSignIn */,
+				6507873633B74C767720FEB6 /* SDWebImageWebPCoder */,
+				33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */,
 			);
 			productName = Caprichometro;
 			productReference = 33554D5F308BED7300FD809A /* Caprichometro.app */;
@@ -146,6 +186,29 @@
 			productReference = 33C9E91B30909F2C00E5FA98 /* CaprichometroTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		52C3F07479F72D4F7B08FD18 /* CaprichometroAccessibilityUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F5F87756D08D3D47000C7762 /* Build configuration list for PBXNativeTarget "CaprichometroAccessibilityUITests" */;
+			buildPhases = (
+				F8169D54E3B58CF10249DB78 /* Sources */,
+				DC454DF5FC013B42300CEAC8 /* Frameworks */,
+				3DAF88556CE20D16380231F1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				59F081991720CC99994BEE5A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				198CC00698EB0FF8F1A2A58C /* CaprichometroAccessibilityUITests */,
+			);
+			name = CaprichometroAccessibilityUITests;
+			packageProductDependencies = (
+			);
+			productName = CaprichometroAccessibilityUITests;
+			productReference = 74A8A817C575AA0EB22BD386 /* CaprichometroAccessibilityUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -170,6 +233,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
 				Base,
 			);
 			mainGroup = 33554D56308BED7300FD809A;
@@ -177,6 +241,7 @@
 			packageReferences = (
 				33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				0B4E0B010F66D9799F78A4A4 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				74AB5698E28A75B55E9659CB /* XCRemoteSwiftPackageReference "SDWebImageWebPCoder" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 33554D60308BED7300FD809A /* Products */;
@@ -185,6 +250,7 @@
 			targets = (
 				33554D5E308BED7300FD809A /* Caprichometro */,
 				33C9E91A30909F2C00E5FA98 /* CaprichometroTests */,
+				52C3F07479F72D4F7B08FD18 /* CaprichometroAccessibilityUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -198,6 +264,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		33C9E91930909F2C00E5FA98 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3DAF88556CE20D16380231F1 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -221,6 +294,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F8169D54E3B58CF10249DB78 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -229,9 +309,27 @@
 			target = 33554D5E308BED7300FD809A /* Caprichometro */;
 			targetProxy = 33C9E91F30909F2C00E5FA98 /* PBXContainerItemProxy */;
 		};
+		59F081991720CC99994BEE5A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 33554D5E308BED7300FD809A /* Caprichometro */;
+			targetProxy = D4059C5E0C559EDEC7993A70 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		2881CB3DA765DE92D0CBF4BE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = pamn2026.CaprichometroAccessibilityUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Caprichometro;
+			};
+			name = Release;
+		};
 		33554D68308BED7500FD809A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -367,8 +465,8 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -404,8 +502,8 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -469,6 +567,19 @@
 			};
 			name = Release;
 		};
+		FAE137CF1C1428CABEA2303B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = pamn2026.CaprichometroAccessibilityUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Caprichometro;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -499,6 +610,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F5F87756D08D3D47000C7762 /* Build configuration list for PBXNativeTarget "CaprichometroAccessibilityUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAE137CF1C1428CABEA2303B /* Debug */,
+				2881CB3DA765DE92D0CBF4BE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -518,6 +638,14 @@
 				minimumVersion = 13.1.1;
 			};
 		};
+		74AB5698E28A75B55E9659CB /* XCRemoteSwiftPackageReference "SDWebImageWebPCoder" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SDWebImage/SDWebImageWebPCoder.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.15.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -535,6 +663,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
+		};
+		33CDBC1D30A7B428007F3448 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 33554D72308C045800FD809A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		6507873633B74C767720FEB6 /* SDWebImageWebPCoder */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74AB5698E28A75B55E9659CB /* XCRemoteSwiftPackageReference "SDWebImageWebPCoder" */;
+			productName = SDWebImageWebPCoder;
 		};
 		B44C65449BA2804CED466A4D /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;

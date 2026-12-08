@@ -14,10 +14,10 @@ enum SendFriendRequestError: Error {
 
 @MainActor
 struct SendFriendRequestUseCase {
-    private let friendshipRepository: any FriendshipRepository
+    private let friendshipMutationRepository: any FriendshipMutationRepository
 
-    init(friendshipRepository: any FriendshipRepository) {
-        self.friendshipRepository = friendshipRepository
+    init(friendshipMutationRepository: any FriendshipMutationRepository) {
+        self.friendshipMutationRepository = friendshipMutationRepository
     }
 
     func execute(
@@ -32,7 +32,7 @@ struct SendFriendRequestUseCase {
             throw SendFriendRequestError.cannotRequestYourself
         }
 
-        try await friendshipRepository.sendRequest(
+        try await friendshipMutationRepository.sendRequest(
             from: requesterID,
             to: recipientID
         )

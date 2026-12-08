@@ -3,11 +3,11 @@ import Foundation
 
 
 private enum AuthStyle {
-    static let background = Color(red: 0.035, green: 0.035, blue: 0.04)
-    static let surface = Color(white: 0.07)
+    static let background = AccessibilityPalette.color(AccessibilityPalette.authBackground)
+    static let surface = AccessibilityPalette.color(AccessibilityPalette.authSurface)
     static let border = Color(white: 0.16)
-    static let muted = Color(white: 0.57)
-    static let lime = Color(red: 0.83, green: 1, blue: 0.36)
+    static let muted = AccessibilityPalette.color(AccessibilityPalette.authMutedText)
+    static let lime = AccessibilityPalette.color(AccessibilityPalette.authAccent)
 }
 
 struct AuthView: View {
@@ -62,7 +62,7 @@ struct AuthView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(AuthStyle.background.ignoresSafeArea())
-        .foregroundStyle(Color(white: 0.96))
+        .foregroundStyle(AccessibilityPalette.color(AccessibilityPalette.primaryText))
         .tint(AuthStyle.lime)
         .buttonStyle(.plain)
         .preferredColorScheme(.dark)
@@ -106,7 +106,10 @@ private struct AuthTab: View {
                         .padding(.horizontal, 20)
                 }
         }
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(.isButton)
+        .accessibleHitTarget()
     }
 }
 
@@ -187,12 +190,14 @@ private struct AuthForm: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(showsPassword ? "Ocultar contraseña" : "Mostrar contraseña")
+                .accessibilityAddTraits(.isButton)
+                .accessibleHitTarget()
                 .padding(.trailing, -10)
             }
             .modifier(AuthFieldStyle())
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
+                Text(AppLanguage.localized(errorMessage))
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -401,3 +406,5 @@ private struct CaprichometroMark: View {
 #Preview {
     AuthView(viewModel: AuthComposition.makePreviewViewModel())
 }
+
+

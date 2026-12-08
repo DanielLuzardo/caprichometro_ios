@@ -4,6 +4,10 @@ enum AuthComposition {
         let authRepository = FirebaseAuthRepository()
         let authUseCases = AuthUseCases(repository: authRepository)
         let profileRepository = FirestoreUserProfileRepository()
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: authUseCases,
+            userProfileRepository: profileRepository
+        )
 
         let registerUserUseCase = RegisterUserUseCase(
             authUseCases: authUseCases,
@@ -12,21 +16,28 @@ enum AuthComposition {
 
         return AuthViewModel(
             useCases: authUseCases,
-            registerUserUseCase: registerUserUseCase
+            registerUserUseCase: registerUserUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
     }
 
     static func makePreviewViewModel() -> AuthViewModel {
         let authUseCases = AuthUseCases(repository: PreviewAuthRepository())
+        let profileRepository = PreviewUserProfileRepository()
+        let completeSocialSignInUseCase = CompleteSocialSignInUseCase(
+            authUseCases: authUseCases,
+            userProfileRepository: profileRepository
+        )
 
         let registerUserUseCase = RegisterUserUseCase(
             authUseCases: authUseCases,
-            userProfileRepository: PreviewUserProfileRepository()
+            userProfileRepository: profileRepository
         )
 
         return AuthViewModel(
             useCases: authUseCases,
-            registerUserUseCase: registerUserUseCase
+            registerUserUseCase: registerUserUseCase,
+            completeSocialSignInUseCase: completeSocialSignInUseCase
         )
     }
 }
@@ -34,6 +45,9 @@ enum AuthComposition {
 @MainActor
 private final class PreviewAuthRepository: AuthRepository {
     private var onChange: (@MainActor (Bool) -> Void)?
+    var currentUserID: String? { "preview-user-id" }
+    func ensureRecentLoginForDeletion(userID: String) async throws {}
+    func deleteAccount(userID: String) async throws { onChange?(false) }
 
     func signIn(email: String, password: String) async throws {
         onChange?(true)
@@ -44,8 +58,13 @@ private final class PreviewAuthRepository: AuthRepository {
         return "preview-user-id"
     }
 
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         onChange?(true)
+        return AuthenticatedUser(
+            id: "preview-user-id",
+            email: "preview@example.com",
+            displayName: "Preview User"
+        )
     }
 
     func signOut() throws {
@@ -66,6 +85,10 @@ private final class PreviewAuthRepository: AuthRepository {
 
 @MainActor
 private final class PreviewUserProfileRepository: UserProfileRepository {
+    func updateBiography(_ biography: String, for userID: String) async throws {}
+    func updatePhotoURL(_ photoURL: String, for userID: String) async throws {}
+    func updateLocationCell(_ locationCell: String, for userID: String) async throws {}
+    func deleteProfile(for userID: String) async throws {}
     func save(_ profile: UserProfile) async throws {}
     func isUsernameAvailable(_ username: String) async throws -> Bool {
         true
@@ -73,6 +96,7 @@ private final class PreviewUserProfileRepository: UserProfileRepository {
     func findByUsername(_ username: String) async throws -> UserProfile? {
         nil
     }
+    func findUsernames(matchingPrefix prefix: String, limit: Int) async throws -> [String] { [] }
     func findByID(_ userID: String) async throws -> UserProfile? {
         nil
     }

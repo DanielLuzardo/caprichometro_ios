@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class AuthViewModel {
+    private static let minimumRegistrationAgeYears = 13
+
     enum Field: Hashable {
         case username
         case email
@@ -17,18 +19,25 @@ final class AuthViewModel {
     private(set) var isSubmitting = false
     private(set) var isLoggedIn = false
     private(set) var isCheckingSession = true
+    private(set) var currentSessionUserID: String?
     private(set) var errorMessage: String?
     private(set) var invalidField: Field?
     private(set) var signOutError: String?
+    private var isRegisteringAccount = false
+    private var isCompletingSocialSignIn = false
     private let useCases: AuthUseCases
     private let registerUserUseCase: RegisterUserUseCase
+    private let completeSocialSignInUseCase: CompleteSocialSignInUseCase
 
     init(
         useCases: AuthUseCases,
-        registerUserUseCase: RegisterUserUseCase
+        registerUserUseCase: RegisterUserUseCase,
+        completeSocialSignInUseCase: CompleteSocialSignInUseCase
     ) {
         self.useCases = useCases
         self.registerUserUseCase = registerUserUseCase
+        self.currentSessionUserID = useCases.currentUserID
+        self.completeSocialSignInUseCase = completeSocialSignInUseCase
     }
     var showsSignOutError: Bool {
         get { signOutError != nil }
@@ -38,8 +47,12 @@ final class AuthViewModel {
     func startObservingSession() {
         do {
             try useCases.observeSession { [weak self] isLoggedIn in
-                self?.isLoggedIn = isLoggedIn
-                self?.isCheckingSession = false
+                guard let self else { return }
+                self.currentSessionUserID = self.useCases.currentUserID
+                self.isCheckingSession = false
+                guard !self.isRegisteringAccount,
+                      !self.isCompletingSocialSignIn else { return }
+                self.isLoggedIn = isLoggedIn
             }
         } catch {
             isCheckingSession = false
@@ -64,8 +77,28 @@ final class AuthViewModel {
                 invalidField = .username
                 return false
             }
-            guard let birthday, birthday <= Date() else {
+            guard let birthday else {
                 errorMessage = "Selecciona tu fecha de nacimiento."
+                invalidField = nil
+                return false
+            }
+
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let birthDay = calendar.startOfDay(for: birthday)
+
+            guard birthDay <= today else {
+                errorMessage = "La fecha de nacimiento no puede ser en el futuro."
+                invalidField = nil
+                return false
+            }
+
+            guard let earliestAllowedBirthday = calendar.date(
+                byAdding: .year,
+                value: -Self.minimumRegistrationAgeYears,
+                to: today
+            ), birthDay <= earliestAllowedBirthday else {
+                errorMessage = "Debes tener al menos 13 años para registrarte"
                 invalidField = nil
                 return false
             }
@@ -118,7 +151,15 @@ final class AuthViewModel {
         let submittedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let submittedPassword = password
         isSubmitting = true
-        defer { isSubmitting = false }
+        if isRegistering {
+            isRegisteringAccount = true
+        }
+        defer {
+            isSubmitting = false
+            if isRegistering {
+                isRegisteringAccount = false
+            }
+        }
 
         do {
             if isRegistering {
@@ -127,14 +168,21 @@ final class AuthViewModel {
                     email: submittedEmail,
                     password: submittedPassword
                 )
+                currentSessionUserID = useCases.currentUserID
+                isLoggedIn = true
             } else {
                 try await useCases.signIn(
                     email: submittedEmail,
                     password: submittedPassword
                 )
+                currentSessionUserID = useCases.currentUserID
+                isLoggedIn = currentSessionUserID != nil
             }
             password = ""
         } catch {
+            if isRegistering {
+                isLoggedIn = useCases.currentUserID != nil
+            }
             errorMessage = authenticationMessage(for: error)
         }
     }
@@ -147,13 +195,20 @@ final class AuthViewModel {
         guard !isSubmitting else { return }
         clearError()
         isSubmitting = true
-        defer { isSubmitting = false }
+        isCompletingSocialSignIn = true
+        defer {
+            isSubmitting = false
+            isCompletingSocialSignIn = false
+        }
         do {
-            try await useCases.signIn(provider: provider)
+            try await completeSocialSignInUseCase.execute(provider: provider)
+            currentSessionUserID = useCases.currentUserID
             password = ""
+            isLoggedIn = currentSessionUserID != nil
         } catch AuthenticationError.cancelled {
             // Cancelar el selector no es un fallo de autenticación.
         } catch {
+            isLoggedIn = false
             errorMessage = authenticationMessage(for: error)
         }
     }
@@ -161,6 +216,8 @@ final class AuthViewModel {
     func signOut() {
         do {
             try useCases.signOut()
+            currentSessionUserID = useCases.currentUserID
+            isLoggedIn = currentSessionUserID != nil
             username = ""
             birthday = nil
             email = ""
@@ -177,6 +234,8 @@ final class AuthViewModel {
             switch error {
             case .invalidUsername:
                 return "Usa de 3 a 20 letras, números o guiones bajos."
+            case .accountCleanupFailed:
+                return "No se pudo completar ni limpiar el registro. Comprueba tu conexión y, si persiste, contacta con soporte."
             }
         }
 
@@ -215,6 +274,8 @@ final class AuthViewModel {
             return "No se pudo abrir el acceso. Vuelve a intentarlo desde la pantalla principal."
         case .accountExists:
             return "Ya existe una cuenta con este correo. Inicia sesión con el método que utilizaste al registrarte."
+        case .requiresRecentLogin:
+            return "Vuelve a iniciar sesión para completar esta operación."
         case .unknown:
             return "No se pudo completar la operación. Inténtalo de nuevo."
             

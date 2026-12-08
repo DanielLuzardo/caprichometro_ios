@@ -6,6 +6,8 @@ import GoogleSignIn
 /// Adaptador de salida que traduce las operaciones y errores de Firebase.
 @MainActor
 final class FirebaseAuthRepository: AuthRepository {
+    private static let recentLoginWindow: TimeInterval = 4 * 60
+
     private let socialSignIn = SocialSignIn()
     private var listener: AuthStateDidChangeListenerHandle?
     private var observedAuth: Auth?
@@ -35,7 +37,7 @@ final class FirebaseAuthRepository: AuthRepository {
             throw mapError(error)
         }
     }
-    func signIn(provider: SocialProvider) async throws {
+    func signIn(provider: SocialProvider) async throws -> AuthenticatedUser {
         do {
             let auth = try configuredAuth()
             let socialCredential: SocialCredential
@@ -47,7 +49,44 @@ final class FirebaseAuthRepository: AuthRepository {
             case let .google(idToken, accessToken):
                 credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
             }
-            _ = try await auth.signIn(with: credential)
+            let result = try await auth.signIn(with: credential)
+            return AuthenticatedUser(
+                id: result.user.uid,
+                email: result.user.email ?? "",
+                displayName: result.user.displayName ?? ""
+            )
+        } catch {
+            throw mapError(error)
+        }
+    }
+
+    var currentUserID: String? {
+        guard FirebaseApp.app() != nil else { return nil }
+        return Auth.auth().currentUser?.uid
+    }
+
+    func ensureRecentLoginForDeletion(userID: String) async throws {
+        do {
+            let auth = try configuredAuth()
+            guard let user = auth.currentUser, user.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            guard let lastSignInDate = user.metadata.lastSignInDate,
+                  Date().timeIntervalSince(lastSignInDate) <= Self.recentLoginWindow else {
+                throw AuthenticationError.requiresRecentLogin
+            }
+        } catch {
+            throw mapError(error)
+        }
+    }
+
+    func deleteAccount(userID: String) async throws {
+        do {
+            guard let user = try configuredAuth().currentUser, user.uid == userID else {
+                throw AuthenticationError.invalidCredentials
+            }
+            try await user.delete()
+            GIDSignIn.sharedInstance.signOut()
         } catch {
             throw mapError(error)
         }
@@ -86,6 +125,8 @@ final class FirebaseAuthRepository: AuthRepository {
         }
         switch AuthErrorCode(rawValue: (error as NSError).code) {
         case .accountExistsWithDifferentCredential: return .accountExists
+        case .requiresRecentLogin: return .requiresRecentLogin
+        case .userMismatch: return .invalidCredentials
         case .invalidEmail: return .invalidEmail
         case .wrongPassword, .userNotFound, .invalidCredential: return .invalidCredentials
         case .emailAlreadyInUse: return .emailAlreadyInUse
