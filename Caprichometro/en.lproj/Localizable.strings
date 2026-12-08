@@ -34,6 +34,7 @@
 "Cambiar" = "Change";
 "Cancelar" = "Cancel";
 "Capricho" = "Caprice";
+"No se pudo publicar. Comprueba la fecha y hora automáticas del móvil. Si son correctas, revisa los permisos." = "Could not publish. Check your phone’s automatic date and time. If they are correct, check your permissions.";
 "Capricho guardado en la nube." = "Caprice saved to the cloud.";
 "Caprichos lejos de ti" = "Caprices far from you";
 "Caprichómetro" = "Caprichómetro";

@@ -5,6 +5,7 @@
 //  Created by Danii on 24/10/2026.
 //
 
+import FirebaseFirestore
 import Foundation
 import Observation
 
@@ -340,7 +341,13 @@ final class CreateCapriceViewModel {
                 print("[CapriceNotifications] \(nsError.domain) (\(nsError.code)): \(nsError.localizedDescription)")
             }
         } catch {
-            errorMessage = "No se pudo guardar el capricho: \(error.localizedDescription)"
+            let firestoreError = error as NSError
+            if firestoreError.domain == FirestoreErrorDomain,
+               firestoreError.code == FirestoreErrorCode.permissionDenied.rawValue {
+                errorMessage = "No se pudo publicar. Comprueba la fecha y hora automáticas del móvil. Si son correctas, revisa los permisos."
+            } else {
+                errorMessage = "No se pudo guardar el capricho: \(error.localizedDescription)"
+            }
         }
     }
 }
