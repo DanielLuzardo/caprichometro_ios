@@ -43,7 +43,7 @@ final class AuthViewModelTests: XCTestCase {
     func testRegistrationRejectsInvalidEmailFormat() {
         let viewModel = makeViewModel(repository: TestAuthRepository())
         viewModel.username = "dani"
-        viewModel.birthday = Date()
+        viewModel.birthday = Date(timeIntervalSince1970: 0)
         viewModel.email = "not-an-email"
         viewModel.password = "123456"
 
@@ -58,7 +58,7 @@ final class AuthViewModelTests: XCTestCase {
     func testRegistrationRejectsPasswordShorterThanSixCharacters() {
         let viewModel = makeViewModel(repository: TestAuthRepository())
         viewModel.username = "dani"
-        viewModel.birthday = Date()
+        viewModel.birthday = Date(timeIntervalSince1970: 0)
         viewModel.email = "dani@example.com"
         viewModel.password = "12345"
 
