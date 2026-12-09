@@ -1,6 +1,14 @@
 name: iOS CI
 
 on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
   workflow_dispatch:
 
 permissions:
@@ -22,33 +30,7 @@ jobs:
         with:
           # SonarCloud needs full Git history for accurate blame and issue tracking.
           fetch-depth: 0
-
-      - name: Read pinned shared docs revision
-        id: shared-docs-revision
-        run: |
-          DOCS_SHA="$(git ls-tree HEAD shared-docs | awk '{ print $3 }')"
-          if [ -z "$DOCS_SHA" ]; then
-            echo "::error::The shared-docs gitlink is missing from this revision."
-            exit 1
-          fi
-          echo "sha=$DOCS_SHA" >> "$GITHUB_OUTPUT"
-
-      - name: Check shared docs access token
-        env:
-          SHARED_DOCS_READ_TOKEN: ${{ secrets.SHARED_DOCS_READ_TOKEN }}
-        run: |
-          if [ -z "$SHARED_DOCS_READ_TOKEN" ]; then
-            echo "::error::Configure SHARED_DOCS_READ_TOKEN with read access to caprichometro_docs."
-            exit 1
-          fi
-
-      - name: Check out pinned shared docs
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: DanielLuzardo/caprichometro_docs
-          ref: ${{ steps.shared-docs-revision.outputs.sha }}
-          token: ${{ secrets.SHARED_DOCS_READ_TOKEN }}
-          path: shared-docs
+          submodules: true
 
       - name: Create temporary Firebase configuration
         run: |
