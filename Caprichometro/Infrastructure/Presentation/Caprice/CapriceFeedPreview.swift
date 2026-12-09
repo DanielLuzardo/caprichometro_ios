@@ -23,6 +23,7 @@ struct CapriceFeedPreviewHost: View {
         .preferredColorScheme(.dark)
         .task {
             await graph.friendRequestsViewModel.load()
+            await graph.feedViewModel.loadIfNeeded(friends: graph.friendRequestsViewModel.friends)
             await graph.ownCapriceViewModel.observe()
         }
     }

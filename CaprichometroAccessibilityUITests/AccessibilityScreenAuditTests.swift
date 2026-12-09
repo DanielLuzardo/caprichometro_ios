@@ -85,7 +85,10 @@ final class AccessibilityScreenAuditTests: XCTestCase {
         try app.performAccessibilityAudit(
             for: [.contrast, .hitRegion, .sufficientElementDescription, .trait]
         ) { issue in
-            print("Accessibility audit issue: \(issue.detailedDescription)")
+            print(
+                "Accessibility audit issue (\(issue.auditType)): \(issue.detailedDescription) "
+                    + "Element: \(issue.element?.debugDescription ?? "<none>")"
+            )
             return false
         }
     }

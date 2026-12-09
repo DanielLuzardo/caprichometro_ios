@@ -126,7 +126,15 @@ struct PollVotersButton: View {
         self.votes = votes
         self.answer1 = answer1
         self.answer2 = answer2
+#if DEBUG
+        if AccessibilityAuditScenario.requested != nil {
+            _viewModel = State(initialValue: makeAccessibilityAuditPollVotersViewModel())
+        } else {
+            _viewModel = State(initialValue: UserProfileComposition.makePollVotersViewModel())
+        }
+#else
         _viewModel = State(initialValue: UserProfileComposition.makePollVotersViewModel())
+#endif
     }
 
     private var knownProfilesByID: [String: UserProfile] {

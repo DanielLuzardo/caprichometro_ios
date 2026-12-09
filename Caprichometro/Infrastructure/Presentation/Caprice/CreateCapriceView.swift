@@ -9,6 +9,14 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+private struct CategoryButtonFramesPreferenceKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
 struct CreateCapriceView: View {
     @Bindable var viewModel: CreateCapriceViewModel
     let onReturnHome: (() -> Void)?
@@ -20,6 +28,7 @@ struct CreateCapriceView: View {
     @State private var selectsAllFriends = true
     @State private var customSelectedFriendIDs = Set<String>()
     @State private var inputFieldFrames: [FormField: CGRect] = [:]
+    @State private var fullyVisibleTypes = Set<String>()
     @FocusState private var focusedField: FormField?
 
     @Environment(FriendRequestsViewModel.self)
@@ -339,15 +348,23 @@ struct CreateCapriceView: View {
     private var typeSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("¿De qué se trata?")
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 8) {
-                    typeButton("Compra", value: "Compra")
-                    typeButton("Plan", value: "Plan")
-                    typeButton("Ropa", value: "Ropa")
-                    typeButton("Tecnología", value: "Tecnología")
-                    typeButton("Comida", value: "Comida")
-                    typeButton("Viajes", value: "Viajes")
-                    typeButton("Otro", value: "Otro")
+            GeometryReader { viewport in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        typeButton("Compra", value: "Compra")
+                        typeButton("Plan", value: "Plan")
+                        typeButton("Ropa", value: "Ropa")
+                        typeButton("Tecnología", value: "Tecnología")
+                        typeButton("Comida", value: "Comida")
+                        typeButton("Viajes", value: "Viajes")
+                        typeButton("Otro", value: "Otro")
+                    }
+                }
+                .coordinateSpace(name: "caprice-category-scroll")
+                .onPreferenceChange(CategoryButtonFramesPreferenceKey.self) { frames in
+                    fullyVisibleTypes = Set(frames.compactMap { type, frame in
+                        frame.minX >= 0 && frame.maxX <= viewport.size.width ? type : nil
+                    })
                 }
             }
             .frame(height: 44)
@@ -372,6 +389,15 @@ struct CreateCapriceView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityHidden(!fullyVisibleTypes.contains(value))
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: CategoryButtonFramesPreferenceKey.self,
+                    value: [value: proxy.frame(in: .named("caprice-category-scroll"))]
+                )
+            }
+        }
     }
 
     private func sectionTitle(_ title: String) -> some View {

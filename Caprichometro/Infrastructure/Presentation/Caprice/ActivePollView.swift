@@ -62,7 +62,17 @@ struct ActivePollView: View {
         self.onCapriceUpdated = onCapriceUpdated
         self.onCapriceDeleted = onCapriceDeleted
         _showsResult = State(initialValue: Int64(Date().timeIntervalSince1970 * 1_000) >= caprice.expirationTimestamp)
+#if DEBUG
+        if let viewModel {
+            _viewModel = State(initialValue: viewModel)
+        } else if AccessibilityAuditScenario.requested != nil {
+            _viewModel = State(initialValue: previewPollViewModel(caprice, currentUserID: "preview-user"))
+        } else {
+            _viewModel = State(initialValue: CapriceComposition.makeActivePollViewModel(caprice: caprice))
+        }
+#else
         _viewModel = State(initialValue: viewModel ?? CapriceComposition.makeActivePollViewModel(caprice: caprice))
+#endif
         _placeNameViewModel = State(initialValue: CapriceComposition.makeApproximatePlaceNameViewModel())
     }
 

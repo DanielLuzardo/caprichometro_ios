@@ -14,7 +14,15 @@ struct FeedCommentPreviewButton: View {
     init(capriceID: String, action: @escaping () -> Void) {
         self.capriceID = capriceID
         self.action = action
+#if DEBUG
+        if AccessibilityAuditScenario.requested != nil {
+            _viewModel = State(initialValue: makeAccessibilityAuditCommentsViewModel(capriceID: capriceID))
+        } else {
+            _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: capriceID))
+        }
+#else
         _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: capriceID))
+#endif
     }
 
     var body: some View {
@@ -74,7 +82,15 @@ struct FeedCommentsPreviewSheet: View {
     init(caprice: Caprice, authorUsername: String) {
         self.caprice = caprice
         self.authorUsername = authorUsername
+#if DEBUG
+        if AccessibilityAuditScenario.requested != nil {
+            _viewModel = State(initialValue: makeAccessibilityAuditCommentsViewModel(capriceID: caprice.id))
+        } else {
+            _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: caprice.id))
+        }
+#else
         _viewModel = State(initialValue: CapriceComposition.makeCommentsViewModel(capriceID: caprice.id))
+#endif
     }
 
     var body: some View {
