@@ -86,9 +86,9 @@ jobs:
           PLIST
           plutil -lint Caprichometro/GoogleService-Info.plist
 
-      - name: Select Xcode 27.2
+      - name: Select Xcode 27.1
         run: |
-          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          sudo xcode-select --switch /Applications/Xcode_27.1.app/Contents/Developer
           xcodebuild -version
 
       - name: Set up Java 21 for Firestore Emulator
@@ -106,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/SourcePackages
-          key: ${{ runner.os }}-xcode-27.2-nightly-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: ${{ runner.os }}-xcode-27.1-nightly-swiftpm-${{ hashFiles('Caprichometro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Start Firestore Emulator
         run: |
