@@ -11,6 +11,7 @@ final class TestVoteRepository: VoteRepository {
     var votes: [Vote] = []
     var castVoteError: Error?
     var getUserVoteError: Error?
+    var getVotesError: Error?
     var castVoteHandler: (@MainActor (Vote) async throws -> Vote)?
     var onObservationStarted: (() -> Void)?
     var onObservationTerminated: (@Sendable () -> Void)?
@@ -48,7 +49,8 @@ final class TestVoteRepository: VoteRepository {
     }
 
     func getVotes(capriceID: String) async throws -> [Vote] {
-        votes.filter { $0.capriceID == capriceID }
+        if let getVotesError { throw getVotesError }
+        return votes.filter { $0.capriceID == capriceID }
     }
 
     func observeVotes(capriceID: String) -> AsyncThrowingStream<[Vote], Error> {

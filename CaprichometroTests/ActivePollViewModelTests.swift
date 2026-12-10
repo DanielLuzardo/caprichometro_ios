@@ -273,6 +273,116 @@ final class ActivePollViewModelTests: XCTestCase {
         await task.value
     }
 
+    func testActivePollUpdatesAndDeletesUsingConfiguredLifecycleUseCases() async {
+        let voteRepository = TestVoteRepository()
+        let capriceRepository = ActivePollLifecycleRepository()
+        let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+        let caprice = Caprice(
+            id: "editable-caprice",
+            userID: "author",
+            type: "Compra",
+            question: "¿Me lo compro?",
+            answer1: "Sí",
+            answer2: "No",
+            timestamp: timestamp
+        )
+        let viewModel = ActivePollViewModel(
+            caprice: caprice,
+            repository: voteRepository,
+            castVoteUseCase: CastVoteUseCase(repository: voteRepository),
+            observeVotesUseCase: ObserveVotesUseCase(repository: voteRepository),
+            updateCapriceUseCase: UpdateCapriceUseCase(
+                repository: capriceRepository,
+                voteRepository: voteRepository,
+                currentUserIDProvider: { "author" }
+            ),
+            deleteCapriceUseCase: DeleteCapriceUseCase(
+                repository: capriceRepository,
+                currentUserIDProvider: { "author" }
+            ),
+            currentUserIDProvider: { "author" }
+        )
+
+        let updated = await viewModel.updateCaprice(
+            type: "Plan",
+            question: "¿Voy a correr?",
+            answer1: "Sí",
+            answer2: "No",
+            price: nil
+        )
+        XCTAssertEqual(updated?.question, "¿Voy a correr?")
+        XCTAssertEqual(viewModel.caprice.question, "¿Voy a correr?")
+        XCTAssertEqual(capriceRepository.updated.map(\.id), ["editable-caprice"])
+        XCTAssertNil(viewModel.capriceMutationErrorMessage)
+        XCTAssertFalse(viewModel.isUpdatingCaprice)
+
+        let deleted = await viewModel.deleteCaprice()
+        XCTAssertTrue(deleted)
+        XCTAssertEqual(capriceRepository.deleted.map(\.id), ["editable-caprice"])
+        XCTAssertFalse(viewModel.isDeletingCaprice)
+    }
+
+    func testActivePollLifecycleReportsFailuresAndHandlesMissingOptionalUseCases() async {
+        let voteRepository = TestVoteRepository()
+        let capriceRepository = ActivePollLifecycleRepository()
+        let timestamp = Int64(Date().timeIntervalSince1970 * 1_000)
+        let caprice = Caprice(
+            id: "editable-caprice",
+            userID: "author",
+            type: "Compra",
+            question: "¿Me lo compro?",
+            answer1: "Sí",
+            answer2: "No",
+            timestamp: timestamp
+        )
+        let viewModel = ActivePollViewModel(
+            caprice: caprice,
+            repository: voteRepository,
+            castVoteUseCase: CastVoteUseCase(repository: voteRepository),
+            observeVotesUseCase: ObserveVotesUseCase(repository: voteRepository),
+            updateCapriceUseCase: UpdateCapriceUseCase(
+                repository: capriceRepository,
+                voteRepository: voteRepository,
+                currentUserIDProvider: { "author" }
+            ),
+            deleteCapriceUseCase: DeleteCapriceUseCase(
+                repository: capriceRepository,
+                currentUserIDProvider: { "author" }
+            ),
+            currentUserIDProvider: { "author" }
+        )
+
+        capriceRepository.updateError = VotingTestError.expected
+        let updateResult = await viewModel.updateCaprice(
+            type: "Plan",
+            question: "¿Voy a correr?",
+            answer1: "Sí",
+            answer2: "No",
+            price: nil
+        )
+        XCTAssertNil(updateResult)
+        XCTAssertNotNil(viewModel.capriceMutationErrorMessage)
+        XCTAssertFalse(viewModel.isUpdatingCaprice)
+
+        capriceRepository.deleteError = VotingTestError.expected
+        let deleteResult = await viewModel.deleteCaprice()
+        XCTAssertFalse(deleteResult)
+        XCTAssertNotNil(viewModel.capriceMutationErrorMessage)
+        XCTAssertFalse(viewModel.isDeletingCaprice)
+
+        let optionalViewModel = makeViewModel(repository: voteRepository)
+        let optionalUpdate = await optionalViewModel.updateCaprice(
+            type: "Plan",
+            question: "¿Voy a correr?",
+            answer1: "Sí",
+            answer2: "No",
+            price: nil
+        )
+        let optionalDelete = await optionalViewModel.deleteCaprice()
+        XCTAssertNil(optionalUpdate)
+        XCTAssertFalse(optionalDelete)
+    }
+
     private func makeViewModel(
         repository: TestVoteRepository,
         currentUserIDProvider: @escaping @MainActor () -> String? = { VotingFixture.friendID }
@@ -295,4 +405,25 @@ final class ActivePollViewModelTests: XCTestCase {
         repository.onObservationStarted = nil
         return task
     }
+}
+
+
+@MainActor
+private final class ActivePollLifecycleRepository: CapriceRepository {
+    private(set) var updated: [Caprice] = []
+    private(set) var deleted: [(id: String, ownerID: String)] = []
+    var updateError: Error?
+    var deleteError: Error?
+
+    func save(_ caprice: Caprice) async throws -> String { caprice.id }
+    func updateCaprice(_ caprice: Caprice) async throws {
+        if let updateError { throw updateError }
+        updated.append(caprice)
+    }
+    func deleteCaprice(id: String, ownerID: String) async throws {
+        if let deleteError { throw deleteError }
+        deleted.append((id, ownerID))
+    }
+    func deleteCaprices(for userID: String) async throws {}
+    func getCaprices(userID: String, limit: Int) async throws -> [Caprice] { [] }
 }

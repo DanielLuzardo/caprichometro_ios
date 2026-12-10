@@ -130,6 +130,115 @@ final class ProfileAndImageParityTests: XCTestCase {
         }
     }
 
+    func testFeedFormattingCoversRelativeTimeAndPollBoundaries() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(CapriceFeedFormatting.timeAgo(from: now.addingTimeInterval(-30), to: now), "Ahora")
+        XCTAssertEqual(CapriceFeedFormatting.timeAgo(from: now.addingTimeInterval(-600), to: now), "10 min")
+        XCTAssertEqual(CapriceFeedFormatting.timeAgo(from: now.addingTimeInterval(-3_600), to: now), "1 hora")
+        XCTAssertEqual(CapriceFeedFormatting.timeAgo(from: now.addingTimeInterval(-172_800), to: now), "2 días")
+
+        XCTAssertEqual(CapriceFeedFormatting.pollStatus(closingAt: now.addingTimeInterval(30), now: now), "Queda 1 min")
+        XCTAssertEqual(CapriceFeedFormatting.pollStatus(closingAt: now.addingTimeInterval(180), now: now), "Quedan 3 min")
+        XCTAssertEqual(CapriceFeedFormatting.pollStatus(closingAt: now.addingTimeInterval(-10), now: now), "Cerró ahora")
+        XCTAssertEqual(CapriceFeedFormatting.pollStatus(closingAt: now.addingTimeInterval(-720), now: now), "Cerró hace 12 min")
+    }
+
+    func testProfileViewModelLoadsAndSavesBiographyAndPhoto() async {
+        let profiles = FeedTestProfileRepository()
+        profiles.profiles["owner"] = UserProfile(
+            id: "owner",
+            username: "owner",
+            createdAt: Date(),
+            bio: "Antes"
+        )
+        let caprices = FeedTestCapriceRepository()
+        caprices.caprices["owner"] = [
+            Caprice(
+                id: "memory-1",
+                userID: "owner",
+                type: "Plan",
+                question: "¿Salgo a correr?",
+                answer1: "Sí",
+                answer2: "No",
+                timestamp: Int64(Date().timeIntervalSince1970 * 1_000)
+            )
+        ]
+        let session = TestVotingSession(userID: "owner")
+        let viewModel = makeProfileViewModel(profiles: profiles, caprices: caprices, session: session)
+
+        await viewModel.load()
+        XCTAssertEqual(viewModel.profile?.username, "owner")
+        XCTAssertEqual(viewModel.profile?.bio, "Antes")
+        XCTAssertEqual(viewModel.caprices.map(\.id), ["memory-1"])
+
+        let biographySaved = await viewModel.saveBiography("Nueva bio")
+        XCTAssertTrue(biographySaved)
+        XCTAssertEqual(viewModel.profile?.bio, "Nueva bio")
+        XCTAssertNil(viewModel.biographyErrorMessage)
+
+        let photoSaved = await viewModel.saveProfilePhoto(Data([1, 2, 3]))
+        XCTAssertTrue(photoSaved)
+        XCTAssertEqual(viewModel.profile?.photoURL, "data:image/webp;base64,AQID")
+        XCTAssertFalse(viewModel.isSavingProfilePhoto)
+
+        let editedMemory = Caprice(
+            id: "memory-1",
+            userID: "owner",
+            type: "Plan",
+            question: "¿Mejor salgo a correr?",
+            answer1: "Sí",
+            answer2: "No",
+            timestamp: caprices.caprices["owner"]?.first?.timestamp ?? 0
+        )
+        viewModel.updateCapriceLocally(editedMemory)
+        XCTAssertEqual(viewModel.caprices.first?.question, "¿Mejor salgo a correr?")
+
+        viewModel.removeCapriceLocally("memory-1", ownerID: "owner")
+        XCTAssertTrue(viewModel.caprices.isEmpty)
+    }
+
+    func testProfileViewModelReportsWriteFailuresAndClearsProfileOnSignOut() async {
+        let profiles = FeedTestProfileRepository()
+        profiles.profiles["owner"] = UserProfile(id: "owner", username: "owner", createdAt: Date())
+        let session = TestVotingSession(userID: "owner")
+        let viewModel = makeProfileViewModel(
+            profiles: profiles,
+            caprices: FeedTestCapriceRepository(),
+            session: session
+        )
+        await viewModel.load()
+
+        profiles.updateError = VotingTestError.expected
+        let biographySaved = await viewModel.saveBiography("No se guarda")
+        XCTAssertFalse(biographySaved)
+        XCTAssertNotNil(viewModel.biographyErrorMessage)
+
+        let photoSaved = await viewModel.saveProfilePhoto(Data([4]))
+        XCTAssertFalse(photoSaved)
+        XCTAssertNotNil(viewModel.profilePhotoErrorMessage)
+
+        session.userID = nil
+        await viewModel.load()
+        XCTAssertNil(viewModel.profile)
+        XCTAssertTrue(viewModel.caprices.isEmpty)
+        XCTAssertNotNil(viewModel.errorMessage)
+    }
+
+    private func makeProfileViewModel(
+        profiles: FeedTestProfileRepository,
+        caprices: FeedTestCapriceRepository,
+        session: TestVotingSession
+    ) -> ProfileViewModel {
+        ProfileViewModel(
+            getUserProfileUseCase: GetUserProfileUseCase(repository: profiles),
+            getCapricesUseCase: GetCapricesUseCase(repository: caprices),
+            updateBiographyUseCase: UpdateUserBiographyUseCase(repository: profiles),
+            updateUserPhotoUseCase: UpdateUserPhotoUseCase(repository: profiles),
+            getStatisticsUseCase: GetProfileStatisticsUseCase(voteRepository: TestVoteRepository()),
+            currentUserIDProvider: { session.userID }
+        )
+    }
+
     private func caprice(type: String) -> Caprice {
         Caprice(id: UUID().uuidString, userID: "owner", type: type,
                 question: "Question", answer1: "Yes", answer2: "No", timestamp: 1)
