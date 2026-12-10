@@ -66,6 +66,170 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
         }
     }
 
+    func testNextCandidatePageUsesAndPropagatesRepositoryCursor() async throws {
+        let location = try ApproximateLocation(latitude: 28.12, longitude: -15.43)
+        let cell = NearbyCellGrid.cellID(for: location)
+        let repository = TestNearbyCapriceRepository()
+        repository.initialBatch = NearbyCapriceBatch(
+            caprices: [
+                Caprice(id: "first", userID: "author-1", type: "Compra", question: "Primera duda", answer1: "Sí", answer2: "No", timestamp: 200, nearbyCell: cell)
+            ],
+            isFromCache: false,
+            isComplete: false,
+            nextPageToken: "cursor-1"
+        )
+        repository.pages["cursor-1"] = NearbyCapriceBatch(
+            caprices: [
+                Caprice(id: "second", userID: "author-2", type: "Compra", question: "Segunda duda", answer1: "Sí", answer2: "No", timestamp: 100, nearbyCell: cell)
+            ],
+            isFromCache: false,
+            isComplete: false,
+            nextPageToken: "cursor-2"
+        )
+        let profiles = FeedTestProfileRepository()
+        profiles.profiles["author-1"] = UserProfile(id: "author-1", username: "one", createdAt: Date())
+        profiles.profiles["author-2"] = UserProfile(id: "author-2", username: "two", createdAt: Date())
+        let useCase = GetNearbyCapricesUseCase(
+            capriceRepository: repository,
+            userProfileRepository: profiles,
+            locationRepository: FixedLocationRepository()
+        )
+
+        var firstPageRequest: NearbyCapricePageRequest?
+        try await useCase.observeCandidates(userID: "viewer") { _, _, _, request in
+            firstPageRequest = request
+        }
+        let request = try XCTUnwrap(firstPageRequest)
+        let nextPage = try await useCase.loadNextCandidates(userID: "viewer", pageRequest: request)
+
+        XCTAssertEqual(repository.requestedPageTokens, ["cursor-1"])
+        XCTAssertEqual(nextPage.candidates.map(\.id), ["second"])
+        XCTAssertEqual(nextPage.nextPageRequest?.repositoryToken, "cursor-2")
+        XCTAssertFalse(nextPage.isComplete)
+    }
+
+    func testNextCandidatePageCanFinishAfterAnEmptyRepositoryPage() async throws {
+        let location = try ApproximateLocation(latitude: 28.12, longitude: -15.43)
+        let request = NearbyCapricePageRequest(
+            viewerUserID: "viewer",
+            location: location,
+            blockedUserIDs: [],
+            repositoryToken: "empty-cursor"
+        )
+        let repository = TestNearbyCapriceRepository()
+        repository.pages["empty-cursor"] = NearbyCapriceBatch(
+            caprices: [],
+            isFromCache: false,
+            isComplete: true
+        )
+        let useCase = GetNearbyCapricesUseCase(
+            capriceRepository: repository,
+            userProfileRepository: FeedTestProfileRepository(),
+            locationRepository: FixedLocationRepository()
+        )
+
+        let page = try await useCase.loadNextCandidates(userID: "viewer", pageRequest: request)
+
+        XCTAssertTrue(page.candidates.isEmpty)
+        XCTAssertTrue(page.isComplete)
+        XCTAssertEqual(repository.requestedPageTokens, ["empty-cursor"])
+    }
+
+    func testNearbyFeedLoadsTheNextPageWhenTheLastVisibleCandidateAppears() async throws {
+        let location = try ApproximateLocation(latitude: 28.12, longitude: -15.43)
+        let cell = NearbyCellGrid.cellID(for: location)
+        let repository = TestNearbyCapriceRepository()
+        repository.initialBatch = NearbyCapriceBatch(
+            caprices: (0..<5).map { index in
+                Caprice(
+                    id: "nearby-\(index)",
+                    userID: "author-\(index)",
+                    type: "Compra",
+                    question: "Duda \(index)",
+                    answer1: "Sí",
+                    answer2: "No",
+                    timestamp: Int64(500 - index),
+                    nearbyCell: cell
+                )
+            },
+            isFromCache: false,
+            isComplete: false,
+            nextPageToken: "nearby-cursor"
+        )
+        repository.pages["nearby-cursor"] = NearbyCapriceBatch(
+            caprices: [
+                Caprice(
+                    id: "nearby-next",
+                    userID: "author-next",
+                    type: "Compra",
+                    question: "Siguiente duda",
+                    answer1: "Sí",
+                    answer2: "No",
+                    timestamp: 100,
+                    nearbyCell: cell
+                )
+            ],
+            isFromCache: false,
+            isComplete: true
+        )
+        let profiles = FeedTestProfileRepository()
+        for index in 0..<5 {
+            profiles.profiles["author-\(index)"] = UserProfile(
+                id: "author-\(index)",
+                username: "author\(index)",
+                createdAt: Date()
+            )
+        }
+        profiles.profiles["author-next"] = UserProfile(
+            id: "author-next",
+            username: "next",
+            createdAt: Date()
+        )
+        let useCase = GetNearbyCapricesUseCase(
+            capriceRepository: repository,
+            userProfileRepository: profiles,
+            locationRepository: FixedLocationRepository()
+        )
+        let viewModel = NearbyCapriceFeedViewModel(getNearbyCapricesUseCase: useCase)
+
+        await viewModel.load(userID: "viewer")
+        viewModel.loadNextPageIfNeeded(appearingCapriceID: "nearby-4")
+        await waitForNearbyItems(6, in: viewModel)
+
+        XCTAssertEqual(repository.requestedPageTokens, ["nearby-cursor"])
+        XCTAssertEqual(Set(viewModel.items.map(\.id)), Set((0..<5).map { "nearby-\($0)" } + ["nearby-next"]))
+        XCTAssertFalse(viewModel.isLoadingNextPage)
+        XCTAssertTrue(viewModel.hasLoadedFeed)
+    }
+
+    func testNearbyFeedTreatsAnEmptyCompletedSnapshotAsLoaded() async throws {
+        let repository = TestNearbyCapriceRepository()
+        repository.initialBatch = NearbyCapriceBatch(
+            caprices: [],
+            isFromCache: false,
+            isComplete: true
+        )
+        let viewModel = NearbyCapriceFeedViewModel(
+            getNearbyCapricesUseCase: GetNearbyCapricesUseCase(
+                capriceRepository: repository,
+                userProfileRepository: FeedTestProfileRepository(),
+                locationRepository: FixedLocationRepository()
+            )
+        )
+
+        await viewModel.load(userID: "viewer")
+
+        XCTAssertTrue(viewModel.hasLoadedFeed)
+        XCTAssertTrue(viewModel.items.isEmpty)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    private func waitForNearbyItems(_ count: Int, in viewModel: NearbyCapriceFeedViewModel) async {
+        for _ in 0..<100 where viewModel.items.count < count {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     func testGetCapriceMediaUseCaseValidatesIDAndClearsCache() async throws {
         let mediaRepository = TestCapriceMediaRepository()
         mediaRepository.urls["cap-1"] = "data:image/webp;base64,abc"
@@ -106,6 +270,9 @@ final class GetNearbyCapricesUseCaseTests: XCTestCase {
 @MainActor
 private final class TestNearbyCapriceRepository: NearbyCapriceRepository {
     var caprices: [Caprice] = []
+    var initialBatch: NearbyCapriceBatch?
+    var pages: [String: NearbyCapriceBatch] = [:]
+    private(set) var requestedPageTokens: [String] = []
 
     func getDiscoverableCaprices() async throws -> [Caprice] { caprices }
 
@@ -115,7 +282,17 @@ private final class TestNearbyCapriceRepository: NearbyCapriceRepository {
         includeCache: Bool,
         onBatch: @escaping NearbyCapriceBatchHandler
     ) async throws {
-        try await onBatch(NearbyCapriceBatch(caprices: caprices, isFromCache: false, isComplete: true))
+        try await onBatch(
+            initialBatch ?? NearbyCapriceBatch(caprices: caprices, isFromCache: false, isComplete: true)
+        )
+    }
+
+    func loadNextDiscoverableCapricePage(
+        after pageToken: String,
+        pageSize: Int
+    ) async throws -> NearbyCapriceBatch {
+        requestedPageTokens.append(pageToken)
+        return pages[pageToken] ?? NearbyCapriceBatch(caprices: [], isFromCache: false, isComplete: true)
     }
 }
 

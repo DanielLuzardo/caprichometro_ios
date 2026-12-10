@@ -15,6 +15,39 @@ enum CapriceFeedSelection: Hashable {
     case nearby
 }
 
+enum CapriceFeedFormatting {
+    static func pollStatus(closingAt date: Date, now: Date) -> String {
+        let seconds = date.timeIntervalSince(now)
+        if seconds > 0 {
+            let minutes = Int((seconds / 60).rounded(.up))
+            return minutes == 1 ? "Queda 1 min" : "Quedan \(minutes) min"
+        }
+
+        let age = timeAgo(from: date, to: now)
+        return age == "Ahora" ? "Cerró ahora" : "Cerró hace \(age)"
+    }
+
+    static func timeAgo(from date: Date, to now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+
+        if seconds < 60 {
+            return "Ahora"
+        }
+
+        if seconds < 3_600 {
+            return "\(seconds / 60) min"
+        }
+
+        if seconds < 86_400 {
+            let hours = seconds / 3_600
+            return hours == 1 ? "1 hora" : "\(hours) horas"
+        }
+
+        let days = seconds / 86_400
+        return days == 1 ? "1 día" : "\(days) días"
+    }
+}
+
 struct CapriceFeedView: View {
     let viewModel: CapriceFeedViewModel
     let nearbyViewModel: NearbyCapriceFeedViewModel
@@ -972,7 +1005,7 @@ struct CapriceFeedView: View {
                 Button {
                     openPoll(item)
                 } label: {
-                    Text(pollStatus(closingAt: closingDate, now: now))
+                    Text(CapriceFeedFormatting.pollStatus(closingAt: closingDate, now: now))
                         .font(.caption2.bold())
                         .foregroundStyle(isActive ? Style.lime : .white)
                         .padding(.horizontal, 10)
@@ -1102,36 +1135,5 @@ struct CapriceFeedView: View {
             caprice: item.caprice,
             authorUsername: item.author.username
         )
-    }
-
-    private func pollStatus(closingAt date: Date, now: Date) -> String {
-        let seconds = date.timeIntervalSince(now)
-        if seconds > 0 {
-            let minutes = Int((seconds / 60).rounded(.up))
-            return minutes == 1 ? "Queda 1 min" : "Quedan \(minutes) min"
-        }
-
-        let age = timeAgo(from: date, to: now)
-        return age == "Ahora" ? "Cerró ahora" : "Cerró hace \(age)"
-    }
-
-    private func timeAgo(from date: Date, to now: Date) -> String {
-        let seconds = max(0, Int(now.timeIntervalSince(date)))
-
-        if seconds < 60 {
-            return "Ahora"
-        }
-
-        if seconds < 3_600 {
-            return "\(seconds / 60) min"
-        }
-
-        if seconds < 86_400 {
-            let hours = seconds / 3_600
-            return hours == 1 ? "1 hora" : "\(hours) horas"
-        }
-
-        let days = seconds / 86_400
-        return days == 1 ? "1 día" : "\(days) días"
     }
 }

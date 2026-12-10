@@ -33,6 +33,7 @@ final class FeedTestProfileRepository: UserProfileRepository {
     var profiles: [String: UserProfile] = [:]
     var usernameHandler: (@MainActor (String) async throws -> UserProfile?)?
     var error: Error?
+    var updateError: Error?
     var handler: (@MainActor (String) async throws -> UserProfile?)?
     private(set) var requestedIDs: [String] = []
 
@@ -53,6 +54,7 @@ final class FeedTestProfileRepository: UserProfileRepository {
     func save(_ profile: UserProfile) async throws { profiles[profile.id] = profile }
     func deleteProfile(for userID: String) async throws { profiles[userID] = nil }
     func updateBiography(_ biography: String, for userID: String) async throws {
+        if let updateError { throw updateError }
         guard let profile = profiles[userID] else { return }
         profiles[userID] = UserProfile(
             id: profile.id,
@@ -64,6 +66,7 @@ final class FeedTestProfileRepository: UserProfileRepository {
         )
     }
     func updatePhotoURL(_ photoURL: String, for userID: String) async throws {
+        if let updateError { throw updateError }
         guard let profile = profiles[userID] else { return }
         profiles[userID] = UserProfile(
             id: profile.id,
