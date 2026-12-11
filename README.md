@@ -56,6 +56,15 @@ xcodebuild -project Caprichometro.xcodeproj \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
+## Documentación compartida
+
+Toda la documentación común con Android (memoria final, contrato de datos de Firebase, reglas de Firestore y decisiones técnicas) está centralizada en [`caprichometro_docs`](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/README.md) (incorporado como submódulo en `shared-docs/`):
+
+- [Memoria final del proyecto (PAMN)](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/memoria-pamn-inicial.md)
+- [Contrato de datos de Firebase](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/architecture/firebase-data-contract.md) y [Reglas de Firestore](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/firebase/firestore.rules)
+- [Servicios, librerías y licencias](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/architecture/services-and-libraries.md)
+- Integración continua en GitHub Actions: [`.github/workflows/ios-ci.yml`](.github/workflows/ios-ci.yml)
+
 ## Recursos y licencias
 
 - **Firebase Apple SDK** y **Google Sign-In iOS SDK:** dependencias de terceros bajo Apache 2.0 ([Firebase](https://github.com/firebase/firebase-ios-sdk/blob/main/LICENSE), [Google Sign-In](https://github.com/google/GoogleSignIn-iOS/blob/main/LICENSE)).
