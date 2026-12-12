@@ -16,9 +16,13 @@ Daniel Luzardo y Adrian Robaina
 
 ## Capturas
 
-| Amigos | Crear capricho | Resultado cerrado |
+| Feed | Amigos | Crear capricho |
 | --- | --- | --- |
-| <img src="docs/screenshots/friends.png" alt="Pantalla de amigos" width="220"> | <img src="docs/screenshots/create-caprice.png" alt="Crear un capricho" width="220"> | <img src="docs/screenshots/closed-result.png" alt="Resultado de una votación cerrada" width="220"> |
+| <img src="docs/screenshots/feed.jpg" alt="Feed de caprichos" width="220"> | <img src="docs/screenshots/friends.png" alt="Pantalla de amigos" width="220"> | <img src="docs/screenshots/create-caprice.png" alt="Crear un capricho" width="220"> |
+| Votación en curso | Veredicto | Votantes |
+| <img src="docs/screenshots/active-poll.jpg" alt="Capricho con votación en curso" width="220"> | <img src="docs/screenshots/verdict.jpg" alt="Veredicto de la votación cerrada" width="220"> | <img src="docs/screenshots/voters.jpg" alt="Personas que votaron" width="220"> |
+| Recuerdos del perfil | Estadísticas del perfil | Resultado de la votación |
+| <img src="docs/screenshots/profile-memories.jpg" alt="Recuerdos del perfil" width="220"> | <img src="docs/screenshots/profile-statistics.jpg" alt="Estadísticas del perfil" width="220"> | <img src="docs/screenshots/closed-result.png" alt="Detalle del resultado de la votación" width="220"> |
 
 ## Tecnologías y arquitectura
 
