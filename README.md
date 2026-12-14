@@ -1,10 +1,32 @@
 # Caprichómetro para iOS
 
+**Daniel Luzardo Martín** desarrolló la aplicación completa de iOS que contiene este repositorio.
+
 Aplicación social para compartir caprichos de compra o planes y pedir opinión. Cada publicación recibe votos durante cinco minutos y después muestra el resultado y la decisión final de su autor.
 
-## Autoría
+## Autoría y reparto del trabajo
 
-Daniel Luzardo y Adrian Robaina
+**Grupo de prácticas 14 · PAMN**
+
+Cada uno desarrolló una aplicación completa. **Daniel Luzardo Martín se encargó de iOS** con Swift y SwiftUI, y **Adrián Robaina Mejías se encargó de Android** con Kotlin y Jetpack Compose. Cada uno implementó en su plataforma todas las pantallas, la lógica de la aplicación, la conexión con Firebase y las pruebas.
+
+Muchas veces decidíamos juntos cómo implementar una funcionalidad. Después, uno de los dos la desarrollaba primero en su plataforma y el otro tomaba esa versión como referencia para reproducir su diseño y comportamiento con la mayor fidelidad posible. Según la funcionalidad, unas veces empezábamos por iOS y otras por Android.
+
+Estas son las áreas en las que más se centró cada uno.
+
+| Daniel Luzardo Martín · iOS | Adrián Robaina Mejías · Android |
+|---|---|
+| Registro, inicio de sesión y gestión de sesiones. | Creación y publicación de caprichos y selección de audiencia. |
+| Búsqueda de usuarios, solicitudes de amistad y bloqueos. | Votaciones, rectificación del voto, veredictos y decisión final del autor. |
+| Diseño de la interfaz y experiencia de usuario. | Perfil, recuerdos y estadísticas. |
+| Comentarios y notificaciones de actividad. | Compresión de imágenes en WebP y gestión de la caché. |
+| Navegación y ajustes en ambas apps para que las pantallas se vieran y funcionaran de forma parecida. | Optimización del arranque, las consultas a Firestore y la carga progresiva de publicaciones. |
+
+**Trabajo compartido**
+
+Juntos definimos la arquitectura hexagonal y el modelo de datos de Firebase. Acordamos cómo guardar y leer la información para que, por ejemplo, un capricho publicado desde Android se pudiera ver, comentar y votar desde iOS, y viceversa.
+
+También revisamos la accesibilidad de ambas aplicaciones, preparamos pruebas automatizadas y mediciones de rendimiento, configuramos la integración continua y redactamos la documentación. Durante el desarrollo comparamos las dos versiones para detectar diferencias y corregirlas en cada plataforma.
 
 ## Funcionalidades
 
@@ -62,9 +84,8 @@ xcodebuild -project Caprichometro.xcodeproj \
 
 ## Documentación compartida
 
-Toda la documentación común con Android (memoria final, contrato de datos de Firebase, reglas de Firestore y decisiones técnicas) está centralizada en [`caprichometro_docs`](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/README.md) (incorporado como submódulo en `shared-docs/`):
+Toda la documentación común con Android (contrato de datos de Firebase, reglas de Firestore y decisiones técnicas) está centralizada en [`caprichometro_docs`](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/README.md) (incorporado como submódulo en `shared-docs/`):
 
-- [Memoria final del proyecto (PAMN)](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/memoria-pamn-inicial.md)
 - [Contrato de datos de Firebase](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/architecture/firebase-data-contract.md) y [Reglas de Firestore](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/firebase/firestore.rules)
 - [Servicios, librerías y licencias](https://github.com/DanielLuzardo/caprichometro_docs/blob/main/architecture/services-and-libraries.md)
 - Integración continua en GitHub Actions: [`.github/workflows/ios-ci.yml`](.github/workflows/ios-ci.yml)
